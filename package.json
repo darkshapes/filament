@@ -1,0 +1,24 @@
+{
+  "name": "filament",
+  "version": "1.0.0",
+  "description": "`filament` makes code easier to read for machines. It removes the need for `grep`,`read`, and other superfluous commands from ML work by creating semantic graph structures out of codebases, saving token cost and response time. It does not require network connection, does not include telemetry or analytics, does not rely on an MCP server, and is harness agnostic.",
+  "main": "eslint.config.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/darkshapes/filament.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/darkshapes/filament/issues"
+  },
+  "homepage": "https://github.com/darkshapes/filament#readme",
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

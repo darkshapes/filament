@@ -10,11 +10,16 @@
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
     "paths": {}
   },
   "references": [
     {
       "path": "packages/semantic-core"
     },
+    {
+      "path": "packages/fila-cli"
+    }
   ]
 }

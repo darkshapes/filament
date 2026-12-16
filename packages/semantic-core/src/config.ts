@@ -4,20 +4,7 @@ import { homedir } from "node:os";
 
 export interface KnowledgeConfig {
   embedding: {
-    provider:
-      | "codestral"
-      | "mistral"
-      | "voyage"
-      | "nvidia"
-      | "cohere"
-      | "openai"
-      | "nomic-local"
-      | "ollama"
-      | "gemini"
-      | "gemini-oauth"
-      | "openai-compatible"
-      | "custom"
-      | "auto";
+    provider: string;
     model?: string;
     dimensions?: number;
     apiKeyEnv?: string;
@@ -30,14 +17,7 @@ export interface KnowledgeConfig {
     maxChunks: number;
     maxTokens: number;
     hybridWeights: { vector: number; bm25: number; graph: number };
-    reranker:
-      | "cohere"
-      | "nvidia"
-      | "voyage"
-      | "ollama"
-      | "openai-compatible"
-      | "custom"
-      | "none";
+    reranker: "auto" | "none";
   };
   autoIndex: boolean;
   knowledgeBases: Array<{ name: string; path: string; respectIgnore: boolean }>;
@@ -54,7 +34,7 @@ export const DEFAULT_CONFIG: KnowledgeConfig = {
     maxChunks: 8,
     maxTokens: 12000,
     hybridWeights: { vector: 0.5, bm25: 0.3, graph: 0.2 },
-    reranker: "ollama",
+    reranker: "auto",
   },
   autoIndex: true,
   knowledgeBases: [],
@@ -115,10 +95,10 @@ function applyEnvOverrides(config: KnowledgeConfig): KnowledgeConfig {
 
 /** Load knowledge config from factory.yaml, merging with defaults */
 export function loadKnowledgeConfig(project: string): KnowledgeConfig {
-  const anvilHome = process.env.FILAMENT_HOME || join(homedir(), ".fila");
+  const filaHome = process.env.FILAMENT_HOME || join(homedir(), ".fila");
   const paths = [
-    join(anvilHome, "projects", project, "factory.yaml"),
-    join(anvilHome, "projects", project, "project.yaml"),
+    join(filaHome, "projects", project, "factory.yaml"),
+    join(filaHome, "projects", project, "project.yaml"),
   ];
 
   for (const p of paths) {
@@ -266,14 +246,14 @@ function sanitizeKnowledgeBaseName(value: string): string {
  *
  * Resolution order (matches both consumer behaviors):
  *   1. CODE_SEARCH_DATA_DIR — used by mcp's docker / production deployments
- *   2. ANVIL_HOME / 'knowledge-base' — cli's default
- *   3. ~/.anvil/knowledge-base — fallback when neither env var is set
+ *   2. FILA_HOME / 'knowledge-base' — cli's default
+ *   3. ~/.fila/knowledge-base — fallback when neither env var is set
  */
 export function getKnowledgeBasePath(project: string): string {
   // CODE_SEARCH_DATA_DIR takes priority (Docker / production)
   const dataDir = process.env.CODE_SEARCH_DATA_DIR;
   if (dataDir) return join(dataDir, project);
 
-  const anvilHome = process.env.ANVIL_HOME || join(homedir(), ".anvil");
-  return join(anvilHome, "knowledge-base", project);
+  const filaHome = process.env.FILA_HOME || join(homedir(), ".fila");
+  return join(filaHome, "knowledge-base", project);
 }

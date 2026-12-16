@@ -127,6 +127,7 @@ export interface GraphifyEdge {
   target: string;
   type?: string;
   confidence?: number;  // 0.0-1.0: edge reliability for weighted BFS
+  evidence?: string;    // what was matched
 }
 
 export interface GraphifyOutput {

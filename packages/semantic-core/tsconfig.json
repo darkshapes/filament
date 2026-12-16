@@ -4,8 +4,6 @@
     "outDir": "./dist",
     "rootDir": "./src",
     "composite": true,
-    "noEmit": true,
-    "allowImportingTsExtensions": true
   },
   "include": [
     "src/**/*.ts"

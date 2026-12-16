@@ -56,7 +56,7 @@ export interface JudgeModeScore {
 
 export interface JudgeOutput {
   expert_answer: string;
-  [mode: string]: JudgeModeScore;
+  [mode: string]: JudgeModeScore | string;
 }
 
 // ---------------------------------------------------------------------------
@@ -82,7 +82,7 @@ export async function expertJudge(
   const scores: Record<string, JudgeScore> = {};
   for (const mode of Object.keys(answers)) {
     const raw = judgeOutput[mode];
-    if (raw) {
+    if (raw && typeof raw === "object") {
       const dims = [raw.correctness, raw.completeness, raw.groundedness];
       const overall = dims.reduce((s, v) => s + v, 0) / dims.length;
       scores[mode] = {

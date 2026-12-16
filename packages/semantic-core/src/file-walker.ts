@@ -5,82 +5,192 @@
  *           NamedImportSpec, extractNamedImports
  */
 
-import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, extname, isAbsolute, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import ignore from 'ignore';
+import { execFileSync } from "node:child_process";
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import {
+  basename,
+  dirname,
+  join,
+  extname,
+  isAbsolute,
+  relative,
+} from "node:path";
+import { fileURLToPath } from "node:url";
+import ignore from "ignore";
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
 export const SKIP_DIRS = new Set([
-  'node_modules', '.git', 'vendor', '__pycache__', 'target', 'venv', '.venv',
-  '.tox', 'dist', 'build', '.next', '.turbo', '.cache', 'coverage', '.opencode',
-  '.alfonso', '.gsd', '.anvil-kb', '.changeset', '.github', '.husky', '.roo',
-  '.vscode',
+  "node_modules",
+  ".git",
+  "vendor",
+  "__pycache__",
+  "target",
+  "venv",
+  ".venv",
+  ".tox",
+  "dist",
+  "build",
+  ".next",
+  ".turbo",
+  ".cache",
+  "coverage",
+  ".opencode",
+  ".alfonso",
+  ".gsd",
+  ".fila-kb",
+  ".changeset",
+  ".github",
+  ".husky",
+  ".roo",
+  ".vscode",
 ]);
 
 const BLACKLISTED_EXTENSIONS = new Set([
-  '.md', '.mdx', '.rst', '.txt', '.adoc', '.asciidoc',
-  '.png', '.jpg', '.jpeg', '.gif', '.webp', '.ico', '.bmp', '.tiff', '.avif', '.heic',
-  '.svg', '.pdf', '.zip', '.tar', '.gz', '.tgz', '.bz2', '.xz', '.rar', '.7z',
-  '.mp4', '.mov', '.avi', '.mkv', '.webm', '.mp3', '.wav', '.ogg', '.flac', '.m4a',
-  '.ttf', '.otf', '.woff', '.woff2', '.eot',
-  '.exe', '.dll', '.so', '.dylib', '.bin', '.dat', '.db', '.sqlite', '.sqlite3',
-  '.class', '.jar', '.war', '.pyc', '.pyo', '.o', '.obj', '.a', '.lib',
-  '.map', '.lock',
+  ".md",
+  ".mdx",
+  ".rst",
+  ".txt",
+  ".adoc",
+  ".asciidoc",
+  ".png",
+  ".jpg",
+  ".jpeg",
+  ".gif",
+  ".webp",
+  ".ico",
+  ".bmp",
+  ".tiff",
+  ".avif",
+  ".heic",
+  ".svg",
+  ".pdf",
+  ".zip",
+  ".tar",
+  ".gz",
+  ".tgz",
+  ".bz2",
+  ".xz",
+  ".rar",
+  ".7z",
+  ".mp4",
+  ".mov",
+  ".avi",
+  ".mkv",
+  ".webm",
+  ".mp3",
+  ".wav",
+  ".ogg",
+  ".flac",
+  ".m4a",
+  ".ttf",
+  ".otf",
+  ".woff",
+  ".woff2",
+  ".eot",
+  ".exe",
+  ".dll",
+  ".so",
+  ".dylib",
+  ".bin",
+  ".dat",
+  ".db",
+  ".sqlite",
+  ".sqlite3",
+  ".class",
+  ".jar",
+  ".war",
+  ".pyc",
+  ".pyo",
+  ".o",
+  ".obj",
+  ".a",
+  ".lib",
+  ".map",
+  ".lock",
 ]);
 
 const BLACKLISTED_FILENAMES = new Set([
-  '.gitignore', 'index.ignore', 'example.index.ignore',
-  '.dockerignore', '.gitattributes', '.git-blame-ignore-revs', '.gitconfig',
-  '.nvmrc', '.prettierrc.json', '.rooignore', '.roomodes', '.tool-versions',
-  'package-lock.json', 'pnpm-lock.yaml', 'yarn.lock', 'bun.lockb', 'cargo.lock',
-  'poetry.lock', 'pipfile.lock', 'composer.lock', 'gemfile.lock',
-  'copying', 'copying.lesser',
+  ".gitignore",
+  "index.ignore",
+  "example.index.ignore",
+  ".dockerignore",
+  ".gitattributes",
+  ".git-blame-ignore-revs",
+  ".gitconfig",
+  ".nvmrc",
+  ".prettierrc.json",
+  ".rooignore",
+  ".roomodes",
+  ".tool-versions",
+  "package-lock.json",
+  "pnpm-lock.yaml",
+  "yarn.lock",
+  "bun.lockb",
+  "cargo.lock",
+  "poetry.lock",
+  "pipfile.lock",
+  "composer.lock",
+  "gemfile.lock",
+  "copying",
+  "copying.lesser",
 ]);
 
 const BLACKLISTED_NAME_PREFIXES = [
-  'readme', 'changelog', 'license', 'notice', 'authors', 'contributors',
-  'contributing', 'code_of_conduct', 'security',
+  "readme",
+  "changelog",
+  "license",
+  "notice",
+  "authors",
+  "contributors",
+  "contributing",
+  "code_of_conduct",
+  "security",
 ];
 
-export const INDEX_IGNORE_FILE = 'index.ignore';
-export const EXAMPLE_INDEX_IGNORE_FILE = 'example.index.ignore';
+export const INDEX_IGNORE_FILE = "index.ignore";
+export const EXAMPLE_INDEX_IGNORE_FILE = "example.index.ignore";
 
 const DEFAULT_MAX_FILE_SIZE_BYTES = 2_000_000;
 
 const _thisDir = dirname(fileURLToPath(import.meta.url));
-const BUNDLED_EXAMPLE_PATH = join(_thisDir, '..', EXAMPLE_INDEX_IGNORE_FILE);
-const PLACEHOLDER = '%%DEFAULT_EXCLUDES%%';
+const BUNDLED_EXAMPLE_PATH = join(_thisDir, "..", EXAMPLE_INDEX_IGNORE_FILE);
+const PLACEHOLDER = "%%DEFAULT_EXCLUDES%%";
 
 function generateDefaultExcludes(): string {
   const lines: string[] = [];
 
-  lines.push('# --- Skipped directories ---');
+  lines.push("# --- Skipped directories ---");
   for (const dir of [...SKIP_DIRS].sort()) lines.push(`${dir}/`);
 
-  lines.push('');
-  lines.push('# --- Blacklisted extensions ---');
+  lines.push("");
+  lines.push("# --- Blacklisted extensions ---");
   for (const ext of [...BLACKLISTED_EXTENSIONS].sort()) lines.push(`*${ext}`);
 
-  lines.push('');
-  lines.push('# --- Blacklisted filenames ---');
+  lines.push("");
+  lines.push("# --- Blacklisted filenames ---");
   for (const name of [...BLACKLISTED_FILENAMES].sort()) lines.push(name);
 
-  lines.push('');
-  lines.push('# --- Blacklisted name prefixes ---');
-  for (const prefix of [...BLACKLISTED_NAME_PREFIXES].sort()) lines.push(`${prefix}*`);
+  lines.push("");
+  lines.push("# --- Blacklisted name prefixes ---");
+  for (const prefix of [...BLACKLISTED_NAME_PREFIXES].sort())
+    lines.push(`${prefix}*`);
 
-  lines.push('');
-  lines.push('# --- Special rules ---');
-  lines.push('.env');
-  lines.push('.env.*');
-  lines.push('!.env.example');
+  lines.push("");
+  lines.push("# --- Special rules ---");
+  lines.push(".env");
+  lines.push(".env.*");
+  lines.push("!.env.example");
 
-  return lines.join('\n');
+  return lines.join("\n");
 }
 
 export function ensureIndexIgnore(targetDir: string): boolean {
@@ -90,11 +200,11 @@ export function ensureIndexIgnore(targetDir: string): boolean {
   const source = existsSync(examplePath) ? examplePath : BUNDLED_EXAMPLE_PATH;
   if (!existsSync(source)) return false;
   try {
-    let content = readFileSync(source, 'utf-8');
+    let content = readFileSync(source, "utf-8");
     if (content.includes(PLACEHOLDER)) {
       content = content.replace(PLACEHOLDER, generateDefaultExcludes());
     }
-    writeFileSync(indexPath, content, 'utf-8');
+    writeFileSync(indexPath, content, "utf-8");
     return true;
   } catch {
     return false;
@@ -102,7 +212,7 @@ export function ensureIndexIgnore(targetDir: string): boolean {
 }
 
 function maxFileSizeBytes(): number {
-  const raw = Number.parseInt(process.env.CODE_SEARCH_MAX_FILE_SIZE ?? '', 10);
+  const raw = Number.parseInt(process.env.CODE_SEARCH_MAX_FILE_SIZE ?? "", 10);
   return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_MAX_FILE_SIZE_BYTES;
 }
 
@@ -128,7 +238,13 @@ export interface IndexIgnoreDiagnostics {
   indexExcludedByOrder: string[];
 }
 
-export type IndexSkipReason = 'directory' | 'blacklist' | 'size' | 'binary' | 'gitignore' | 'index.ignore';
+export type IndexSkipReason =
+  | "directory"
+  | "blacklist"
+  | "size"
+  | "binary"
+  | "gitignore"
+  | "index.ignore";
 
 export interface IndexFileDiagnostics extends IndexIgnoreDiagnostics {
   skippedByDirectory: string[];
@@ -146,53 +262,53 @@ export interface IndexFileDiagnostics extends IndexIgnoreDiagnostics {
 
 export function langFromExt(ext: string): string {
   switch (ext) {
-    case '.ts':
-    case '.tsx':
-      return 'typescript';
-    case '.js':
-    case '.jsx':
-      return 'javascript';
-    case '.py':
-      return 'python';
-    case '.go':
-      return 'go';
-    case '.rs':
-      return 'rust';
-    case '.java':
-      return 'java';
-    case '.php':
-      return 'php';
-    case '.json':
-      return 'json';
-    case '.yaml':
-    case '.yml':
-      return 'yaml';
-    case '.toml':
-      return 'toml';
-    case '.sql':
-      return 'sql';
-    case '.proto':
-      return 'proto';
-    case '.graphql':
-    case '.gql':
-      return 'graphql';
-    case '.sh':
-    case '.bash':
-    case '.zsh':
-      return 'shell';
-    case '.ps1':
-      return 'powershell';
-    case '.tf':
-    case '.hcl':
-      return 'hcl';
-    case '.ini':
-    case '.conf':
-    case '.properties':
-      return 'config';
-    case '.xml':
-      return 'xml';
+    case ".ts":
+    case ".tsx":
+      return "typescript";
+    case ".js":
+    case ".jsx":
+      return "javascript";
+    case ".py":
+      return "python";
+    case ".go":
+      return "go";
+    case ".rs":
+      return "rust";
+    case ".java":
+      return "java";
+    case ".php":
+      return "php";
+    case ".json":
+      return "json";
+    case ".yaml":
+    case ".yml":
+      return "yaml";
+    case ".toml":
+      return "toml";
+    case ".sql":
+      return "sql";
+    case ".proto":
+      return "proto";
+    case ".graphql":
+    case ".gql":
+      return "graphql";
+    case ".sh":
+    case ".bash":
+    case ".zsh":
+      return "shell";
+    case ".ps1":
+      return "powershell";
+    case ".tf":
+    case ".hcl":
+      return "hcl";
+    case ".ini":
+    case ".conf":
+    case ".properties":
+      return "config";
+    case ".xml":
+      return "xml";
     default:
-      return 'text';
+      return "text";
   }
 }
 
@@ -200,14 +316,21 @@ export function langFromExt(ext: string): string {
 // Recursive directory walker
 // ---------------------------------------------------------------------------
 
-export function walkDir(dir: string, collected: string[], extraIgnoreRoots: string[] = []): void {
+export function walkDir(
+  dir: string,
+  collected: string[],
+  extraIgnoreRoots: string[] = [],
+): void {
   const files: string[] = [];
   walkDirRaw(dir, files);
   const filtered = filterIndexableFiles(dir, files, extraIgnoreRoots);
   collected.push(...filtered);
 }
 
-export function getIndexIgnoreDiagnostics(root: string, files: string[]): IndexIgnoreDiagnostics {
+export function getIndexIgnoreDiagnostics(
+  root: string,
+  files: string[],
+): IndexIgnoreDiagnostics {
   const relFiles = files.map((file) => toRelPath(root, file));
   const gitIgnored = getGitIgnoredPaths(root, relFiles);
   const indexIgnorePath = join(root, INDEX_IGNORE_FILE);
@@ -245,7 +368,9 @@ export function getIndexFileDiagnostics(root: string): IndexFileDiagnostics {
   const rawFiles: string[] = [];
   const skippedByDirectory: string[] = [];
   walkAllFiles(root, rawFiles, skippedByDirectory);
-  const relByAbs = new Map(rawFiles.map((file) => [file, toRelPath(root, file)]));
+  const relByAbs = new Map(
+    rawFiles.map((file) => [file, toRelPath(root, file)]),
+  );
   const relFiles = [...relByAbs.values()];
   const gitIgnored = getGitIgnoredPaths(root, relFiles);
   const indexIgnore = loadIndexIgnore(join(root, INDEX_IGNORE_FILE));
@@ -264,7 +389,9 @@ export function getIndexFileDiagnostics(root: string): IndexFileDiagnostics {
     if (!relPath) continue;
 
     const hasIndexIgnoreRule = matchesAnyIndexIgnoreRule(indexIgnore, relPath);
-    const indexIgnoreInclude = hasIndexIgnoreRule ? evaluateIndexIgnore(indexIgnore, relPath) : false;
+    const indexIgnoreInclude = hasIndexIgnoreRule
+      ? evaluateIndexIgnore(indexIgnore, relPath)
+      : false;
 
     if (hasIndexIgnoreRule && indexIgnoreInclude) {
       indexWhitelisted.push(relPath);
@@ -319,14 +446,20 @@ export function getIndexFileDiagnostics(root: string): IndexFileDiagnostics {
   };
 }
 
-export function filterIndexableFiles(root: string, files: string[], extraIgnoreRoots: string[] = []): string[] {
+export function filterIndexableFiles(
+  root: string,
+  files: string[],
+  extraIgnoreRoots: string[] = [],
+): string[] {
   const relByAbs = new Map(files.map((file) => [file, toRelPath(root, file)]));
   const relFiles = [...relByAbs.values()];
   const gitIgnored = getGitIgnoredPaths(root, relFiles);
   const indexIgnore = loadIndexIgnore(join(root, INDEX_IGNORE_FILE));
   const extraPolicies = extraIgnoreRoots
     .filter((extraRoot) => extraRoot !== root)
-    .map((extraRoot) => buildExtraIgnorePolicy(extraRoot, root, files, relByAbs));
+    .map((extraRoot) =>
+      buildExtraIgnorePolicy(extraRoot, root, files, relByAbs),
+    );
 
   return files.filter((file) => {
     const relPath = relByAbs.get(file);
@@ -349,7 +482,11 @@ export function filterIndexableFiles(root: string, files: string[], extraIgnoreR
   });
 }
 
-export function isIndexableFile(root: string, file: string, extraIgnoreRoots: string[] = []): boolean {
+export function isIndexableFile(
+  root: string,
+  file: string,
+  extraIgnoreRoots: string[] = [],
+): boolean {
   return filterIndexableFiles(root, [file], extraIgnoreRoots).length === 1;
 }
 
@@ -359,13 +496,19 @@ interface ExtraIgnorePolicy {
   indexIgnore: IndexIgnoreRuleset;
 }
 
-function buildExtraIgnorePolicy(extraRoot: string, root: string, files: string[], rootRelByAbs: Map<string, string>): ExtraIgnorePolicy {
+function buildExtraIgnorePolicy(
+  extraRoot: string,
+  root: string,
+  files: string[],
+  rootRelByAbs: Map<string, string>,
+): ExtraIgnorePolicy {
   const relPathsByAbs = new Map<string, string[]>();
   const relPaths: string[] = [];
 
   for (const file of files) {
     const candidates = new Set<string>();
-    if (isWithinRoot(extraRoot, file)) candidates.add(toRelPath(extraRoot, file));
+    if (isWithinRoot(extraRoot, file))
+      candidates.add(toRelPath(extraRoot, file));
     const rootRel = rootRelByAbs.get(file);
     if (rootRel) candidates.add(rootRel);
     const values = [...candidates];
@@ -380,7 +523,10 @@ function buildExtraIgnorePolicy(extraRoot: string, root: string, files: string[]
   };
 }
 
-function evaluateExtraIndexIgnore(policies: ExtraIgnorePolicy[], file: string): boolean | null {
+function evaluateExtraIndexIgnore(
+  policies: ExtraIgnorePolicy[],
+  file: string,
+): boolean | null {
   let decision: boolean | null = null;
   for (const policy of policies) {
     for (const relPath of policy.relPathsByAbs.get(file) ?? []) {
@@ -392,7 +538,10 @@ function evaluateExtraIndexIgnore(policies: ExtraIgnorePolicy[], file: string): 
   return decision;
 }
 
-function isExtraGitIgnored(policies: ExtraIgnorePolicy[], file: string): boolean {
+function isExtraGitIgnored(
+  policies: ExtraIgnorePolicy[],
+  file: string,
+): boolean {
   for (const policy of policies) {
     for (const relPath of policy.relPathsByAbs.get(file) ?? []) {
       if (policy.gitIgnored.has(relPath)) return true;
@@ -403,14 +552,19 @@ function isExtraGitIgnored(policies: ExtraIgnorePolicy[], file: string): boolean
 
 function isWithinRoot(root: string, file: string): boolean {
   const relPath = relative(root, file);
-  return relPath === '' || (!relPath.startsWith('..') && !isAbsolute(relPath));
+  return relPath === "" || (!relPath.startsWith("..") && !isAbsolute(relPath));
 }
 
 function walkDirRaw(dir: string, collected: string[]): void {
   walkAllFiles(dir, collected, []);
 }
 
-function walkAllFiles(dir: string, collected: string[], skippedDirs: string[], root: string = dir): void {
+function walkAllFiles(
+  dir: string,
+  collected: string[],
+  skippedDirs: string[],
+  root: string = dir,
+): void {
   let entries: string[];
   try {
     entries = readdirSync(dir);
@@ -440,11 +594,13 @@ function walkAllFiles(dir: string, collected: string[], skippedDirs: string[], r
 function isBlacklistedFile(file: string): boolean {
   const ext = extname(file).toLowerCase();
   const name = basename(file).toLowerCase();
-  if (name === '.env') return true;
+  if (name === ".env") return true;
   if (BLACKLISTED_EXTENSIONS.has(ext)) return true;
   if (BLACKLISTED_FILENAMES.has(name)) return true;
-  if (name.endsWith('.min.js')) return true;
-  return BLACKLISTED_NAME_PREFIXES.some((prefix) => name === prefix || name.startsWith(`${prefix}.`));
+  if (name.endsWith(".min.js")) return true;
+  return BLACKLISTED_NAME_PREFIXES.some(
+    (prefix) => name === prefix || name.startsWith(`${prefix}.`),
+  );
 }
 
 function isOversized(file: string): boolean {
@@ -474,22 +630,27 @@ function isBinaryFile(file: string): boolean {
 function getGitIgnoredPaths(root: string, relFiles: string[]): Set<string> {
   if (relFiles.length === 0) return new Set();
   const ignored = getRootGitignoreIgnoredPaths(root, relFiles);
-  for (const relPath of getLocalGitExcludeIgnoredPaths(root, relFiles)) ignored.add(relPath);
+  for (const relPath of getLocalGitExcludeIgnoredPaths(root, relFiles))
+    ignored.add(relPath);
   try {
-    const output = execFileSync('git', ['check-ignore', '--no-index', '--stdin'], {
-      cwd: root,
-      input: relFiles.join('\n'),
-      encoding: 'utf-8',
-      timeout: 10_000,
-      stdio: ['pipe', 'pipe', 'ignore'],
-    });
-    for (const line of output.split('\n')) {
+    const output = execFileSync(
+      "git",
+      ["check-ignore", "--no-index", "--stdin"],
+      {
+        cwd: root,
+        input: relFiles.join("\n"),
+        encoding: "utf-8",
+        timeout: 10_000,
+        stdio: ["pipe", "pipe", "ignore"],
+      },
+    );
+    for (const line of output.split("\n")) {
       const relPath = normalizeRelPath(line);
       if (relPath) ignored.add(relPath);
     }
   } catch (err: any) {
-    const stdout = typeof err?.stdout === 'string' ? err.stdout : '';
-    for (const line of stdout.split('\n')) {
+    const stdout = typeof err?.stdout === "string" ? err.stdout : "";
+    for (const line of stdout.split("\n")) {
       const relPath = normalizeRelPath(line);
       if (relPath) ignored.add(relPath);
     }
@@ -497,24 +658,30 @@ function getGitIgnoredPaths(root: string, relFiles: string[]): Set<string> {
   return ignored;
 }
 
-function getRootGitignoreIgnoredPaths(root: string, relFiles: string[]): Set<string> {
-  const gitignorePath = join(root, '.gitignore');
+function getRootGitignoreIgnoredPaths(
+  root: string,
+  relFiles: string[],
+): Set<string> {
+  const gitignorePath = join(root, ".gitignore");
   if (!existsSync(gitignorePath)) return new Set();
 
   try {
-    const matcher = ignore().add(readFileSync(gitignorePath, 'utf-8'));
+    const matcher = ignore().add(readFileSync(gitignorePath, "utf-8"));
     return new Set(relFiles.filter((relPath) => matcher.ignores(relPath)));
   } catch {
     return new Set();
   }
 }
 
-function getLocalGitExcludeIgnoredPaths(root: string, relFiles: string[]): Set<string> {
+function getLocalGitExcludeIgnoredPaths(
+  root: string,
+  relFiles: string[],
+): Set<string> {
   const excludePath = getLocalGitExcludePath(root);
   if (!existsSync(excludePath)) return new Set();
 
   try {
-    const matcher = ignore().add(readFileSync(excludePath, 'utf-8'));
+    const matcher = ignore().add(readFileSync(excludePath, "utf-8"));
     return new Set(relFiles.filter((relPath) => matcher.ignores(relPath)));
   } catch {
     return new Set();
@@ -523,17 +690,21 @@ function getLocalGitExcludeIgnoredPaths(root: string, relFiles: string[]): Set<s
 
 function getLocalGitExcludePath(root: string): string {
   try {
-    const output = execFileSync('git', ['rev-parse', '--git-path', 'info/exclude'], {
-      cwd: root,
-      encoding: 'utf-8',
-      timeout: 5000,
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
+    const output = execFileSync(
+      "git",
+      ["rev-parse", "--git-path", "info/exclude"],
+      {
+        cwd: root,
+        encoding: "utf-8",
+        timeout: 5000,
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    ).trim();
     if (output) return isAbsolute(output) ? output : join(root, output);
   } catch {
     // Fall back for tests or non-standard repos that still expose .git/info/exclude.
   }
-  return join(root, '.git', 'info', 'exclude');
+  return join(root, ".git", "info", "exclude");
 }
 
 function loadIndexIgnore(ignorePath: string): IndexIgnoreRuleset {
@@ -542,17 +713,17 @@ function loadIndexIgnore(ignorePath: string): IndexIgnoreRuleset {
 
   let contents: string;
   try {
-    contents = readFileSync(ignorePath, 'utf-8');
+    contents = readFileSync(ignorePath, "utf-8");
   } catch {
     return { rules };
   }
 
   for (const rawLine of contents.split(/\r?\n/)) {
     const line = rawLine.trim();
-    if (!line || line.startsWith('#')) continue;
-    if (line.startsWith('!!')) continue;
+    if (!line || line.startsWith("#")) continue;
+    if (line.startsWith("!!")) continue;
 
-    const include = line.startsWith('!');
+    const include = line.startsWith("!");
     const pattern = include ? line.slice(1) : line;
     if (!pattern) continue;
 
@@ -562,7 +733,10 @@ function loadIndexIgnore(ignorePath: string): IndexIgnoreRuleset {
   return { rules };
 }
 
-function evaluateIndexIgnore(ruleset: IndexIgnoreRuleset, relPath: string): boolean {
+function evaluateIndexIgnore(
+  ruleset: IndexIgnoreRuleset,
+  relPath: string,
+): boolean {
   let included: boolean | null = null;
   for (const rule of ruleset.rules) {
     if (rule.matcher.ignores(relPath)) {
@@ -572,7 +746,10 @@ function evaluateIndexIgnore(ruleset: IndexIgnoreRuleset, relPath: string): bool
   return included ?? false;
 }
 
-function matchesAnyIndexIgnoreRule(ruleset: IndexIgnoreRuleset, relPath: string): boolean {
+function matchesAnyIndexIgnoreRule(
+  ruleset: IndexIgnoreRuleset,
+  relPath: string,
+): boolean {
   for (const rule of ruleset.rules) {
     if (rule.matcher.ignores(relPath)) return true;
   }
@@ -584,7 +761,7 @@ function toRelPath(root: string, file: string): string {
 }
 
 function normalizeRelPath(path: string): string {
-  return path.replace(/\\/g, '/').replace(/^\.\//, '').trim();
+  return path.replace(/\\/g, "/").replace(/^\.\//, "").trim();
 }
 
 // ---------------------------------------------------------------------------
@@ -596,22 +773,22 @@ export function extractImports(lines: string[], lang: string): string[] {
   const imports: string[] = [];
   for (const line of lines) {
     const trimmed = line.trim();
-    if (lang === 'typescript' || lang === 'javascript') {
+    if (lang === "typescript" || lang === "javascript") {
       const m = trimmed.match(/^import\s+.*from\s+['"]([@\w/.-]+)['"]/);
       if (m) imports.push(m[1]);
-    } else if (lang === 'python') {
+    } else if (lang === "python") {
       const m = trimmed.match(/^(?:from\s+([\w.]+)\s+)?import\s+([\w., ]+)/);
       if (m) imports.push(m[1] ?? m[2]);
-    } else if (lang === 'go') {
+    } else if (lang === "go") {
       const m = trimmed.match(/^\s*"([^"]+)"/);
       if (m) imports.push(m[1]);
-    } else if (lang === 'java') {
+    } else if (lang === "java") {
       const m = trimmed.match(/^import\s+([\w.]+);/);
       if (m) imports.push(m[1]);
-    } else if (lang === 'rust') {
+    } else if (lang === "rust") {
       const m = trimmed.match(/^use\s+([\w:]+)/);
       if (m) imports.push(m[1]);
-    } else if (lang === 'php') {
+    } else if (lang === "php") {
       const m = trimmed.match(/^use\s+([\w\\]+)/);
       if (m) imports.push(m[1]);
     }
@@ -624,24 +801,30 @@ export function extractImports(lines: string[], lang: string): string[] {
 // ---------------------------------------------------------------------------
 
 export interface NamedImportSpec {
-  specifier: string;   // module path (e.g., './models', '@scope/pkg')
-  names: string[];     // imported names (e.g., ['Response', 'Request'])
+  specifier: string; // module path (e.g., './models', '@scope/pkg')
+  names: string[]; // imported names (e.g., ['Response', 'Request'])
 }
 
-export function extractNamedImports(lines: string[], lang: string): NamedImportSpec[] {
+export function extractNamedImports(
+  lines: string[],
+  lang: string,
+): NamedImportSpec[] {
   const results: NamedImportSpec[] = [];
-  const fullText = lines.join('\n');
+  const fullText = lines.join("\n");
 
-  if (lang === 'typescript' || lang === 'javascript') {
+  if (lang === "typescript" || lang === "javascript") {
     // import { Foo, Bar as Baz } from './module.js'
     const re = /^import\s+\{([^}]+)\}\s+from\s+['"]([@\w/.\-]+)['"]/gm;
     let m;
     while ((m = re.exec(fullText)) !== null) {
-      const names = m[1].split(',').map(s => {
-        // Handle 'Bar as Baz' -> take 'Bar' (original name)
-        const parts = s.trim().split(/\s+as\s+/);
-        return parts[0].trim();
-      }).filter(Boolean);
+      const names = m[1]
+        .split(",")
+        .map((s) => {
+          // Handle 'Bar as Baz' -> take 'Bar' (original name)
+          const parts = s.trim().split(/\s+as\s+/);
+          return parts[0].trim();
+        })
+        .filter(Boolean);
       if (names.length > 0) results.push({ specifier: m[2], names });
     }
     // import DefaultName from './module.js' -> treat as single named import
@@ -651,21 +834,24 @@ export function extractNamedImports(lines: string[], lang: string): NamedImportS
     }
   }
 
-  if (lang === 'python') {
+  if (lang === "python") {
     // from .models import Response, Request
     // from package.module import Foo, Bar
     const re = /^from\s+([\w.]+)\s+import\s+(.+)$/gm;
     let m;
     while ((m = re.exec(fullText)) !== null) {
-      const names = m[2].split(',').map(s => {
-        const parts = s.trim().split(/\s+as\s+/);
-        return parts[0].trim();
-      }).filter(s => s && !s.startsWith('('));
+      const names = m[2]
+        .split(",")
+        .map((s) => {
+          const parts = s.trim().split(/\s+as\s+/);
+          return parts[0].trim();
+        })
+        .filter((s) => s && !s.startsWith("("));
       if (names.length > 0) results.push({ specifier: m[1], names });
     }
   }
 
-  if (lang === 'go') {
+  if (lang === "go") {
     // Go imports are package-level. The "name" is the last segment of the path.
     // import "github.com/org/repo/handler" -> handler is the imported name
     // import alias "path/to/pkg" -> alias is the imported name
@@ -680,27 +866,27 @@ export function extractNamedImports(lines: string[], lang: string): NamedImportS
       // Regular import: "path/to/pkg"
       const regular = trimmed.match(/^\s*"([^"]+)"/);
       if (regular) {
-        const lastSeg = regular[1].split('/').pop();
+        const lastSeg = regular[1].split("/").pop();
         if (lastSeg) results.push({ specifier: regular[1], names: [lastSeg] });
       }
     }
   }
 
-  if (lang === 'php') {
+  if (lang === "php") {
     // use App\Models\User;
     // use App\Models\User as UserModel;
     for (const line of lines) {
       const trimmed = line.trim();
       const m = trimmed.match(/^use\s+([\w\\]+)(?:\s+as\s+(\w+))?\s*;/);
       if (m) {
-        const parts = m[1].split('\\');
+        const parts = m[1].split("\\");
         const name = m[2] || parts[parts.length - 1]; // alias or last segment
         results.push({ specifier: m[1], names: [name] });
       }
     }
   }
 
-  if (lang === 'rust') {
+  if (lang === "rust") {
     // use crate::handler::{FormHandler, validate};
     // use std::collections::HashMap;
     for (const line of lines) {
@@ -708,29 +894,37 @@ export function extractNamedImports(lines: string[], lang: string): NamedImportS
       // Grouped: use path::{A, B, C};
       const grouped = trimmed.match(/^use\s+([\w:]+)::\{([^}]+)\}\s*;/);
       if (grouped) {
-        const names = grouped[2].split(',').map(s => s.trim().split(/\s+as\s+/)[0].trim()).filter(Boolean);
+        const names = grouped[2]
+          .split(",")
+          .map((s) =>
+            s
+              .trim()
+              .split(/\s+as\s+/)[0]
+              .trim(),
+          )
+          .filter(Boolean);
         if (names.length > 0) results.push({ specifier: grouped[1], names });
         continue;
       }
       // Single: use path::Name;
       const single = trimmed.match(/^use\s+([\w:]+)(?:\s+as\s+(\w+))?\s*;/);
       if (single) {
-        const segments = single[1].split('::');
+        const segments = single[1].split("::");
         const name = single[2] || segments[segments.length - 1];
         results.push({ specifier: single[1], names: [name] });
       }
     }
   }
 
-  if (lang === 'java') {
+  if (lang === "java") {
     // import com.example.models.Response;
     for (const line of lines) {
       const trimmed = line.trim();
       const m = trimmed.match(/^import\s+([\w.]+)\s*;/);
       if (m) {
-        const parts = m[1].split('.');
+        const parts = m[1].split(".");
         const name = parts[parts.length - 1];
-        if (name !== '*') results.push({ specifier: m[1], names: [name] });
+        if (name !== "*") results.push({ specifier: m[1], names: [name] });
       }
     }
   }
