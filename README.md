@@ -15,7 +15,6 @@ Use the `fila` command once installed
 ## Component Libraries
 
 - tree-sitter - AST parsing
-- BM25 - heuristic reranking
 - LanceDB - local, lightweight vector storage
 - Transformers.js - running neural net
 - TriPrism-Lite-V4 - neural net reranking
