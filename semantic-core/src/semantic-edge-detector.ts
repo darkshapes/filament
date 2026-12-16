@@ -1,5 +1,5 @@
 /**
- * LLM-powered semantic edge detection.
+ * Semantic edge detection — parses preformatted edge output.
  *
  * Finds structural relationships invisible to AST analysis:
  * - Dependency injection bindings
@@ -7,13 +7,15 @@
  * - Config-driven routing (decorators → handlers)
  * - Dynamic dispatch (factory/registry patterns)
  *
- * Runs AFTER the AST graph is built, targeting files with orphan entities
- * or known DI/event patterns. Results merge as INFERRED edges.
+ * LLM-free: the caller (CLI package) is responsible for obtaining
+ * preformatted edge input per the semantic-edge-detector skill and
+ * passing it to this function. This module only parses and validates
+ * the edges against the graph.
  */
 
 import { readFileSync } from "node:fs";
-import { join, relative } from "node:path";
-import type { GraphifyNode, GraphifyEdge, GraphifyOutput } from "./types.ts";
+import { join } from "node:path";
+import type { GraphifyEdge, GraphifyOutput } from "./types.ts";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -25,12 +27,20 @@ export interface SemanticEdgeResult {
   tokensUsed: number;
 }
 
-type LLMCallFn = (
-  prompt: string,
-) => Promise<{ content: string; inputTokens: number; outputTokens: number }>;
+/**
+ * Preformatted edge input supplied by the caller (CLI package) per the
+ * semantic-edge-detector skill. The caller fills in entityList and
+ * fileContents from the skill template.
+ */
+export interface SemanticEdgeInput {
+  /** Known entities from the AST graph, formatted as "id (type)" per line. */
+  entityList: string;
+  /** Preformatted edge output (JSON with an "edges" array) from the caller. */
+  edgesOutput: string;
+}
 
 // ---------------------------------------------------------------------------
-// Pattern detection for candidate files
+// Pattern detection for candidate files (deterministic, no LLM)
 // ---------------------------------------------------------------------------
 
 const DI_EVENT_PATTERNS = [
@@ -56,19 +66,16 @@ function fileMatchesDIPatterns(content: string): boolean {
   return DI_EVENT_PATTERNS.some((p) => p.test(content));
 }
 
-// ---------------------------------------------------------------------------
-// Find candidate files for semantic analysis
-// ---------------------------------------------------------------------------
-
+/**
+ * Find files that have entities with 0 outgoing non-contains edges.
+ */
 function findOrphanEntityFiles(graph: GraphifyOutput): Set<string> {
-  // Build outgoing edge map (excluding 'contains')
   const outgoing = new Map<string, number>();
   for (const edge of graph.links) {
     if (edge.type === "contains") continue;
     outgoing.set(edge.source, (outgoing.get(edge.source) ?? 0) + 1);
   }
 
-  // Find files that have entities with 0 outgoing non-contains edges
   const orphanFiles = new Set<string>();
   for (const node of graph.nodes) {
     if (node.type === "module" || node.type === "package") continue;
@@ -79,58 +86,17 @@ function findOrphanEntityFiles(graph: GraphifyOutput): Set<string> {
   return orphanFiles;
 }
 
-// ---------------------------------------------------------------------------
-// Prompt template
-// ---------------------------------------------------------------------------
-
-const SEMANTIC_EDGE_PROMPT = `You are analyzing source code to find structural relationships that static AST analysis missed.
-
-Given code files and the list of known entities, identify relationships of these types ONLY:
-1. **di-inject**: A class receives another class via constructor injection, decorator, or container registration
-2. **event-wire**: An entity emits/publishes an event that another entity subscribes to/handles
-3. **config-route**: A config file or decorator maps a path/key to a handler function
-4. **dynamic-dispatch**: A factory/registry pattern where a string key maps to a class/function
-
-Respond with ONLY valid JSON (no markdown, no explanation):
-{
-  "edges": [
-    {
-      "source": "file/path.ext::EntityName",
-      "target": "file/path.ext::EntityName",
-      "type": "di-inject",
-      "evidence": "brief explanation",
-      "confidence": 0.8
-    }
-  ]
-}
-
-Rules:
-- ONLY report edges between entities in the Known Entities list below
-- ONLY report edges with confidence >= 0.7
-- Do NOT report edges detectable by import analysis or direct function calls
-- If no relationships found, return {"edges": []}
-
-## Known Entities
-{ENTITY_LIST}
-
-## Code Files
-{FILE_CONTENTS}`;
-
-// ---------------------------------------------------------------------------
-// Main detection function
-// ---------------------------------------------------------------------------
-
-export async function detectSemanticEdges(
+/**
+ * Find candidate files for semantic analysis: orphan entities + files
+ * matching DI/event/routing/factory patterns. Provided for the caller
+ * (CLI package) to use when building preformatted input.
+ */
+export function findCandidateFiles(
   repoPath: string,
   graph: GraphifyOutput,
-  callLLM: LLMCallFn,
   opts?: { maxFiles?: number },
-): Promise<SemanticEdgeResult> {
+): string[] {
   const maxFiles = opts?.maxFiles ?? 30;
-  const allEdges: GraphifyEdge[] = [];
-  let totalTokens = 0;
-
-  // 1. Find candidate files
   const orphanFiles = findOrphanEntityFiles(graph);
   const patternFiles = new Set<string>();
 
@@ -146,68 +112,45 @@ export async function detectSemanticEdges(
     }
   }
 
-  const candidateFiles = [...new Set([...orphanFiles, ...patternFiles])].slice(
-    0,
-    maxFiles,
-  );
-  if (candidateFiles.length === 0)
-    return { edges: [], filesAnalyzed: 0, tokensUsed: 0 };
+  return [...new Set([...orphanFiles, ...patternFiles])].slice(0, maxFiles);
+}
 
-  // 2. Build entity list (compact)
+// ---------------------------------------------------------------------------
+// Main detection function — parses preformatted edge input
+// ---------------------------------------------------------------------------
+
+/**
+ * Parse and validate semantic edges from preformatted input supplied by
+ * the caller. No LLM call is made here.
+ *
+ * The caller is responsible for:
+ * 1. Detecting candidate files (see findCandidateFiles)
+ * 2. Formatting {ENTITY_LIST} and {FILE_CONTENTS} per the skill template
+ * 3. Obtaining edge output (e.g. via an LLM in the CLI package)
+ * 4. Passing the preformatted input to this function
+ */
+export async function detectSemanticEdges(
+  repoPath: string,
+  graph: GraphifyOutput,
+  edgeInput: SemanticEdgeInput,
+  opts?: { maxFiles?: number },
+): Promise<SemanticEdgeResult> {
   const nodeSet = new Set(graph.nodes.map((n) => n.id));
-  const entityList = graph.nodes
-    .filter((n) => n.type !== "module" && n.type !== "package")
-    .map((n) => `${n.id} (${n.type})`)
-    .join("\n");
+  const allEdges: GraphifyEdge[] = [];
 
-  // 3. Batch files (~4000 chars per batch)
-  const batches: Array<Array<{ relPath: string; content: string }>> = [];
-  let currentBatch: Array<{ relPath: string; content: string }> = [];
-  let currentSize = 0;
+  // Parse edges from preformatted edgesOutput
+  try {
+    const jsonStr = edgeInput.edgesOutput.trim();
+    const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
+    const clean = jsonMatch ? jsonMatch[1].trim() : jsonStr;
+    const parsed = JSON.parse(clean);
 
-  for (const relPath of candidateFiles) {
-    try {
-      const content = readFileSync(join(repoPath, relPath), "utf-8");
-      const trimmed = content.slice(0, 3000); // limit per file
-      if (currentSize + trimmed.length > 12000) {
-        if (currentBatch.length > 0) batches.push(currentBatch);
-        currentBatch = [];
-        currentSize = 0;
-      }
-      currentBatch.push({ relPath, content: trimmed });
-      currentSize += trimmed.length;
-    } catch {
-      /* skip */
-    }
-  }
-  if (currentBatch.length > 0) batches.push(currentBatch);
-
-  // 4. Run LLM on each batch
-  for (const batch of batches) {
-    const fileContents = batch
-      .map((f) => `### ${f.relPath}\n\`\`\`\n${f.content}\n\`\`\``)
-      .join("\n\n");
-
-    const prompt = SEMANTIC_EDGE_PROMPT.replace(
-      "{ENTITY_LIST}",
-      entityList.slice(0, 5000),
-    ).replace("{FILE_CONTENTS}", fileContents);
-
-    try {
-      const result = await callLLM(prompt);
-      totalTokens += result.inputTokens + result.outputTokens;
-
-      // Parse response — handle markdown-wrapped JSON
-      let jsonStr = result.content.trim();
-      const jsonMatch = jsonStr.match(/```(?:json)?\s*([\s\S]*?)```/);
-      if (jsonMatch) jsonStr = jsonMatch[1].trim();
-
-      const parsed = JSON.parse(jsonStr);
-      if (!Array.isArray(parsed?.edges)) continue;
-
+    if (parsed && Array.isArray(parsed.edges)) {
       for (const edge of parsed.edges) {
         // Validate: both source and target must exist in the graph
         if (
+          typeof edge.source === "string" &&
+          typeof edge.target === "string" &&
           nodeSet.has(edge.source) &&
           nodeSet.has(edge.target) &&
           edge.source !== edge.target
@@ -226,14 +169,36 @@ export async function detectSemanticEdges(
           }
         }
       }
-    } catch {
-      // LLM call or parse failure — skip batch, don't crash pipeline
     }
+  } catch {
+    // Parse failure — return empty edges, don't crash pipeline
   }
+
+  // Count distinct files referenced in the entity list for filesAnalyzed
+  const filesAnalyzed = countDistinctFiles(edgeInput.entityList);
 
   return {
     edges: allEdges,
-    filesAnalyzed: candidateFiles.length,
-    tokensUsed: totalTokens,
+    filesAnalyzed,
+    tokensUsed: 0, // no LLM call in stage 1
   };
+}
+
+/**
+ * Estimate distinct files referenced in the entity list (each entry is
+ * "id (type)" where id may contain "::" separators with a file path prefix).
+ */
+function countDistinctFiles(entityList: string): number {
+  const files = new Set<string>();
+  for (const line of entityList.split("\n")) {
+    const id = line.split(" (")[0];
+    const parts = id.split("::");
+    if (parts.length >= 2) {
+      // "file/path.ext::EntityName" — the file path is everything before
+      // the last segment (the entity name).
+      const filePath = parts.slice(0, -1).join("::");
+      if (filePath) files.add(filePath);
+    }
+  }
+  return files.size;
 }

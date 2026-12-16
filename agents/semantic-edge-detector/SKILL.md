@@ -1,3 +1,8 @@
+---
+name: semantic-edge-detector
+description: semantic edge detection
+---
+
 # Semantic Edge Detection
 
 **Source:** `semantic-core/src/semantic-edge-detector.ts` — `SEMANTIC_EDGE_PROMPT`

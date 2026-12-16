@@ -32,3 +32,5 @@ https://huggingface.co/TriPrism/TriPrism-Lite-V4 — BERT-based, ~22M parameters
 `TriPrismReranker` (BERT cross-encoder via Transformers.js) rerank(query, documents, topN?) => Promise<{ index, score }[]>
 `HybridReranker`(blends cross-encoder score with BM25 + heuristic signals) final = w*cross * crossEncoderScore + w*bm25 * bm25Score + w_heuristic \* heuristicScore
 createReranker()`returns the`HybridReranker`New env vars:`TRIPRISM_MODEL_ID`, `TRIPRISM_MODEL_PATH`, `RERANKER_WEIGHT_CROSS`, `RERANKER_WEIGHT_BM25`, `RERANKER_WEIGHT_HEURISTIC`.
+
+Proceed with phase 1 of stage-1-plan.md

@@ -2,9 +2,9 @@
  * Autonomous Repo Profiler (WS-1)
  *
  * Given a list of repos with zero manual config, reads signal-dense
- * "fingerprint" files and sends them to an LLM for structured profiling.
- * Each repo gets a RepoProfile describing its role, domain, tech stack,
- * exposed/consumed endpoints, and entry points.
+ * "fingerprint" files. LLM profiling is removed in stage 1 — the caller
+ * (CLI package) produces RepoProfile objects and passes them to
+ * buildProfileFromOutput.
  */
 
 import {
@@ -16,7 +16,6 @@ import {
 } from "node:fs";
 import { join, basename } from "node:path";
 import { createHash } from "node:crypto";
-import { runLLM } from "./claude-runner.ts";
 import type { RepoProfile } from "./types.ts";
 import { getKnowledgeBasePath } from "./config.ts";
 
@@ -44,30 +43,6 @@ export interface RepoFingerprint {
 const MAX_FINGERPRINT_CHARS = 6000;
 const MAX_CONCURRENT = 3;
 const PROFILE_FILENAME = "profile.json";
-
-const PROFILER_SYSTEM_PROMPT = `You are a senior software architect analyzing a repository to understand its role in a larger system.
-
-Given the fingerprint files below, produce a structured JSON profile.
-
-Rules:
-- Infer the repo's role from its code, not just its name
-- For "domain", group by business function (e.g., "email-delivery", "billing", "user-management", "infrastructure")
-- For "exposes", list what this repo provides: HTTP endpoints, Kafka topics it produces, gRPC services, etc.
-- For "consumes", list what this repo depends on: Kafka topics it subscribes to, HTTP services it calls, databases it reads
-- Be specific with identifiers: use actual topic names, endpoint paths, table names from the code
-- If you can't determine something, use "unknown" -- don't guess
-
-Respond with ONLY valid JSON matching this schema (no markdown fences):
-{
-  "name": "string",
-  "role": "service | library | cli | worker | gateway | ui | schema | config | monorepo | unknown",
-  "domain": "string",
-  "description": "string (1-2 sentences)",
-  "technologies": ["string"],
-  "exposes": [{ "type": "http | grpc | kafka-producer | kafka-consumer | database | redis | s3 | websocket | cron | other", "identifier": "string", "description": "string" }],
-  "consumes": [{ "type": "http | grpc | kafka-producer | kafka-consumer | database | redis | s3 | websocket | cron | other", "identifier": "string", "description": "string" }],
-  "entryPoints": ["string"]
-}`;
 
 // ---------------------------------------------------------------------------
 // File reading helpers
@@ -143,7 +118,6 @@ function extractPackageJsonEssentials(raw: string): string {
         key !== "name" &&
         key !== "description"
       ) {
-        // For dependency maps, keep only the keys (package names)
         essentials[key] = Object.keys(pkg[key]);
       } else {
         essentials[key] = pkg[key];
@@ -192,7 +166,6 @@ export async function extractFingerprint(
 
   function addFile(relativePath: string, content: string): boolean {
     if (totalChars + content.length > MAX_FINGERPRINT_CHARS) {
-      // Try to fit a truncated version
       const remaining = MAX_FINGERPRINT_CHARS - totalChars;
       if (remaining > 200) {
         files.push({ relativePath, content: content.slice(0, remaining) });
@@ -231,10 +204,8 @@ export async function extractFingerprint(
     "index.ts",
     "index.js",
   ];
-  // Also check cmd/*/main.go
   const cmdMainGo = findFirstGlob(repoPath, "cmd", "main.go");
   if (cmdMainGo) entryPointCandidates.unshift(cmdMainGo);
-  // Check src/main/java/**/Application.java — simplified to first level
   const javaApp = findFirstGlob(repoPath, "src/main/java", "Application.java");
   if (javaApp) entryPointCandidates.push(javaApp);
 
@@ -289,7 +260,6 @@ export async function extractFingerprint(
       const content = safeReadFile(join(repoPath, apiSchema), 1500);
       if (content) addFile(apiSchema, content);
     }
-    // Also check for .proto files
     if (!apiSchema) {
       const protoFile =
         findFirstGlob(repoPath, "proto", ".proto") ??
@@ -332,84 +302,30 @@ export async function extractFingerprint(
 }
 
 // ---------------------------------------------------------------------------
-// LLM profiling
+// Profile construction from preformatted output
 // ---------------------------------------------------------------------------
 
-/** Build the user message from fingerprint files */
-function buildFingerprintText(fingerprint: RepoFingerprint): string {
-  const sections = fingerprint.files.map(
-    (f) => `### ${f.relativePath}\n\n${f.content}`,
-  );
-  return `Repository: ${fingerprint.repoName}\n\n${sections.join("\n\n---\n\n")}`;
-}
-
-/** Parse LLM response, handling markdown fences and partial JSON */
-function parseLLMJson(raw: string): Record<string, unknown> {
-  let text = raw.trim();
-
-  // Strip markdown code fences if present
-  const fenceMatch = text.match(/```(?:json)?\s*\n?([\s\S]*?)```/);
-  if (fenceMatch) {
-    text = fenceMatch[1].trim();
-  }
-
-  // Try direct parse first
-  try {
-    return JSON.parse(text);
-  } catch {
-    // Attempt to extract JSON object from surrounding text
-    const jsonStart = text.indexOf("{");
-    const jsonEnd = text.lastIndexOf("}");
-    if (jsonStart !== -1 && jsonEnd > jsonStart) {
-      try {
-        return JSON.parse(text.slice(jsonStart, jsonEnd + 1));
-      } catch {
-        throw new Error(
-          `Failed to parse LLM response as JSON: ${text.slice(0, 200)}...`,
-        );
-      }
-    }
-    throw new Error(
-      `No JSON object found in LLM response: ${text.slice(0, 200)}...`,
-    );
-  }
-}
-
 /**
- * Send a repo fingerprint to an LLM and get a structured RepoProfile back.
+ * Build a RepoProfile from preformatted profile output (produced by the
+ * caller, e.g. an LLM in the CLI package). No LLM call is made here.
  */
-export async function profileRepo(
+export function buildProfileFromOutput(
   fingerprint: RepoFingerprint,
-  opts?: { model?: string; provider?: "claude" | "gemini" },
-): Promise<RepoProfile> {
-  const model = opts?.model ?? "claude-sonnet-4-6";
-
-  const fingerprintText = buildFingerprintText(fingerprint);
-
-  const result = await runLLM(fingerprintText, PROFILER_SYSTEM_PROMPT, {
-    model,
-    provider: opts?.provider,
-    timeoutMs: 600_000,
-  });
-
-  const parsed = parseLLMJson(result.result);
-
-  // Build the full RepoProfile with metadata
-  const profile: RepoProfile = {
-    name: (parsed.name as string) ?? fingerprint.repoName,
-    role: (parsed.role as RepoProfile["role"]) ?? "unknown",
-    domain: (parsed.domain as string) ?? "unknown",
-    description: (parsed.description as string) ?? "",
-    technologies: (parsed.technologies as string[]) ?? [],
-    exposes: (parsed.exposes as RepoProfile["exposes"]) ?? [],
-    consumes: (parsed.consumes as RepoProfile["consumes"]) ?? [],
-    entryPoints: (parsed.entryPoints as string[]) ?? [],
+  output: RepoProfile,
+): RepoProfile {
+  return {
+    name: output.name ?? fingerprint.repoName,
+    role: output.role ?? "unknown",
+    domain: output.domain ?? "unknown",
+    description: output.description ?? "",
+    technologies: output.technologies ?? [],
+    exposes: output.exposes ?? [],
+    consumes: output.consumes ?? [],
+    entryPoints: output.entryPoints ?? [],
     profiledAt: new Date().toISOString(),
-    profiledBy: model,
+    profiledBy: output.profiledBy ?? "unknown",
     fingerprintHash: fingerprint.fingerprintHash,
   };
-
-  return profile;
 }
 
 // ---------------------------------------------------------------------------
@@ -419,17 +335,17 @@ export async function profileRepo(
 /**
  * Profile all repos in a project. Features:
  * - Caching: skips repos whose fingerprint hash hasn't changed
- * - Parallel: up to 3 concurrent profiling calls
- * - Progress: reports via onProgress callback
  * - Error handling: continues if one repo fails
  * - Storage: saves each profile to {kbPath}/{repoName}/profile.json
+ *
+ * Note: LLM profiling is removed in stage 1. Repos without a cached
+ * profile are reported as errors — the caller (CLI package) must supply
+ * profiles via buildProfileFromOutput.
  */
 export async function profileProject(
   project: string,
   repos: Array<{ name: string; path: string }>,
   opts?: {
-    model?: string;
-    provider?: "claude" | "gemini";
     force?: boolean;
     onProgress?: (msg: string) => void;
   },
@@ -489,44 +405,15 @@ export async function profileProject(
     `Profiling ${needsProfiling.length} repos (${validFingerprints.length - needsProfiling.length} cached)...`,
   );
 
-  // Profile in batches of MAX_CONCURRENT
-  for (let i = 0; i < needsProfiling.length; i += MAX_CONCURRENT) {
-    const batch = needsProfiling.slice(i, i + MAX_CONCURRENT);
-    const batchResults = await Promise.allSettled(
-      batch.map(async (item) => {
-        progress(
-          `  [PROFILING] ${item.repo.name} (${item.fingerprint.files.length} files, ${item.fingerprint.totalChars} chars)`,
-        );
-        const profile = await profileRepo(item.fingerprint, {
-          model: opts?.model,
-          provider: opts?.provider,
-        });
-        return { repo: item.repo, profile };
-      }),
-    );
-
-    for (const result of batchResults) {
-      if (result.status === "fulfilled") {
-        const { repo, profile } = result.value;
-        profiles.push(profile);
-
-        // Persist to disk
-        saveProfileToDisk(kbPath, repo.name, profile);
-        progress(
-          `  [DONE] ${repo.name} -> ${profile.role} (${profile.domain})`,
-        );
-      } else {
-        const reason =
-          result.reason instanceof Error
-            ? result.reason.message
-            : String(result.reason);
-        // Try to find which repo this was for
-        const batchIndex = batchResults.indexOf(result);
-        const repoName = batch[batchIndex]?.repo.name ?? "unknown";
-        errors.push({ name: repoName, error: reason });
-        progress(`  [WARN] Failed to profile ${repoName}: ${reason}`);
-      }
-    }
+  // LLM profiling removed — cannot profile without preformatted output.
+  // Report each unprofiled repo as an error.
+  for (const item of needsProfiling) {
+    errors.push({
+      name: item.repo.name,
+      error:
+        "LLM profiling removed in stage 1 — provide a RepoProfile via buildProfileFromOutput",
+    });
+    progress(`  [WARN] Cannot profile ${item.repo.name}: LLM removed.`);
   }
 
   if (errors.length > 0) {

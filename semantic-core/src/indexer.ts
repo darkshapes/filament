@@ -47,8 +47,6 @@ import {
   DEFAULT_CONFIG,
 } from "./config.ts";
 import type { CodeChunk, IndexStats, WorkspaceMap } from "./types.ts";
-import { profileProject, loadAllProfiles } from "./repo-profiler.ts";
-import { inferServiceMesh } from "./service-mesh-inferrer.ts";
 import {
   computeStructuralHashes,
   deduplicateByStructure,
@@ -572,50 +570,7 @@ export class KnowledgeIndexer {
     }
 
     // 2. LLM Repo Profiling (WS-1) — skipped if LLM_MODE=none
-    const { isLlmAvailable } = await import("./claude-runner.js");
-    if (isLlmAvailable()) {
-      report({
-        phase: "profiling",
-        message: `Profiling ${repos.length} repos with LLM...`,
-        percent: 3,
-        etaSeconds: -1,
-        reposTotal: repos.length,
-        reposProcessed: 0,
-      });
-      log(`Profiling ${repos.length} repos with LLM...`);
-      try {
-        const profiles = await profileProject(project, repos, {
-          force: opts?.force,
-          onProgress: (m) => {
-            log(m);
-            report({
-              phase: "profiling",
-              message: m,
-              percent: 5,
-              etaSeconds: -1,
-            });
-          },
-        });
-        log(`Profiled ${profiles.length} repos`);
-      } catch (err) {
-        const errMsg = err instanceof Error ? err.message : String(err);
-        log(`Warning: Repo profiling skipped: ${errMsg}`);
-        report({
-          phase: "profiling",
-          message: `Profiling skipped: ${errMsg.slice(0, 100)}`,
-          percent: 8,
-          etaSeconds: -1,
-        });
-      }
-    } else {
-      log("LLM profiling disabled (CODE_SEARCH_LLM_MODE=none) — skipping");
-      report({
-        phase: "profiling",
-        message: "Skipped (LLM disabled)",
-        percent: 8,
-        etaSeconds: -1,
-      });
-    }
+    log("Repo profiling skipped — LLM removed in stage 1 (no runLLM).");
 
     // 3. Chunk repos — use git diff for incremental detection
     report({
@@ -840,48 +795,13 @@ export class KnowledgeIndexer {
     }
 
     // 8. LLM Service Mesh Inference (WS-2) — skipped if LLM_MODE=none
-    if (isLlmAvailable()) {
-      report({
-        phase: "service-mesh",
-        message: "Inferring service mesh from profiles...",
-        percent: 80,
-        etaSeconds: -1,
-      });
-      try {
-        const profiles = loadAllProfiles(project);
-        if (profiles.length > 0) {
-          log(`Inferring service mesh from ${profiles.length} profiles...`);
-          const meshEdges = await inferServiceMesh(profiles, {
-            onProgress: (m) => {
-              log(m);
-              report({
-                phase: "service-mesh",
-                message: m,
-                percent: 82,
-                etaSeconds: -1,
-              });
-            },
-          });
-          if (meshEdges.length > 0) {
-            graphBuilder.addCrossRepoEdges(meshEdges);
-            crossRepoEdgeCount += meshEdges.length;
-            log(`Service mesh: ${meshEdges.length} edges inferred`);
-          }
-        } else {
-          log("No profiles found — skipping service mesh inference");
-        }
-      } catch (err) {
-        log(`Warning: Service mesh inference failed (non-fatal): ${err}`);
-      }
-    } else {
-      log("LLM service mesh inference disabled — skipping");
-      report({
-        phase: "service-mesh",
-        message: "Skipped (LLM disabled)",
-        percent: 85,
-        etaSeconds: -1,
-      });
-    }
+    report({
+      phase: "service-mesh",
+      message: "Service mesh inference skipped — LLM removed in stage 1.",
+      percent: 85,
+      etaSeconds: -1,
+    });
+    log("Service mesh inference skipped — LLM removed in stage 1 (no runLLM).");
 
     // 9. Community detection
     report({

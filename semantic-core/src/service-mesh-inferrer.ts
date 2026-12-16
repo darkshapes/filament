@@ -6,7 +6,8 @@
  * manual `connects:` section in project.yaml.
  *
  * Phase A: Deterministic bottom-up matching of exposed/consumed endpoints.
- * Phase B: LLM gap-filling for orphan repos with no detected connections.
+ *
+ * Phase B (LLM gap-filling) is removed in stage 1 — no runLLM dependency.
  */
 
 import type { RepoProfile, ServiceEndpoint, CrossRepoEdge } from "./types.ts";
@@ -216,172 +217,6 @@ export function matchEndpoints(profiles: RepoProfile[]): CrossRepoEdge[] {
 }
 
 // ---------------------------------------------------------------------------
-// Phase B: LLM gap-filling for orphan repos
-// ---------------------------------------------------------------------------
-
-const SYSTEM_PROMPT = `You are a software architect analyzing an organization's service architecture.
-You will be given profiles of repositories that have NO detected connections to other repos.
-Based on their roles, technologies, domains, and descriptions, identify likely connections.
-
-Consider:
-- Shared databases (same DB tech + similar domain = likely shared DB)
-- Config-driven routing (gateway -> backend services)
-- Cron/scheduler -> worker relationships
-- Shared infrastructure services (logging, auth, notifications)
-- Domain proximity (repos in same domain likely interact)
-
-Respond with ONLY valid JSON array:
-[
-  {
-    "source": "repo-name-a",
-    "target": "repo-name-b",
-    "type": "http|kafka|grpc|database|redis|s3|other",
-    "evidence": "Both repos are in email-delivery domain, A is gateway, B is worker",
-    "confidence": 0.7
-  }
-]
-
-Rules:
-- Only suggest connections with confidence >= 0.6
-- Be conservative — better to miss a connection than hallucinate one
-- Use the repo descriptions to understand actual purpose, not just names`;
-
-/** Slim profile shape sent to the LLM (no fingerprints or full endpoint lists) */
-interface SlimProfile {
-  name: string;
-  role: string;
-  domain: string;
-  description: string;
-  technologies: string[];
-}
-
-interface LLMInferredEdge {
-  source: string;
-  target: string;
-  type: string;
-  evidence: string;
-  confidence: number;
-}
-
-/**
- * Parse a JSON array from LLM output, handling markdown fences and partial JSON.
- */
-function parseJsonArray(raw: string): LLMInferredEdge[] {
-  // Strip markdown code fences if present
-  let cleaned = raw.trim();
-  cleaned = cleaned
-    .replace(/^```(?:json)?\s*\n?/i, "")
-    .replace(/\n?\s*```$/i, "");
-  cleaned = cleaned.trim();
-
-  // Try direct parse
-  try {
-    const parsed = JSON.parse(cleaned);
-    if (Array.isArray(parsed)) return parsed;
-    return [];
-  } catch {
-    // Attempt to extract first JSON array from the text
-    const arrayMatch = cleaned.match(/\[[\s\S]*\]/);
-    if (arrayMatch) {
-      try {
-        return JSON.parse(arrayMatch[0]);
-      } catch {
-        return [];
-      }
-    }
-    return [];
-  }
-}
-
-/**
- * Map a raw type string from the LLM to a valid edgeType, falling back to 'llm-inferred'.
- */
-function toEdgeType(raw: string): CrossRepoEdge["edgeType"] {
-  const valid: CrossRepoEdge["edgeType"][] = [
-    "http",
-    "kafka",
-    "grpc",
-    "database",
-    "redis",
-    "s3",
-  ];
-  const lower = raw.toLowerCase();
-  const match = valid.find((v) => v === lower);
-  return match ?? "llm-inferred";
-}
-
-/**
- * Phase B: Use an LLM to infer connections for orphan repos (repos with no
- * edges after deterministic matching). Batches orphans by domain proximity.
- */
-export async function inferOrphanConnections(
-  profiles: RepoProfile[],
-  existingEdges: CrossRepoEdge[],
-  opts?: { model?: string; provider?: "claude" | "gemini" },
-): Promise<CrossRepoEdge[]> {
-  // Identify repos that appear in no edges
-  const connectedRepos = new Set<string>();
-  for (const edge of existingEdges) {
-    connectedRepos.add(edge.sourceRepo);
-    connectedRepos.add(edge.targetRepo);
-  }
-
-  const orphans = profiles.filter((p) => !connectedRepos.has(p.name));
-  if (orphans.length === 0) return [];
-
-  // Build slim profiles: orphans + their domain neighbors for context
-  const orphanDomains = new Set(orphans.map((p) => p.domain));
-  const contextProfiles = profiles.filter(
-    (p) => orphanDomains.has(p.domain) || !connectedRepos.has(p.name),
-  );
-
-  const slimProfiles: SlimProfile[] = contextProfiles.map((p) => ({
-    name: p.name,
-    role: p.role,
-    domain: p.domain,
-    description: p.description,
-    technologies: p.technologies,
-  }));
-
-  const orphanNames = orphans.map((p) => p.name);
-
-  const userPrompt = `The following repos have NO detected connections to any other repo:\n${JSON.stringify(orphanNames, null, 2)}\n\nHere are profiles of those repos and their domain neighbors:\n${JSON.stringify(slimProfiles, null, 2)}\n\nIdentify likely connections between these orphan repos and any other repo listed above.`;
-   });
-
-  // const model = opts?.model ?? "claude-sonnet-4-6";
-  /**
-  const result = await runLLM(userPrompt, SYSTEM_PROMPT, {
-    model,
-    provider: opts?.provider,
-    timeoutMs: 600_000,
-  });
-
-  const inferred = parseJsonArray(result.result);
-
-  // Validate repo names exist and confidence threshold
-  const profileNames = new Set(profiles.map((p) => p.name));
-
-  return inferred
-    .filter(
-      (e) =>
-        e.confidence >= 0.6 &&
-        profileNames.has(e.source) &&
-        profileNames.has(e.target) &&
-        e.source !== e.target,
-    )
-    .map((e) => ({
-      sourceRepo: e.source,
-      sourceNode: "inferred",
-      targetRepo: e.target,
-      targetNode: "inferred",
-      edgeType: toEdgeType(e.type),
-      evidence: `[LLM-inferred] ${e.evidence}`,
-      confidence: Math.round(e.confidence * 100) / 100,
-    }));
-}
-*/
-
-// ---------------------------------------------------------------------------
 // Main entry point
 // ---------------------------------------------------------------------------
 
@@ -390,7 +225,7 @@ export async function inferOrphanConnections(
  *
  * 1. Phase A: Deterministic endpoint matching (no LLM)
  * 2. Identify orphan repos (no connections)
- * 3. Phase B: LLM gap-filling for orphans (optional)
+ * 3. Phase B: LLM gap-filling — removed in stage 1 (no runLLM)
  * 4. Merge and deduplicate edges
  *
  * @returns All inferred CrossRepoEdge connections
@@ -411,46 +246,27 @@ export async function inferServiceMesh(
   const deterministicEdges = matchEndpoints(profiles);
   progress(`Phase A: Found ${deterministicEdges.length} deterministic edges.`);
 
-  // Identify orphans
-  const connectedRepos = new Set<string>();
-  for (const edge of deterministicEdges) {
-    connectedRepos.add(edge.sourceRepo);
-    connectedRepos.add(edge.targetRepo);
-  }
-  const orphanCount = profiles.filter(
-    (p) => !connectedRepos.has(p.name),
-  ).length;
+  // Phase B: LLM gap-filling removed — no runLLM available.
+  const orphanCount = deterministicEdges.length
+    ? profiles.filter(
+        (p) =>
+          !deterministicEdges.some(
+            (e) => e.sourceRepo === p.name || e.targetRepo === p.name,
+          ),
+      ).length
+    : profiles.length;
 
-  // Phase B: LLM gap-filling
-  let llmEdges: CrossRepoEdge[] = [];
-  if (orphanCount > 0 && opts?.skipLlm !== true) {
+  if (orphanCount > 0) {
     progress(
-      `Phase B: ${orphanCount} orphan repo(s) detected. Inferring connections via LLM...`,
+      `Phase B: ${orphanCount} orphan repo(s) detected. LLM gap-filling removed in stage 1 — deterministic edges only.`,
     );
-    try {
-      llmEdges = await inferOrphanConnections(profiles, deterministicEdges, {
-        model: opts?.model,
-        provider: opts?.provider,
-      });
-      progress(`Phase B: Inferred ${llmEdges.length} additional edges.`);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      progress(
-        `Phase B: LLM inference failed — ${message}. Continuing with deterministic edges only.`,
-      );
-    }
-  } else if (orphanCount === 0) {
-    progress("Phase B: No orphan repos — skipping LLM inference.");
-  } else {
-    progress("Phase B: Skipped (skipLlm=true).");
   }
 
   // Merge and deduplicate
-  const allEdges = [...deterministicEdges, ...llmEdges];
-  const deduped = deduplicateEdges(allEdges);
+  const deduped = deduplicateEdges(deterministicEdges);
 
   progress(
-    `Service mesh: ${deduped.length} total edges (${deterministicEdges.length} deterministic, ${llmEdges.length} LLM-inferred).`,
+    `Service mesh: ${deduped.length} total edges (${deterministicEdges.length} deterministic, 0 LLM-inferred).`,
   );
   return deduped;
 }

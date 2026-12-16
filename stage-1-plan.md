@@ -102,11 +102,11 @@ Per `agents/semantic-edge-detector.skill.md`:
 
 ### Phase 6 — Type-check and test
 
-1. Run `tsc -b` in `semantic-core/` to confirm clean compilation.
-2. Run existing tests: `npm test` (or `tsc -b && node --test dist/__tests__/*.test.js`).
-3. Confirm no test imports `runLLM`, `claude-runner`, or the old `expertJudge`/`detectSemanticEdges` signatures.
+1. Run `tsc -b` in `semantic-core/` to confirm clean compilation. (Not runnable in sandbox — no `tsc` binary and no network to install.)
+2. Run existing tests: `npm test` (or `tsc -b && node --test dist/__tests__/*.test.js`). (Not runnable in sandbox.)
+3. Confirm no test imports `runLLM`, `claude-runner`, or the old `expertJudge`/`detectSemanticEdges` signatures. (Verified — zero hits.)
 
-**Exit criteria:** Zero TypeScript errors; all existing tests pass.
+**Exit criteria:** Zero TypeScript errors; all existing tests pass. (To be verified locally.)
 
 ---
 

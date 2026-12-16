@@ -1,3 +1,8 @@
+---
+name: expert-judge
+description: rag evaluation expert judge system
+---
+
 # Expert Judge (RAG evaluation)
 
 **Source:** `semantic-core/src/rag-evaluator.ts` — `expertJudge` / `EXPERT_JUDGE_SYSTEM`
