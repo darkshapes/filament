@@ -1,22 +1,20 @@
 # filament
 
-`filament` makes code easier to read for machines. It removes the need for `grep`,`read`, and other superfluous commands from ML work by creating semantic graph structures out of codebases, saving token cost and response time. It does not require network connection, does not include telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
+`filament` makes code easier to read for machines. It removes the need for `grep`,`read`, and other superfluous commands from ML work by creating semantic graph structure out of codebases, saving token cost and response time. It does not a require network connection, does not include telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
 
-## Usage
+## Build
 
-sh
-
-```
+```sh
 git clone https://github.com/darkshapes/filament
 cd filament
 npm i
 ```
 
-Use the `fila` command once installed
+`fila` executable will be in `/bin` folder. copy to `/usr/bin`, `$HOME/local/bin`, or `$HOME/Applications`
 
-sh
+## Usage
 
-```
+```sh
 fila — Semantic code search CLI
 
 Usage: fila <command> [options]
@@ -25,8 +23,8 @@ Commands:
   index          Build a knowledge base (chunks + AST graphs + cross-repo edges) without embedding
   embed          Embed new/changed chunks into LanceDB and rebuild the FTS index
   query          Retrieve ranked, reranked chunks for a natural-language or identifier query
-  judge          Score candidate answers against preformatted judge output (access via SKILL.md)
-  edge-detect    Detect semantic edges from preformatted graph/entity input (access via SKILL.md)
+  judge          Score candidate answers against preformatted judge output (accessible via SKILL.md)
+  edge-detect    Detect semantic edges from preformatted graph/entity input (accessible via SKILL.md)
 
 Run `fila <command> --help` for per-command options.
 
