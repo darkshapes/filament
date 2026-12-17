@@ -9,7 +9,9 @@
 ```sh
 git clone https://github.com/darkshapes/filament
 cd filament
-npm i
+npm install typescript
+npm install
+npm run build
 ```
 
 `fila` executable will be in `/bin` folder. copy to `/usr/bin`, `$HOME/local/bin`, or `$HOME/Applications`

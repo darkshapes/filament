@@ -6,3 +6,4 @@ packages/fila-cli/dist/*
 packages/semantic-core/dist/*
 dist/*
 bin/*
+*.tsbuildinfo
