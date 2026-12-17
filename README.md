@@ -1,3 +1,5 @@
+![An elegant, recursive filigree](ttps://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila50.png)
+
 # filament
 
 `filament` makes code easier to read for machines. It removes the need for `grep`,`read`, and other superfluous commands from ML work by creating semantic graph structure out of codebases, saving token cost and response time. It does not a require network connection, does not include telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
