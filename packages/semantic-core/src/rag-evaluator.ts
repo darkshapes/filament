@@ -1,7 +1,7 @@
 /**
  * RAG Evaluation — judge quality of candidate answers.
  *
- * LLM-free: the judge output is preformatted by the caller (CLI package)
+ * The judge output is preformatted by the caller (CLI package)
  * per the expert-judge skill contract. This module only parses and
  * aggregates the scores into a JudgeResult.
  */
@@ -77,7 +77,10 @@ export async function expertJudge(
   judgeOutput: JudgeOutput,
   opts?: { model?: string; provider?: "claude" | "gemini" },
 ): Promise<JudgeResult> {
-  const expertAnswer = typeof judgeOutput.expert_answer === "string" ? judgeOutput.expert_answer : undefined;
+  const expertAnswer =
+    typeof judgeOutput.expert_answer === "string"
+      ? judgeOutput.expert_answer
+      : undefined;
 
   const scores: Record<string, JudgeScore> = {};
   for (const mode of Object.keys(answers)) {

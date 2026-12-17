@@ -4,6 +4,8 @@
 
 ## Usage
 
+sh
+
 ```
 git clone https://github.com/darkshapes/filament
 cd filament
@@ -11,6 +13,27 @@ npm i
 ```
 
 Use the `fila` command once installed
+
+sh
+
+```
+fila — Semantic code search CLI
+
+Usage: fila <command> [options]
+
+Commands:
+  index          Build a knowledge base (chunks + AST graphs + cross-repo edges) without embedding
+  embed          Embed new/changed chunks into LanceDB and rebuild the FTS index
+  query          Retrieve ranked, reranked chunks for a natural-language or identifier query
+  judge          Score candidate answers against preformatted judge output (access via SKILL.md)
+  edge-detect    Detect semantic edges from preformatted graph/entity input (access via SKILL.md)
+
+Run `fila <command> --help` for per-command options.
+
+Global options:
+--debug Enable debug logging
+--quiet Suppress non-error output
+```
 
 ## Component Libraries
 

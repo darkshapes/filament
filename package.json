@@ -4,7 +4,10 @@
   "description": "`filament` makes code easier to read for machines. It removes the need for `grep`,`read`, and other superfluous commands from ML work by creating semantic graph structures out of codebases, saving token cost and response time. It does not require network connection, does not include telemetry or analytics, does not rely on an MCP server, and is harness agnostic.",
   "main": "eslint.config.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "npm run test:fila-cli",
+    "test:fila-cli": "cd packages/fila-cli && npx tsc -b && node --test dist/__tests__/*.test.js",
+    "test:integration": "cd packages/fila-cli && node scripts/integration-test.mjs",
+    "build": "cd packages/semantic-core && npx tsc -b && cd ../fila-cli && npx tsc -b"
   },
   "repository": {
     "type": "git",

@@ -1,7 +1,7 @@
 {
   "name": "@darkshapes/fila-cli",
   "version": "0.1.0",
-  "description": "CLI for the LLM-free semantic-core indexing/retrieval/judging/edge-detection stack",
+  "description": "CLI for the semantic-core indexing/retrieval/judging/edge-detection stack",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",

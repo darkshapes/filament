@@ -5,3 +5,4 @@ packages/semantic-core/node_modules/*
 packages/fila-cli/dist/*
 packages/semantic-core/dist/*
 dist/*
+bin/*

@@ -32,6 +32,10 @@ export class Logger {
     this.quiet = quiet;
   }
 
+  isQuiet(): boolean {
+    return this.quiet;
+  }
+
   private shouldLog(level: LogLevel): boolean {
     if (this.quiet && level !== "error") return false;
     return LEVEL_ORDER[level] <= LEVEL_ORDER[this.level];

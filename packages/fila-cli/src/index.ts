@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 // `fila` binary — subcommand dispatch for the five semantic-core commands:
 //   index, embed, query, judge, edge-detect
 //
@@ -17,10 +18,7 @@ import {
   VectorStore,
   createEmbeddingProvider,
 } from "@darkshapes/semantic-core";
-import {
-  expertJudge,
-  type JudgeOutput,
-} from "@darkshapes/semantic-core";
+import { expertJudge, type JudgeOutput } from "@darkshapes/semantic-core";
 import {
   detectSemanticEdges,
   type SemanticEdgeInput,
@@ -52,10 +50,16 @@ export interface FilaIndexTarget {
 function detectLanguage(repoPath: string): string {
   if (existsSync(join(repoPath, "go.mod"))) return "go";
   if (existsSync(join(repoPath, "Cargo.toml"))) return "rust";
-  if (existsSync(join(repoPath, "pom.xml")) || existsSync(join(repoPath, "build.gradle")))
+  if (
+    existsSync(join(repoPath, "pom.xml")) ||
+    existsSync(join(repoPath, "build.gradle"))
+  )
     return "java";
   if (existsSync(join(repoPath, "composer.json"))) return "php";
-  if (existsSync(join(repoPath, "pyproject.toml")) || existsSync(join(repoPath, "setup.py")))
+  if (
+    existsSync(join(repoPath, "pyproject.toml")) ||
+    existsSync(join(repoPath, "setup.py"))
+  )
     return "python";
   if (existsSync(join(repoPath, "package.json"))) {
     if (existsSync(join(repoPath, "tsconfig.json"))) return "typescript";
@@ -77,18 +81,27 @@ function buildIndexTargets(
   }));
 }
 
-function printBuildKBResult(logger: Logger, result: Awaited<ReturnType<KnowledgeIndexer["buildKB"]>>): void {
+function printBuildKBResult(
+  logger: Logger,
+  result: Awaited<ReturnType<KnowledgeIndexer["buildKB"]>>,
+): void {
   logger.info(`Build KB complete for project "${result.project}"`);
-  logger.info(`  repos: ${result.repos.map((r) => `${r.name} (${r.chunkCount} chunks, ${r.language})`).join(", ") || "none"}`);
+  logger.info(
+    `  repos: ${result.repos.map((r) => `${r.name} (${r.chunkCount} chunks, ${r.language})`).join(", ") || "none"}`,
+  );
   logger.info(`  total chunks: ${result.totalChunks}`);
   logger.info(`  total tokens: ${result.totalTokens}`);
   logger.info(`  cross-repo edges: ${result.crossRepoEdges}`);
   logger.info(`  duration: ${result.durationMs}ms`);
   logger.info(`  chunks path: ${result.chunksPath}`);
-  if (result.unchanged) logger.info("  all repos up to date — nothing to build.");
+  if (result.unchanged)
+    logger.info("  all repos up to date — nothing to build.");
 }
 
-function printIndexStats(logger: Logger, stats: Awaited<ReturnType<KnowledgeIndexer["embedChunks"]>>): void {
+function printIndexStats(
+  logger: Logger,
+  stats: Awaited<ReturnType<KnowledgeIndexer["embedChunks"]>>,
+): void {
   logger.info(`Embed complete for project "${stats.project}"`);
   logger.info(`  provider: ${stats.embeddingProvider}`);
   logger.info(`  dimensions: ${stats.embeddingDimensions}`);
@@ -124,15 +137,16 @@ async function cmdIndex(args: ArgMap, logger: Logger): Promise<void> {
   const repos = buildIndexTargets(repoPaths, true);
 
   const indexer = new KnowledgeIndexer();
-  const result = await indexer.buildKB(
-    project,
-    repos,
-    config,
-    {
-      force,
-      onProgress: (msg) => logger.progress(msg),
+  const result = await indexer.buildKB(project, repos, config, {
+    force,
+    onProgress: (msg) => logger.progress(msg),
+    onDetailedProgress: (p) => {
+      if (logger.isQuiet()) return;
+      logger.progress(
+        `[${p.phase}] ${p.message} (${p.percent}%)${p.etaSeconds >= 0 ? ` ETA ~${p.etaSeconds}s` : ""}`,
+      );
     },
-  );
+  });
 
   printBuildKBResult(logger, result);
 }
@@ -152,12 +166,19 @@ async function cmdEmbed(args: ArgMap, logger: Logger): Promise<void> {
 
   const config = loadFilaConfig(project);
   if (providerOverride) {
-    config.embedding.provider = providerOverride as unknown as KnowledgeConfig["embedding"]["provider"];
+    config.embedding.provider =
+      providerOverride as unknown as KnowledgeConfig["embedding"]["provider"];
   }
 
   const indexer = new KnowledgeIndexer();
   const stats = await indexer.embedChunks(project, config, {
     onProgress: (msg) => logger.progress(msg),
+    onDetailedProgress: (p) => {
+      if (logger.isQuiet()) return;
+      logger.progress(
+        `[${p.phase}] ${p.message} (${p.percent}%)${p.etaSeconds >= 0 ? ` ETA ~${p.etaSeconds}s` : ""}`,
+      );
+    },
   });
 
   printIndexStats(logger, stats);
@@ -171,7 +192,8 @@ async function cmdQuery(args: ArgMap, logger: Logger): Promise<void> {
   const project = requiredString(args, "project");
   const query = requiredString(args, "query");
   const reposFilter = optionalString(args, "repos");
-  const mode = (optionalString(args, "mode") ?? "vector+bm25+graph") as RetrievalMode;
+  const mode = (optionalString(args, "mode") ??
+    "vector+bm25+graph") as RetrievalMode;
   const rerankerName = optionalString(args, "reranker");
   const maxChunks = optionalString(args, "max-chunks")
     ? parseInt(optionalString(args, "max-chunks")!, 10)
@@ -189,19 +211,25 @@ async function cmdQuery(args: ArgMap, logger: Logger): Promise<void> {
 
   const config = loadFilaConfig(project);
   logger.debug(`Loaded config for project "${project}"`);
-  logger.debug(`  mode=${mode} reranker=${rerankerName ?? config.retrieval.reranker}`);
+  logger.debug(
+    `  mode=${mode} reranker=${rerankerName ?? config.retrieval.reranker}`,
+  );
 
   const basePath = getKnowledgeBasePath(project);
   const dbPath = join(basePath, "lancedb");
   if (!existsSync(dbPath)) {
-    throw new Error(`No vector store found at ${dbPath} — run "fila index" and "fila embed" first`);
+    throw new Error(
+      `No vector store found at ${dbPath} — run "fila index" and "fila embed" first`,
+    );
   }
 
   const vectorStore = new VectorStore(dbPath);
   await vectorStore.init({ ensureFts: false });
 
   const embedder = createEmbeddingProvider(config.embedding);
-  logger.debug(`Embedding provider: ${embedder.name} (${embedder.dimensions} dims)`);
+  logger.debug(
+    `Embedding provider: ${embedder.name} (${embedder.dimensions} dims)`,
+  );
 
   let graph = null;
   const graphPath = join(basePath, "system_graph_v2.json");
@@ -257,12 +285,21 @@ async function cmdQuery(args: ArgMap, logger: Logger): Promise<void> {
 
   // text output
   console.log(`\nQuery: ${query}`);
-  console.log(`Mode: ${mode} | total chunks: ${result.chunks.length} | total tokens: ${result.totalTokens}\n`);
+  console.log(
+    `Mode: ${mode} | total chunks: ${result.chunks.length} | total tokens: ${result.totalTokens}\n`,
+  );
 
   for (const [i, chunk] of result.chunks.entries()) {
-    console.log(`--- ${i + 1}. [${chunk.source}] score=${chunk.score.toFixed(3)} ---`);
-    console.log(`  ${chunk.chunk.repoName}:${chunk.chunk.filePath}:${chunk.chunk.startLine}-${chunk.chunk.endLine}`);
-    if (chunk.chunk.entityName) console.log(`  entity: ${chunk.chunk.entityName} (${chunk.chunk.entityType})`);
+    console.log(
+      `--- ${i + 1}. [${chunk.source}] score=${chunk.score.toFixed(3)} ---`,
+    );
+    console.log(
+      `  ${chunk.chunk.repoName}:${chunk.chunk.filePath}:${chunk.chunk.startLine}-${chunk.chunk.endLine}`,
+    );
+    if (chunk.chunk.entityName)
+      console.log(
+        `  entity: ${chunk.chunk.entityName} (${chunk.chunk.entityType})`,
+      );
     if (chunk.explanation) console.log(`  ${chunk.explanation}`);
     const preview = chunk.chunk.content.slice(0, 200).replace(/\n/g, " ");
     console.log(`  ${preview}${chunk.chunk.content.length > 200 ? "…" : ""}`);
@@ -299,7 +336,9 @@ async function cmdJudge(args: ArgMap, logger: Logger): Promise<void> {
     throw new Error(`Failed to read --answers file "${answersPath}": ${err}`);
   }
   if (!answers || typeof answers !== "object" || Array.isArray(answers)) {
-    throw new Error(`--answers must be a JSON object {"mode": "answer text", ...}`);
+    throw new Error(
+      `--answers must be a JSON object {"mode": "answer text", ...}`,
+    );
   }
 
   // Parse and validate judge output
@@ -307,10 +346,18 @@ async function cmdJudge(args: ArgMap, logger: Logger): Promise<void> {
   try {
     judgeOutput = JSON.parse(readFileSync(judgeOutputPath, "utf-8"));
   } catch (err) {
-    throw new Error(`Failed to read --judge-output file "${judgeOutputPath}": ${err}`);
+    throw new Error(
+      `Failed to read --judge-output file "${judgeOutputPath}": ${err}`,
+    );
   }
-  if (!judgeOutput || typeof judgeOutput !== "object" || Array.isArray(judgeOutput)) {
-    throw new Error(`--judge-output must be a JSON object per the JudgeOutput shape`);
+  if (
+    !judgeOutput ||
+    typeof judgeOutput !== "object" ||
+    Array.isArray(judgeOutput)
+  ) {
+    throw new Error(
+      `--judge-output must be a JSON object per the JudgeOutput shape`,
+    );
   }
   if (typeof judgeOutput.expert_answer !== "string") {
     throw new Error(`--judge-output is missing required "expert_answer" field`);
@@ -323,7 +370,9 @@ async function cmdJudge(args: ArgMap, logger: Logger): Promise<void> {
       expertChunks = JSON.parse(readFileSync(expertChunksPath, "utf-8"));
       if (!Array.isArray(expertChunks)) throw new Error("not an array");
     } catch (err) {
-      throw new Error(`Failed to read --expert-chunks file "${expertChunksPath}": ${err}`);
+      throw new Error(
+        `Failed to read --expert-chunks file "${expertChunksPath}": ${err}`,
+      );
     }
   }
 
@@ -371,7 +420,9 @@ async function cmdEdgeDetect(args: ArgMap, logger: Logger): Promise<void> {
     throw new Error(`Failed to read --graph file "${graphPath}": ${err}`);
   }
   if (!graph || !Array.isArray(graph.nodes) || !Array.isArray(graph.links)) {
-    throw new Error(`--graph must be a GraphifyOutput with "nodes" and "links" arrays`);
+    throw new Error(
+      `--graph must be a GraphifyOutput with "nodes" and "links" arrays`,
+    );
   }
 
   // Load preformatted edge input
@@ -379,10 +430,18 @@ async function cmdEdgeDetect(args: ArgMap, logger: Logger): Promise<void> {
   try {
     raw = JSON.parse(readFileSync(preformattedPath, "utf-8"));
   } catch (err) {
-    throw new Error(`Failed to read --preformatted file "${preformattedPath}": ${err}`);
+    throw new Error(
+      `Failed to read --preformatted file "${preformattedPath}": ${err}`,
+    );
   }
-  if (!raw || typeof raw.entityList !== "string" || typeof raw.edgesOutput !== "string") {
-    throw new Error(`--preformatted must be a SemanticEdgeInput with "entityList" and "edgesOutput" strings`);
+  if (
+    !raw ||
+    typeof raw.entityList !== "string" ||
+    typeof raw.edgesOutput !== "string"
+  ) {
+    throw new Error(
+      `--preformatted must be a SemanticEdgeInput with "entityList" and "edgesOutput" strings`,
+    );
   }
 
   const edgeInput: SemanticEdgeInput = {
@@ -403,7 +462,9 @@ async function cmdEdgeDetect(args: ArgMap, logger: Logger): Promise<void> {
   console.log(`Detected edges: ${result.edges.length}\n`);
 
   for (const edge of result.edges) {
-    console.log(`  ${edge.source} -> ${edge.target} [${edge.type}] confidence=${edge.confidence}`);
+    console.log(
+      `  ${edge.source} -> ${edge.target} [${edge.type}] confidence=${edge.confidence}`,
+    );
     if (edge.evidence) console.log(`    evidence: ${edge.evidence}`);
   }
   console.log("");
@@ -420,29 +481,39 @@ interface CommandMeta {
 
 const COMMANDS: Record<string, CommandMeta> = {
   index: {
-    usage: "fila index --project <name> --repos <path>[,<path>...] [--force] [--progress|--quiet] [--debug]",
-    description: "Build a knowledge base (chunks + AST graphs + cross-repo edges) without embedding",
+    usage:
+      "fila index --project <name> --repos <path>[,<path>...] [--force] [--progress|--quiet] [--debug]",
+    description:
+      "Build a knowledge base (chunks + AST graphs + cross-repo edges) without embedding",
   },
   embed: {
-    usage: "fila embed --project <name> [--provider <provider>] [--progress|--quiet] [--debug]",
-    description: "Embed new/changed chunks into LanceDB and rebuild the FTS index",
+    usage:
+      "fila embed --project <name> [--provider <provider>] [--progress|--quiet] [--debug]",
+    description:
+      "Embed new/changed chunks into LanceDB and rebuild the FTS index",
   },
   query: {
-    usage: "fila query --project <name> --query <text> [--repos <name>[,...]] [--mode <mode>] [--reranker <reranker>] [--max-chunks <n>] [--max-tokens <n>] [--graph-context] [--output <json|text>] [--debug]",
-    description: "Retrieve ranked, reranked chunks for a natural-language or identifier query",
+    usage:
+      "fila query --project <name> --query <text> [--repos <name>[,...]] [--mode <mode>] [--reranker <reranker>] [--max-chunks <n>] [--max-tokens <n>] [--graph-context] [--output <json|text>] [--debug]",
+    description:
+      "Retrieve ranked, reranked chunks for a natural-language or identifier query",
   },
   judge: {
-    usage: "fila judge --project <name> --query <text> --answers <json-file> --judge-output <json-file> [--expert-chunks <json-file>] [--output <json|text>] [--debug]",
-    description: "Score candidate answers against preformatted judge output (no LLM call)",
+    usage:
+      "fila judge --project <name> --query <text> --answers <json-file> --judge-output <json-file> [--expert-chunks <json-file>] [--output <json|text>] [--debug]",
+    description:
+      "Score candidate answers against preformatted judge output (no LLM call)",
   },
   "edge-detect": {
-    usage: "fila edge-detect --project <name> --repo-path <path> --graph <json-file> --preformatted <json-file> [--output <json|text>] [--debug]",
-    description: "Detect semantic edges from preformatted graph/entity input (no LLM call)",
+    usage:
+      "fila edge-detect --project <name> --repo-path <path> --graph <json-file> --preformatted <json-file> [--output <json|text>] [--debug]",
+    description:
+      "Detect semantic edges from preformatted graph/entity input (no LLM call)",
   },
 };
 
 function printHelp(): void {
-  console.log("fila — LLM-free semantic code search CLI\n");
+  console.log("fila — Semantic code search CLI\n");
   console.log("Usage: fila <command> [options]\n");
   console.log("Commands:");
   for (const [name, meta] of Object.entries(COMMANDS)) {
@@ -457,7 +528,7 @@ function printHelp(): void {
 async function main(argv: string[]): Promise<void> {
   const { args, positionals } = parseArgs(argv);
 
-  if (flag(args, "help") || positionals.length === 0) {
+  if (positionals.length === 0) {
     printHelp();
     process.exit(positionals.length === 0 ? 0 : 0);
   }
@@ -470,7 +541,7 @@ async function main(argv: string[]): Promise<void> {
   }
 
   // Per-command --help
-  if (flag(args, "help")) {
+  if (flag(args, "help") || command === "--help" || command === "-h") {
     const meta = COMMANDS[command];
     if (!meta) {
       console.error(`Unknown command: ${command}`);

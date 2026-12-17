@@ -7,7 +7,7 @@
  * - Config-driven routing (decorators → handlers)
  * - Dynamic dispatch (factory/registry patterns)
  *
- * LLM-free: the caller (CLI package) is responsible for obtaining
+ * The caller (CLI package) is responsible for obtaining
  * preformatted edge input per the semantic-edge-detector skill and
  * passing it to this function. This module only parses and validates
  * the edges against the graph.
