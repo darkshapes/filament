@@ -110,7 +110,7 @@ impl VectorStore {
     /// * `db_path` - Path to the database directory (e.g., ".demongrep.db")
     /// * `dimensions` - Dimensionality of embeddings (e.g., 384, 768)
     pub fn new(db_path: &Path, dimensions: usize) -> Result<Self> {
-        info_print!("📦 Opening vector database at: {}", db_path.display());
+        info_print!("⧖ Opening vector database at: {}", db_path.display());
 
         // Create database directory (LMDB expects a directory, not a file)
         std::fs::create_dir_all(db_path)?;
@@ -147,7 +147,7 @@ impl VectorStore {
             false
         };
 
-        info_print!("✅ Database opened (next_id: {})", next_id);
+        info_print!("✔ Database opened (next_id: {})", next_id);
 
         Ok(Self {
             env,
@@ -169,7 +169,7 @@ impl VectorStore {
             return Ok(0);
         }
 
-        println!("📊 Inserting {} chunks...", chunks.len());
+        println!("Inserting {} chunks...", chunks.len());
 
         let mut wtxn = self.env.write_txn()?;
         let writer = Writer::new(self.vectors, 0, self.dimensions);
@@ -201,7 +201,7 @@ impl VectorStore {
         // Mark as not indexed (need to rebuild index after inserts)
         self.indexed = false;
 
-        println!("✅ Inserted {} chunks (IDs: {}-{})",
+        println!("✔ Inserted {} chunks (IDs: {}-{})",
             chunks.len(),
             self.next_id - chunks.len() as u32,
             self.next_id - 1
@@ -214,7 +214,7 @@ impl VectorStore {
     ///
     /// Must be called after inserting chunks and before searching
     pub fn build_index(&mut self) -> Result<()> {
-        println!("🔨 Building vector index...");
+        println!(" Building vector index...");
 
         let mut wtxn = self.env.write_txn()?;
         let writer = Writer::new(self.vectors, 0, self.dimensions);
@@ -226,7 +226,7 @@ impl VectorStore {
 
         self.indexed = true;
 
-        println!("✅ Index built successfully");
+        println!("✔ Index built successfully");
         Ok(())
     }
 
@@ -412,7 +412,7 @@ impl VectorStore {
 
     /// Clear all data from the database
     pub fn clear(&mut self) -> Result<()> {
-        println!("🗑️  Clearing database...");
+        println!("  Clearing database...");
 
         let mut wtxn = self.env.write_txn()?;
 
@@ -427,7 +427,7 @@ impl VectorStore {
         self.next_id = 0;
         self.indexed = false;
 
-        println!("✅ Database cleared");
+        println!("✔ Database cleared");
         Ok(())
     }
 
@@ -506,7 +506,7 @@ pub struct StoreStats {
 
 impl VectorStore {
     // ========== File Metadata Methods for Incremental Indexing ==========
-    
+
     /// Compute SHA256 hash of file content
     fn compute_file_hash(path: &Path) -> Result<String> {
         let content = std::fs::read(path)?;
@@ -526,13 +526,13 @@ impl VectorStore {
     /// Returns: (needs_reindex, existing_chunk_ids_to_delete)
     pub fn check_file_needs_reindex(&self, path: &Path) -> Result<(bool, Vec<u32>)> {
         let path_str = path.to_string_lossy().to_string();
-        
+
         // Get current file stats
         let current_mtime = Self::get_file_mtime(path)?;
         let current_size = std::fs::metadata(path)?.len();
 
         let rtxn = self.env.read_txn()?;
-        
+
         if let Some(meta) = self.file_metadata.get(&rtxn, &path_str)? {
             // Quick check: if mtime and size unchanged, file is unchanged
             if meta.mtime == current_mtime && meta.size == current_size {
@@ -580,11 +580,11 @@ impl VectorStore {
     /// Returns the chunk IDs that were associated with the file
     pub fn remove_file_metadata(&mut self, path: &Path) -> Result<Option<Vec<u32>>> {
         let path_str = path.to_string_lossy().to_string();
-        
+
         let mut wtxn = self.env.write_txn()?;
         let chunk_ids = self.file_metadata.get(&wtxn, &path_str)?
             .map(|meta| meta.chunk_ids.clone());
-        
+
         self.file_metadata.delete(&mut wtxn, &path_str)?;
         wtxn.commit()?;
 
@@ -610,7 +610,7 @@ impl VectorStore {
     /// Get or initialize database metadata
     pub fn get_db_metadata(&self, model_name: &str, dimensions: usize) -> Result<DbMetadata> {
         let rtxn = self.env.read_txn()?;
-        
+
         if let Some(meta) = self.db_metadata.get(&rtxn, "metadata")? {
             // Check if model changed
             if meta.model_name != model_name || meta.dimensions != dimensions {

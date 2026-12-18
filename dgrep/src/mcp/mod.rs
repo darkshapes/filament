@@ -197,7 +197,7 @@ impl DemongrepService {
         // Search across all databases
         for database in self.db_manager.databases() {
             let store = database.store();
-            
+
             let stats = match store.stats() {
                 Ok(s) => s,
                 Err(_) => continue,
@@ -323,10 +323,10 @@ pub async fn run_mcp_server(path: Option<PathBuf>) -> Result<()> {
     eprintln!("Starting demongrep MCP server...");
     eprintln!("Databases loaded:");
     for database in db_manager.databases() {
-        eprintln!("  {} {}", 
+        eprintln!("  {} {}",
             match database.db_type {
-                crate::database::DatabaseType::Local => "📍 Local: ",
-                crate::database::DatabaseType::Global => "🌍 Global:",
+                crate::database::DatabaseType::Local => " Local: ",
+                crate::database::DatabaseType::Global => " Global:",
             },
             database.path.display()
         );

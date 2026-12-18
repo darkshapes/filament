@@ -8,18 +8,18 @@ fn main() {
     let mut chunker = SemanticChunker::new(100, 2000, 10);
 
     // Demo 1: Rust code with various definitions
-    println!("📦 Demo 1: Rust Code\n");
+    println!("⧖ Demo 1: Rust Code\n");
     demo_rust(&mut chunker);
 
     // Demo 2: Python code with classes and methods
-    println!("\n📦 Demo 2: Python Code\n");
+    println!("\n⧖ Demo 2: Python Code\n");
     demo_python(&mut chunker);
 
     // Demo 3: TypeScript code with interfaces
-    println!("\n📦 Demo 3: TypeScript Code\n");
+    println!("\n⧖ Demo 3: TypeScript Code\n");
     demo_typescript(&mut chunker);
 
-    println!("\n✅ Demo complete!\n");
+    println!("\n✔ Demo complete!\n");
 }
 
 fn demo_rust(chunker: &mut SemanticChunker) {
@@ -75,7 +75,7 @@ const MAX_SIZE: usize = 100;
     let path = Path::new("example.rs");
     match chunker.chunk_semantic(Language::Rust, path, rust_code) {
         Ok(chunks) => {
-            println!("✅ Found {} chunks\n", chunks.len());
+            println!("✔ Found {} chunks\n", chunks.len());
 
             for (i, chunk) in chunks.iter().enumerate() {
                 println!("Chunk {} [{:?}]:", i + 1, chunk.kind);
@@ -98,7 +98,7 @@ const MAX_SIZE: usize = 100;
                 println!();
             }
         }
-        Err(e) => println!("❌ Error: {}", e),
+        Err(e) => println!("⛌ Error: {}", e),
     }
 }
 
@@ -154,7 +154,7 @@ class DataProcessor:
     let path = Path::new("example.py");
     match chunker.chunk_semantic(Language::Python, path, python_code) {
         Ok(chunks) => {
-            println!("✅ Found {} chunks\n", chunks.len());
+            println!("✔ Found {} chunks\n", chunks.len());
 
             for (i, chunk) in chunks.iter().enumerate() {
                 println!("Chunk {} [{:?}]:", i + 1, chunk.kind);
@@ -176,7 +176,7 @@ class DataProcessor:
                 println!();
             }
         }
-        Err(e) => println!("❌ Error: {}", e),
+        Err(e) => println!("⛌ Error: {}", e),
     }
 }
 
@@ -245,7 +245,7 @@ enum Status {
     let path = Path::new("example.ts");
     match chunker.chunk_semantic(Language::TypeScript, path, typescript_code) {
         Ok(chunks) => {
-            println!("✅ Found {} chunks\n", chunks.len());
+            println!("✔ Found {} chunks\n", chunks.len());
 
             for (i, chunk) in chunks.iter().enumerate() {
                 println!("Chunk {} [{:?}]:", i + 1, chunk.kind);
@@ -269,6 +269,6 @@ enum Status {
                 println!();
             }
         }
-        Err(e) => println!("❌ Error: {}", e),
+        Err(e) => println!("⛌ Error: {}", e),
     }
 }

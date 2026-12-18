@@ -73,10 +73,10 @@ for MODEL in "${MODELS[@]}"; do
         QUERY_TIMES+=($QUERY_TIME)
 
         if echo "$RESULT" | grep -qi "$EXPECTED"; then
-            echo "  ✅ \"$QUERY\" -> $RESULT"
+            echo "  ✔ \"$QUERY\" -> $RESULT"
             ((CORRECT++))
         else
-            echo "  ❌ \"$QUERY\" -> $RESULT (expected: *$EXPECTED*)"
+            echo "  ⛌ \"$QUERY\" -> $RESULT (expected: *$EXPECTED*)"
         fi
     done
 

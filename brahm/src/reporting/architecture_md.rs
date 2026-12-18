@@ -90,7 +90,7 @@ pub fn generate_architecture_markdown(
         md.push_str("_All relative internal imports resolved successfully._\n\n");
     } else {
         for unres in &report.confidence_breakdown.unresolved_references_sample {
-            md.push_str(&format!("- ⚠️ `{}`\n", unres));
+            md.push_str(&format!("- ⟁ `{}`\n", unres));
         }
         md.push('\n');
     }

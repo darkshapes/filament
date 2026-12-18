@@ -194,7 +194,7 @@ impl DatabaseManager {
 
         // Sort by score descending
         all_results.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
-        
+
         // Limit total results
         all_results.truncate(limit);
 
@@ -231,7 +231,7 @@ impl DatabaseManager {
     /// Read metadata from a database
     fn read_metadata(db_path: &PathBuf) -> Option<(ModelType, usize)> {
         let metadata_path = db_path.join("metadata.json");
-        
+
         if !metadata_path.exists() {
             return None;
         }
@@ -258,13 +258,13 @@ impl DatabaseManager {
     pub fn print_info(&self) {
         use colored::Colorize;
 
-        println!("{}", "📚 Available Databases:".bright_green());
+        println!("{}", " Available Databases:".bright_green());
         for database in &self.databases {
             println!(
                 "   {} {}",
                 match database.db_type {
-                    DatabaseType::Local => "📍",
-                    DatabaseType::Global => "🌍",
+                    DatabaseType::Local => "",
+                    DatabaseType::Global => "",
                 },
                 database.path.display()
             );

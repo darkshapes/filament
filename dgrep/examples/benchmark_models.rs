@@ -62,7 +62,7 @@ fn main() -> Result<()> {
     println!();
 
     // Collect files and chunks once
-    println!("📂 Collecting files from current directory...");
+    println!(" Collecting files from current directory...");
     let walker = FileWalker::new(PathBuf::from("."));
     let (files, _stats) = walker.walk()?;
     println!("   Found {} indexable files", files.len());
@@ -97,7 +97,7 @@ fn main() -> Result<()> {
                 results.push(result);
             }
             Err(e) => {
-                println!("   ❌ Error: {}", e);
+                println!("   ⛌ Error: {}", e);
             }
         }
         println!();
@@ -117,7 +117,7 @@ fn benchmark_model(model_type: ModelType, chunks: &[Chunk]) -> Result<BenchmarkR
     let start = Instant::now();
     let mut embedder = FastEmbedder::with_model(model_type)?;
     let model_load_time = start.elapsed();
-    println!("   ⏱️  Model load: {:?}", model_load_time);
+    println!("     Model load: {:?}", model_load_time);
 
     // 2. Create embeddings for all chunks
     let start = Instant::now();
@@ -136,7 +136,7 @@ fn benchmark_model(model_type: ModelType, chunks: &[Chunk]) -> Result<BenchmarkR
 
     let embeddings = embedder.embed_batch(texts)?;
     let index_time = start.elapsed();
-    println!("   ⏱️  Indexing {} chunks: {:?}", chunks.len(), index_time);
+    println!("     Indexing {} chunks: {:?}", chunks.len(), index_time);
 
     // 3. Run accuracy tests
     let mut correct = 0;
@@ -170,7 +170,7 @@ fn benchmark_model(model_type: ModelType, chunks: &[Chunk]) -> Result<BenchmarkR
 
         println!(
             "   {} \"{}\" -> {} (score: {:.3})",
-            if is_correct { "✅" } else { "❌" },
+            if is_correct { "✔" } else { "⛌" },
             &query[..query.len().min(30)],
             best_chunk.path.split('/').last().unwrap_or(&best_chunk.path),
             best_score
@@ -187,7 +187,7 @@ fn benchmark_model(model_type: ModelType, chunks: &[Chunk]) -> Result<BenchmarkR
         }
     }
     println!(
-        "   ⚠️  False positive score: {:.3} (should be < 0.85)",
+        "   ⟁  False positive score: {:.3} (should be < 0.85)",
         false_positive_score
     );
 
@@ -211,13 +211,13 @@ fn benchmark_model(model_type: ModelType, chunks: &[Chunk]) -> Result<BenchmarkR
 fn print_result(result: &BenchmarkResult) {
     println!("───────────────────────────────────────────────────────────────");
     println!(
-        "   📊 Accuracy: {:.0}% ({}/{})",
+        "   Accuracy: {:.0}% ({}/{})",
         result.accuracy * 100.0,
         (result.accuracy * TEST_QUERIES.len() as f32) as usize,
         TEST_QUERIES.len()
     );
-    println!("   📊 Avg score: {:.3}", result.avg_score);
-    println!("   📊 Avg query time: {:?}", result.avg_query_time);
+    println!("   Avg score: {:.3}", result.avg_score);
+    println!("   Avg query time: {:?}", result.avg_query_time);
 }
 
 fn print_summary(results: &[BenchmarkResult]) {

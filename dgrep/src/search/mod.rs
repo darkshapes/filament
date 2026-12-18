@@ -92,19 +92,19 @@ pub async fn search(
 ) -> Result<()> {
     // Get all database paths (local + global)
     let db_paths = get_search_db_paths(path.clone())?;
-    
+
     if db_paths.is_empty() {
-        println!("{}", "❌ No database found!".red());
-        println!("   Run {} or {} first", 
+        println!("{}", "⛌ No database found!".red());
+        println!("   Run {} or {} first",
             "demongrep index".bright_cyan(),
             "demongrep index --global".bright_cyan()
         );
         return Ok(());
     }
-    
+
     // Show which databases we're searching (unless in JSON mode)
     if !json && db_paths.len() > 1 {
-        println!("{}", "🔍 Searching in multiple databases...".dimmed());
+        println!("{}", " Searching in multiple databases...".dimmed());
         for db_path in &db_paths {
             let db_type = if db_path.ends_with(".demongrep.db") { "Local" } else { "Global" };
             println!("   {} {}", db_type, db_path.display().to_string().dimmed());
@@ -116,7 +116,7 @@ pub async fn search(
     let mut all_results: Vec<crate::vectordb::SearchResult> = Vec::new();
     let mut total_search_duration = Duration::ZERO;
     let mut total_load_duration = Duration::ZERO;
-    
+
     // We'll use the first database's model/dimensions, or override
     let (model_type, dimensions) = if let Some(override_model) = model_override {
         (override_model, override_model.dimensions())
@@ -124,20 +124,20 @@ pub async fn search(
         if let Some(mt) = ModelType::from_str(&model_name) {
             (mt, dims)
         } else {
-            eprintln!("{}", "⚠️  Unknown model in metadata, using default".yellow());
+            eprintln!("{}", "⟁  Unknown model in metadata, using default".yellow());
             (ModelType::default(), 384)
         }
     } else {
         (ModelType::default(), 384)
     };
-    
+
     // Warn if an index was built before document prefixes were applied for this model
     if !model_type.document_prefix().is_empty() {
         for db_path in &db_paths {
             if read_prefix_version(db_path) < crate::embed::PREFIX_VERSION {
                 eprintln!(
                     "{} {} {}",
-                    "⚠️  Index at".yellow(),
+                    "⟁  Index at".yellow(),
                     db_path.display(),
                     "was built without model-specific prefixes. Re-index with `demongrep index --force` for better accuracy.".yellow()
                 );
@@ -149,12 +149,12 @@ pub async fn search(
     let start = Instant::now();
     let mut embedding_service = EmbeddingService::with_model(model_type)?;
     let model_load_duration = start.elapsed();
-    
+
     // Embed query once
     let start = Instant::now();
     let query_embedding = embedding_service.embed_query(query)?;
     let total_embed_duration = start.elapsed();
-    
+
     // Search in each database
     for db_path in db_paths {
 
@@ -162,16 +162,16 @@ pub async fn search(
         if sync {
             if !json {
                 let db_type: &str = if db_path.ends_with(".demongrep.db") { "Local" } else { "Global" };
-                println!("{}", format!("🔄 Syncing {} database...", db_type).yellow());
+                println!("{}", format!("⧖ Syncing {} database...", db_type).yellow());
             }
             sync_database(&db_path, model_type)?;
         }
-        
+
         // Load this database
         let start = Instant::now();
         let store = VectorStore::new(&db_path, dimensions)?;
         total_load_duration += start.elapsed();
-        
+
         // Search in this database
         let start = Instant::now();
         let retrieval_limit = if vector_only_mode { max_results } else { 200 };
@@ -187,19 +187,19 @@ pub async fn search(
                 }
                 Err(_) => {
                     if !json {
-                        eprintln!("{}", "⚠️  FTS index not found, using vector-only search".yellow());
+                        eprintln!("{}", "⟁  FTS index not found, using vector-only search".yellow());
                     }
                     vector_only(&vector_results)
                 }
             }
         };
-        
+
         // Map fused results back to full SearchResult
         let chunk_id_to_result: std::collections::HashMap<u32, &crate::vectordb::SearchResult> =
             vector_results.iter().map(|r| (r.id, r)).collect();
-        
+
         let take_count = if rerank { rerank_top.min(fused_results.len()) } else { max_results };
-        
+
         for fused in fused_results.iter().take(take_count) {
             if let Some(result) = chunk_id_to_result.get(&fused.chunk_id) {
                 let mut r = (*result).clone();
@@ -212,14 +212,14 @@ pub async fn search(
                 }
             }
         }
-        
+
         total_search_duration += start.elapsed();
     }
-    
+
     // Deduplicate results by (path, start_line, end_line) and keep highest score
     let mut seen: std::collections::HashMap<(String, usize, usize), usize> = std::collections::HashMap::new();
     let mut results: Vec<crate::vectordb::SearchResult> = Vec::new();
-    
+
     for result in all_results {
         let key = (result.path.clone(), result.start_line, result.end_line);
         if let Some(&idx) = seen.get(&key) {
@@ -232,7 +232,7 @@ pub async fn search(
             results.push(result);
         }
     }
-    
+
     // Sort by score
     results.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap());
 
@@ -254,19 +254,19 @@ pub async fn search(
                         }
                         results = reordered;
                         if !json {
-                            println!("{}", "✅ Neural reranking applied".green());
+                            println!("{}", "✔ Neural reranking applied".green());
                         }
                     }
                     Err(e) => {
                         if !json {
-                            eprintln!("{}", format!("⚠️  Reranking failed: {}", e).yellow());
+                            eprintln!("{}", format!("⟁  Reranking failed: {}", e).yellow());
                         }
                     }
                 }
             }
             Err(e) => {
                 if !json {
-                    eprintln!("{}", format!("⚠️  Could not load reranker: {}", e).yellow());
+                    eprintln!("{}", format!("⟁  Could not load reranker: {}", e).yellow());
                 }
             }
         }
@@ -336,7 +336,7 @@ pub async fn search(
     }
 
     // Standard output
-    println!("{}", "🔍 Search Results".bright_cyan().bold());
+    println!("{}", " Search Results".bright_cyan().bold());
     println!("{}", "=".repeat(60));
     println!("Query: \"{}\"", query.bright_yellow());
     println!("Found {} results", results.len());
@@ -425,7 +425,7 @@ fn sync_database(db_path: &PathBuf, model_type: ModelType) -> Result<()> {
         }
 
         changes += 1;
-        println!("  📝 {}", file.path.display());
+        println!("  {}", file.path.display());
 
         // Delete old chunks
         if !old_chunk_ids.is_empty() {
@@ -455,7 +455,7 @@ fn sync_database(db_path: &PathBuf, model_type: ModelType) -> Result<()> {
     let deleted_files = file_meta.find_deleted_files();
     for (path, chunk_ids) in &deleted_files {
         changes += 1;
-        println!("  🗑️  {} (deleted)", path);
+        println!("    {} (deleted)", path);
         if !chunk_ids.is_empty() {
             store.delete_chunks(chunk_ids)?;
         }
@@ -464,12 +464,12 @@ fn sync_database(db_path: &PathBuf, model_type: ModelType) -> Result<()> {
 
     // Rebuild index if changes were made
     if changes > 0 {
-        println!("  🔨 Rebuilding index...");
+        println!("   Rebuilding index...");
         store.build_index()?;
         file_meta.save(db_path)?;
-        println!("  ✅ {} file(s) synced", changes);
+        println!("  ✔ {} file(s) synced", changes);
     } else {
-        println!("  ✅ Already up to date");
+        println!("  ✔ Already up to date");
     }
 
     Ok(())

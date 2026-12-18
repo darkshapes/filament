@@ -37,13 +37,13 @@ async fn main() -> Result<()> {
     let db_path = Path::new(".demongrep_demo.db");
     let query = "function that handles authentication or login";
 
-    println!("📂 Project path: {}", project_path.display());
+    println!(" Project path: {}", project_path.display());
     println!("💾 Database path: {}", db_path.display());
-    println!("🔍 Query: \"{}\"", query);
+    println!(" Query: \"{}\"", query);
 
     // Clean up previous demo database
     if db_path.exists() {
-        println!("\n🗑️  Removing previous demo database...");
+        println!("\n  Removing previous demo database...");
         std::fs::remove_dir_all(db_path)?;
     }
 
@@ -57,7 +57,7 @@ async fn main() -> Result<()> {
     let (files, _stats) = walker.walk()?;
     let duration = start.elapsed();
 
-    println!("✅ Found {} code files in {:?}", files.len(), duration);
+    println!("✔ Found {} code files in {:?}", files.len(), duration);
     println!("\nFile breakdown by language:");
 
     let mut rust_files = 0;
@@ -86,7 +86,7 @@ async fn main() -> Result<()> {
     // Limit to first 5 files for demo purposes
     let files_to_process = files.into_iter().take(5).collect::<Vec<_>>();
     println!(
-        "\n📝 Processing first {} files for demo...",
+        "\nProcessing first {} files for demo...",
         files_to_process.len()
     );
 
@@ -127,14 +127,14 @@ async fn main() -> Result<()> {
 
     let duration = start.elapsed();
     println!(
-        "\n✅ Created {} chunks in {:?}",
+        "\n✔ Created {} chunks in {:?}",
         all_chunks.len(),
         duration
     );
 
     // Show example chunk
     if let Some(chunk) = all_chunks.first() {
-        println!("\n📦 Example chunk:");
+        println!("\n⧖ Example chunk:");
         println!("   Path: {}", chunk.path);
         println!("   Kind: {:?}", chunk.kind);
         println!("   Lines: {}-{}", chunk.start_line, chunk.end_line);
@@ -157,25 +157,25 @@ async fn main() -> Result<()> {
     print_section("Phase 3: Embedding Generation");
 
     let start = Instant::now();
-    println!("🔄 Initializing embedding model...");
+    println!("⧖ Initializing embedding model...");
 
     let mut embedding_service = EmbeddingService::new()?;
 
     println!(
-        "✅ Model loaded: {} dimensions",
+        "✔ Model loaded: {} dimensions",
         embedding_service.dimensions()
     );
 
-    println!("\n🔄 Generating embeddings for {} chunks...", all_chunks.len());
+    println!("\n⧖ Generating embeddings for {} chunks...", all_chunks.len());
     let embedded_chunks = embedding_service.embed_chunks(all_chunks)?;
     let duration = start.elapsed();
 
-    println!("✅ Generated {} embeddings in {:?}", embedded_chunks.len(), duration);
+    println!("✔ Generated {} embeddings in {:?}", embedded_chunks.len(), duration);
     println!("   Average: {:?} per chunk", duration / embedded_chunks.len() as u32);
 
     // Show cache stats
     let cache_stats = embedding_service.cache_stats();
-    println!("\n📊 Cache statistics:");
+    println!("\nCache statistics:");
     println!("   Hit rate: {:.1}%", cache_stats.hit_rate() * 100.0);
     println!("   Entries: {}", cache_stats.size);
 
@@ -184,30 +184,30 @@ async fn main() -> Result<()> {
     // ============================================================================
     print_section("Phase 4: Vector Storage (NEW!)");
 
-    println!("🔄 Creating vector database...");
+    println!("⧖ Creating vector database...");
     let mut store = VectorStore::new(db_path, embedding_service.dimensions())?;
 
-    println!("✅ Database opened: {}", db_path.display());
+    println!("✔ Database opened: {}", db_path.display());
 
     // Insert chunks
     let start = Instant::now();
-    println!("\n🔄 Inserting {} chunks...", embedded_chunks.len());
+    println!("\n⧖ Inserting {} chunks...", embedded_chunks.len());
     let count = store.insert_chunks(embedded_chunks)?;
     let duration = start.elapsed();
 
-    println!("✅ Inserted {} chunks in {:?}", count, duration);
+    println!("✔ Inserted {} chunks in {:?}", count, duration);
 
     // Build index
     let start = Instant::now();
-    println!("\n🔄 Building vector index...");
+    println!("\n⧖ Building vector index...");
     store.build_index()?;
     let duration = start.elapsed();
 
-    println!("✅ Index built in {:?}", duration);
+    println!("✔ Index built in {:?}", duration);
 
     // Show stats
     let stats = store.stats()?;
-    println!("\n📊 Database statistics:");
+    println!("\nDatabase statistics:");
     println!("   Total chunks: {}", stats.total_chunks);
     println!("   Total files: {}", stats.total_files);
     println!("   Indexed: {}", stats.indexed);
@@ -222,25 +222,25 @@ async fn main() -> Result<()> {
     // ============================================================================
     print_section("Phase 5: Search and Retrieval");
 
-    println!("🔍 Query: \"{}\"", query);
+    println!(" Query: \"{}\"", query);
 
     let start = Instant::now();
-    println!("\n🔄 Generating query embedding...");
+    println!("\n⧖ Generating query embedding...");
     let query_embedding = embedding_service.embed_query(query)?;
     let embed_duration = start.elapsed();
 
     let start = Instant::now();
-    println!("🔄 Searching vector database...");
+    println!("⧖ Searching vector database...");
     let results = store.search(&query_embedding, 5)?;
     let search_duration = start.elapsed();
 
-    println!("\n✅ Found {} results", results.len());
+    println!("\n✔ Found {} results", results.len());
     println!("   Embedding: {:?}", embed_duration);
     println!("   Search: {:?}", search_duration);
     println!("   Total: {:?}", embed_duration + search_duration);
 
     // Display results
-    println!("\n🎯 Top Results:\n");
+    println!("\n⌘ Top Results:\n");
 
     for (i, result) in results.iter().enumerate() {
         println!("{}", "─".repeat(60));
@@ -289,17 +289,17 @@ async fn main() -> Result<()> {
     // ============================================================================
     print_section("🎉 Demo Complete!");
 
-    println!("✅ Successfully demonstrated all phases:");
+    println!("✔ Successfully demonstrated all phases:");
     println!("   1. File discovery: {} files", files_to_process.len());
     println!("   2. Semantic chunking: {} chunks", count);
     println!("   3. Embedding generation: {} embeddings", count);
     println!("   4. Vector storage: single {} directory", db_path.display());
     println!("   5. Search: {} results in {:?}", results.len(), search_duration);
 
-    println!("\n💾 Database persisted at: {}", db_path.display());
+    println!("   Database persisted at: {}", db_path.display());
     println!("   You can now use this database for subsequent searches!");
 
-    println!("\n🧹 To clean up:");
+    println!("   To clean up:");
     println!("   rm -rf {} (Unix/Mac)", db_path.display());
     println!("   rmdir /s /q {} (Windows)", db_path.display());
 

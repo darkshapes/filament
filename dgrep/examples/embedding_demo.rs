@@ -11,7 +11,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Step 1: Create semantic chunker
     println!("Step 1: Creating semantic chunker...");
     let mut chunker = SemanticChunker::new(100, 2000, 10);
-    println!("✅ Chunker created\n");
+    println!("✔ Chunker created\n");
 
     // Step 2: Create embedding service (this will download model on first run)
     println!("Step 2: Initializing embedding service...");
@@ -121,7 +121,7 @@ fn process_analytics(user_id: u32, data: Vec<f64>) -> Vec<f64> {
     // Step 4: Embed chunks
     println!("Step 4: Embedding chunks...\n");
     let embedded_chunks = embedding_service.embed_chunks(chunks)?;
-    println!("✅ Embedded {} chunks\n", embedded_chunks.len());
+    println!("✔ Embedded {} chunks\n", embedded_chunks.len());
 
     let cache_stats = embedding_service.cache_stats();
     println!("Cache stats:");
@@ -193,7 +193,7 @@ fn authenticate_user(username: &str, password: &str) -> bool {
     println!("   Misses: {}", cache_stats_2.misses);
     println!("   Hit rate: {:.1}%", cache_stats_2.hit_rate() * 100.0);
 
-    println!("\n✅ Demo complete!");
+    println!("\n✔ Demo complete!");
 
     Ok(())
 }

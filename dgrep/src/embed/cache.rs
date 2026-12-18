@@ -133,7 +133,7 @@ impl CachedBatchEmbedder {
         let mut cache_indices = Vec::new();
 
         // Check cache first
-        println!("🔍 Checking cache for {} chunks...", total);
+        println!(" Checking cache for {} chunks...", total);
         for (idx, chunk) in chunks.iter().enumerate() {
             if let Some(embedding) = self.cache.get(chunk) {
                 embedded_chunks.push(EmbeddedChunk::new(chunk.clone(), embedding));
@@ -147,7 +147,7 @@ impl CachedBatchEmbedder {
         let to_embed_count = chunks_to_embed.len();
 
         println!(
-            "   ✅ Found {} in cache, embedding {} new chunks",
+            "   ✔ Found {} in cache, embedding {} new chunks",
             cached_count, to_embed_count
         );
 
@@ -168,7 +168,7 @@ impl CachedBatchEmbedder {
 
         let stats = self.cache.stats();
         println!(
-            "📊 Cache stats: {} entries, {:.1}% hit rate",
+            "Cache stats: {} entries, {:.1}% hit rate",
             stats.size,
             stats.hit_rate() * 100.0
         );

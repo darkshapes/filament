@@ -6,23 +6,23 @@
 
 ## Tool Comparison
 
-| Feature | demongrep | osgrep |
-|---------|-----------|--------|
-| **Language** | Rust | TypeScript |
-| **Embedding Library** | fastembed (ONNX) | transformers.js |
-| **Vector Store** | arroy + LMDB | LanceDB |
-| **Default Model** | BGE-small-en-v1.5 (384d) | mxbai-embed-xsmall-v1 |
-| **Tested Model** | minilm-l6-q (384d) | mxbai-embed-xsmall-v1 |
-| **Chunking** | tree-sitter (native) | tree-sitter (WASM) |
-| **Reranking** | No (vector only) | Yes (RRF hybrid) |
-| **Parallelism** | Single-threaded embed | 8 worker threads |
+| Feature               | demongrep                | osgrep                |
+| --------------------- | ------------------------ | --------------------- |
+| **Language**          | Rust                     | TypeScript            |
+| **Embedding Library** | fastembed (ONNX)         | transformers.js       |
+| **Vector Store**      | arroy + LMDB             | LanceDB               |
+| **Default Model**     | BGE-small-en-v1.5 (384d) | mxbai-embed-xsmall-v1 |
+| **Tested Model**      | minilm-l6-q (384d)       | mxbai-embed-xsmall-v1 |
+| **Chunking**          | tree-sitter (native)     | tree-sitter (WASM)    |
+| **Reranking**         | No (vector only)         | Yes (RRF hybrid)      |
+| **Parallelism**       | Single-threaded embed    | 8 worker threads      |
 
 ## Indexing Performance
 
-| Tool | Files | Chunks | Index Time | Speed |
-|------|-------|--------|------------|-------|
-| **demongrep** (minilm-l6-q) | 396 | 3,518 | **69s** | 51 chunks/sec |
-| **osgrep** | 426 | ? | **120s** | - |
+| Tool                        | Files | Chunks | Index Time | Speed         |
+| --------------------------- | ----- | ------ | ---------- | ------------- |
+| **demongrep** (minilm-l6-q) | 396   | 3,518  | **69s**    | 51 chunks/sec |
+| **osgrep**                  | 426   | ?      | **120s**   | -             |
 
 **demongrep is 1.7x faster** despite using single-threaded embedding vs osgrep's 8 workers.
 
@@ -30,21 +30,21 @@
 
 ### Test Queries on bat repository
 
-| # | Query | Expected | demongrep | osgrep |
-|---|-------|----------|-----------|--------|
-| 1 | syntax highlighting theme | theme.rs | ✅ theme.rs | ❌ Makefile |
-| 2 | read file from stdin input | input.rs | ✅ input.rs | ❌ output.rs |
-| 3 | pager less integration | pager.rs | ✅ pager.rs | ❌ output.rs |
-| 4 | git diff decorations | diff.rs | ✅ decorations.rs | ❌ requirements.txt |
-| 5 | parse command line config | config.rs | ❌ 50-paru.toml | ❌ command.rs |
-| 6 | error handling Result | error.rs | ✅ error.rs | ❌ output.rs |
+| #   | Query                      | Expected  | demongrep        | osgrep             |
+| --- | -------------------------- | --------- | ---------------- | ------------------ |
+| 1   | syntax highlighting theme  | theme.rs  | ✔ theme.rs       | ⛌ Makefile         |
+| 2   | read file from stdin input | input.rs  | ✔ input.rs       | ⛌ output.rs        |
+| 3   | pager less integration     | pager.rs  | ✔ pager.rs       | ⛌ output.rs        |
+| 4   | git diff decorations       | diff.rs   | ✔ decorations.rs | ⛌ requirements.txt |
+| 5   | parse command line config  | config.rs | ⛌ 50-paru.toml   | ⛌ command.rs       |
+| 6   | error handling Result      | error.rs  | ✔ error.rs       | ⛌ output.rs        |
 
 ### Results Summary
 
-| Tool | Accuracy | Correct | Total |
-|------|----------|---------|-------|
-| **demongrep** (minilm-l6-q) | **83%** | 5 | 6 |
-| **osgrep** | **0%** | 0 | 6 |
+| Tool                        | Accuracy | Correct | Total |
+| --------------------------- | -------- | ------- | ----- |
+| **demongrep** (minilm-l6-q) | **83%**  | 5       | 6     |
+| **osgrep**                  | **0%**   | 0       | 6     |
 
 ## Analysis
 
@@ -68,6 +68,7 @@
 ## Conclusion
 
 On this benchmark, **demongrep significantly outperforms osgrep** in both:
+
 - **Speed**: 1.7x faster indexing
 - **Accuracy**: 83% vs 0% on semantic code search queries
 

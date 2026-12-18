@@ -67,7 +67,7 @@ impl FileMetaStore {
 
             // Check if model changed - if so, invalidate everything
             if store.model_name != model_name || store.dimensions != dimensions {
-                println!("⚠️  Model changed ({} -> {}), full re-index required",
+                println!("⟁  Model changed ({} -> {}), full re-index required",
                     store.model_name, model_name);
                 store = Self::new(model_name.to_string(), dimensions);
             }
