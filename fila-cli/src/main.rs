@@ -8,7 +8,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 
 use fila_cli::brahm::{self, ScanRequest};
-use fila_cli::dgrep::{self, IndexRequest, ModelChoice, SearchRequest};
+use fila_cli::demongrep::{self, IndexRequest, ModelChoice, SearchRequest};
 use fila_cli::render;
 
 #[derive(Parser, Debug)]
