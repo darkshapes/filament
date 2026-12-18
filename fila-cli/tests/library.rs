@@ -96,6 +96,29 @@ async fn dump_writes_reports_only_when_asked() {
 // dgrep backend (ml-gated: needs ONNX runtime + model weights)
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Stage 3.4b: offline guard — with an empty model cache, preflight fails with
+// "run `fila model download`" and nothing is downloaded implicitly.
+// ---------------------------------------------------------------------------
+
+#[test]
+fn offline_guard_fails_fast_on_empty_cache() {
+    let iso = hermetic::isolate();
+    // Hermetic isolate points FILAMENT_MODEL_CACHE at a fresh dir that does not exist yet.
+    let cache = iso.model_cache_dir();
+    assert!(!cache.exists(), "test precondition: cache must start empty");
+
+    // Preflight (what index/search/trace run before loading any model) must fail.
+    let kind = fila_cli::model::ModelKind::Embed(demongrep::embed::ModelType::default());
+    let err = fila_cli::model::ensure_cached(kind).expect_err("empty cache must fail the preflight");
+    let msg = format!("{err:#}");
+    assert!(msg.contains("fila model download"), "error must name the fix: {msg}");
+
+    // Listing also downloads nothing and creates no cache dir.
+    fila_cli::model::list().unwrap();
+    assert!(!cache.exists(), "list/preflight must not create or populate the cache");
+}
+
 #[cfg(feature = "ml")]
 mod ml {
     use super::*;

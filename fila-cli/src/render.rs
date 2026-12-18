@@ -16,6 +16,7 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::demongrep::{IndexProducts, SearchProducts, StatsProducts};
+use crate::model::{ModelEntry, ModelKind};
 use crate::unify::{ExpandedHit, TraceProducts};
 use demongrep::SearchResult;
 
@@ -305,6 +306,90 @@ pub fn expanded_search_text(hits: &[ExpandedHit], show_scores: bool) -> Result<(
 /// Build the trace JSON document (pure; no stdout).
 pub fn trace_json_value(products: &TraceProducts) -> Result<Value> {
     Ok(prepend_schema_version(serde_json::to_value(products)?))
+}
+
+// ---------------------------------------------------------------------------
+// Model documents (`fila model`)
+// ---------------------------------------------------------------------------
+
+/// Build the model-list JSON document (pure; no stdout).
+pub fn model_list_json_value(cache_dir: &std::path::Path, offline: bool, entries: &[ModelEntry]) -> Value {
+    let models: Vec<Value> = entries
+        .iter()
+        .map(|e| {
+            serde_json::json!({
+                "name": e.kind.name(),
+                "repo": e.kind.repo(),
+                "kind": match e.kind { ModelKind::Embed(_) => "embedding", ModelKind::Reranker(_) => "reranker" },
+                "dimensions": e.kind.dimensions(),
+                "quantized": matches!(e.kind, ModelKind::Embed(m) if m.is_quantized()),
+                "cached": e.cached,
+                "bytes": e.bytes,
+            })
+        })
+        .collect();
+    versioned([
+        ("cache_dir", Value::from(cache_dir.display().to_string())),
+        ("offline", Value::from(offline)),
+        ("models", Value::Array(models)),
+    ])
+}
+
+/// Render the model list as one JSON document on stdout.
+pub fn model_list_json(cache_dir: &std::path::Path, offline: bool, entries: &[ModelEntry]) -> Result<()> {
+    write_json(&model_list_json_value(cache_dir, offline, entries))
+}
+
+/// Render the model list for a human reader.
+pub fn model_list_text(cache_dir: &std::path::Path, entries: &[ModelEntry]) -> Result<()> {
+    let mut out = String::new();
+    out.push_str("Models\n");
+    out.push_str(&"=".repeat(60));
+    out.push('\n');
+    out.push_str(&format!("Cache: {}\n\n", cache_dir.display()));
+    out.push_str(&format!(
+        "{:<22} {:<9} {:>5} {:<10} {:<9} {}\n",
+        "NAME", "KIND", "DIMS", "QUANTIZED", "CACHED", "REPO"
+    ));
+    for e in entries {
+        out.push_str(&format!(
+            "{:<22} {:<9} {:>5} {:<10} {:<9} {}\n",
+            e.kind.name(),
+            match e.kind {
+                ModelKind::Embed(_) => "embedding",
+                ModelKind::Reranker(_) => "reranker",
+            },
+            e.kind.dimensions().map(|d| d.to_string()).unwrap_or_else(|| "-".into()),
+            if matches!(e.kind, ModelKind::Embed(m) if m.is_quantized()) { "yes" } else { "no" },
+            if e.cached { "yes" } else { "no" },
+            e.kind.repo(),
+        ));
+    }
+    out.push_str("\nDownload with: fila model download <name>\n");
+    io::stdout().write_all(out.as_bytes())?;
+    Ok(())
+}
+
+/// Build the model-download JSON document (pure; no stdout).
+pub fn model_download_json_value(model: &str, cache_dir: &std::path::Path, bytes: u64) -> Value {
+    versioned([
+        ("model", Value::from(model)),
+        ("cache_dir", Value::from(cache_dir.display().to_string())),
+        ("bytes", Value::from(bytes)),
+    ])
+}
+
+/// Render the model-download result as one JSON document on stdout.
+pub fn model_download_json(model: &str, cache_dir: &std::path::Path, bytes: u64) -> Result<()> {
+    write_json(&model_download_json_value(model, cache_dir, bytes))
+}
+
+/// Render the model-download result for a human reader.
+pub fn model_download_text(model: &str, cache_dir: &std::path::Path, bytes: u64) -> Result<()> {
+    println!("Downloaded {model}");
+    println!("Cache: {}", cache_dir.display());
+    println!("Size:  {:.2} MB", bytes as f64 / (1024.0 * 1024.0));
+    Ok(())
 }
 
 /// Render trace products as one JSON document.

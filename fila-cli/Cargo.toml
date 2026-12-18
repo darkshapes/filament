@@ -18,6 +18,12 @@ path = "src/main.rs"
 brahm = { path = "../brahm" }
 demongrep = { path = "../dgrep" }
 
+# Direct model-layer deps for `fila model` (download + cache preflight). Both are
+# already in the lockfile via dgrep; dgrep's default features include fastembed's
+# `hf-hub`, so this resolves to the same crates.
+fastembed = "5.0"
+hf-hub = "0.5.0"
+
 # Public errors are anyhow-based (1.5): both backends convert into one error path.
 anyhow = "1.0"
 

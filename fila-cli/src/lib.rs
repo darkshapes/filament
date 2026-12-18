@@ -10,5 +10,6 @@
 
 pub mod brahm;
 pub mod demongrep;
+pub mod model;
 pub mod render;
 pub mod unify;

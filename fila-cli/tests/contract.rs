@@ -438,4 +438,35 @@ fn every_document_is_one_line_one_document() {
     assert_single_line_document(&render::report_json_value(&summary(), None).unwrap());
     assert_single_line_document(&render::expanded_search_json_value("q", &expanded_hits()).unwrap());
     assert_single_line_document(&render::trace_json_value(&trace_products()).unwrap());
+    assert_single_line_document(&render::model_list_json_value(std::path::Path::new("/cache"), false, &[]));
+    assert_single_line_document(&render::model_download_json_value("m", std::path::Path::new("/cache"), 10));
+}
+
+// ---------------------------------------------------------------------------
+// model list / model download (land with Stage 3.3)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn model_list_document_pins_key_sets() {
+    let _iso = hermetic::isolate();
+    let entries = fila_cli::model::list().unwrap();
+    let doc = render::model_list_json_value(std::path::Path::new("/cache"), false, &entries);
+    assert_doc_keys(&doc, &["cache_dir", "offline", "models"]);
+
+    // All 17 managed models (16 embedding + the reranker), per-object key set pinned.
+    assert_eq!(doc["models"].as_array().unwrap().len(), 17);
+    let model_keys = &["name", "repo", "kind", "dimensions", "quantized", "cached", "bytes"];
+    for model in doc["models"].as_array().unwrap() {
+        assert_keys(model, model_keys);
+        assert!(model["kind"] == "embedding" || model["kind"] == "reranker");
+    }
+}
+
+#[test]
+fn model_download_document_pins_key_sets() {
+    let _iso = hermetic::isolate();
+    let doc = render::model_download_json_value("minilm-l6-q", std::path::Path::new("/cache"), 42);
+    assert_doc_keys(&doc, &["model", "cache_dir", "bytes"]);
+    assert_eq!(doc["model"], serde_json::json!("minilm-l6-q"));
+    assert_eq!(doc["bytes"], serde_json::json!(42));
 }

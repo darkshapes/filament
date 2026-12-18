@@ -207,7 +207,8 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
         products.chunks_enriched = Some(stats.enriched);
     }
 
-    // Phase 3: embeddings
+    // Phase 3: embeddings (preflight: no implicit model download)
+    crate::model::ensure_cached(model.into())?;
     let mut embedding_service = EmbeddingService::with_model(model)?;
     let embedded_chunks = if all_chunks.is_empty() {
         vec![]
@@ -396,6 +397,7 @@ pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchPro
     }
 
     let (model_type, dimensions) = resolve_index_model(&db_paths[0], req.model)?;
+    crate::model::ensure_cached(model_type.into())?;
 
     let total_start = Instant::now();
     let mut embedding_service = EmbeddingService::with_model(model_type)?;

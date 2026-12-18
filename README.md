@@ -33,7 +33,19 @@ cargo build --release
 
 `fila` standalone app will be in `/target/release` folder
 
-Download the embedding model
+Download the embedding model (~24MB):
+
+```sh
+fila model download minilm-l6-q   # or any model from `fila model list`
+```
+
+Optionally, download the reranking model (~150MB):
+
+```sh
+fila model download reranker-jina-turbo
+```
+
+`model` is the only way to connect online. Commands will fail until models are cached.
 
 ## Usage
 
@@ -46,8 +58,8 @@ Commands:
   search  Search an indexed codebase using natural language
   index   Build or update the semantic index for a repository
   report  Repository report: structure, architecture graph, and index statistics
-  model   Download and configure embedding model options
   trace   Trace blast radius / dependencies using natural-language search
+  model   List, download, and inspect embedding/reranker models
   help    Print this message or the help of the given subcommand(s)
 
 Options:
@@ -57,7 +69,7 @@ Options:
   -V, --version  Print version
 ```
 
-## Component Libraries
+## Components
 
 ```text
 filament/
@@ -65,6 +77,7 @@ filament/
 ├── dgrep/      # `yxanul/demongrep` with mcp and model option complexity removed
 ├── fila-cli/   # `fila` command launching
 ├── fila-core/  # filament crate shared integration
+├── README.md   # <--  you are here
 ```
 
 - - Rust (Edition 2021, MSRV `1.80`, zero `python`/Node runtime inside BRAHM core)
@@ -74,18 +87,18 @@ filament/
 - - `arroy` for approximate nearest neighbor search
 - - `LMDB` for ACID transactions and persistence
 
-## Storage layout
+## Storage
 
-| What                  | Where                                             |
-| --------------------- | ------------------------------------------------- |
-| Local index DB        | `<repo>/.fila.db`                                 |
-| Global index stores   | `~/.config/fila/stores/<hash>`                    |
-| Project mapping       | `~/.config/fila/projects.json`                    |
-| Embedding model cache | `~/.cache/huggingface` (standard HF cache layout) |
+| Item            | Location                       |
+| --------------- | ------------------------------ |
+| Embedding Index | `<repo>/.fila.db`              |
+| Global Index    | `~/.config/fila/stores/<hash>` |
+| Project map     | `~/.config/fila/projects.json` |
+| Model artifacts | `~/.cache/huggingface`         |
 
 Environment overrides:
 
-- `FILAMENT_HOME` — relocate global stores and `projects.json` (useful for CI or multiple configurations)
+- `FILAMENT_HOME` — global stores and `projects.json` (useful for CI or multiple configurations)
 - `FILAMENT_MODEL_CACHE` — relocate the model cache root
 - `HF_HOME` — respected by huggingface_hub; takes precedence over `FILAMENT_MODEL_CACHE`
 

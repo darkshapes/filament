@@ -4,16 +4,17 @@
 //!
 //! - `FILAMENT_HOME` -> fresh temp dir (global store + projects mapping, for both
 //!   fila-cli and dgrep — dgrep's `paths::*` honors it too)
+//! - `FILAMENT_MODEL_CACHE` -> fresh temp dir (model weights; `model::effective_cache_dir`
+//!   resolves through `demongrep::paths::model_cache_dir`, which honors it)
 //! - `FASTEMBED_CACHE_DIR` -> fresh temp dir (fastembed weights; nothing lands in
 //!   a repo-local `.fastembed_cache`)
 //! - `HOME` -> a process-wide fake dir (dgrep's `get_search_db_paths` resolves its
 //!   global-store lookup through `dirs::home_dir()`, which reads `$HOME`; dgrep
 //!   stays untouched, so `$HOME` is the only lever)
 //!
-//! Caveat: dgrep's model-cache root ignores `FASTEMBED_CACHE_DIR` (it uses
-//! `FILAMENT_MODEL_CACHE` / `~/.cache/huggingface`), so model-weight assertions
-//! still belong to fila-cli-level flows; dgrep's path helpers are unit-tested
-//! separately in `dgrep/src/paths.rs`.
+//! Note: dgrep's model cache root is `FILAMENT_MODEL_CACHE` / `~/.cache/huggingface`
+//! (`HF_HOME` still wins over both — tests must not set it); `FASTEMBED_CACHE_DIR`
+//! only feeds fastembed's own default, which filament no longer uses.
 //!
 //! Env vars are process-global while tests run as parallel threads, so every env
 //! mutation is serialized under one mutex: each [`isolate`] guard holds it for its
@@ -47,9 +48,15 @@ impl Hermetic {
         self.root.path().join("filament-home")
     }
 
-    /// The per-test `FASTEMBED_CACHE_DIR` (model weights land here).
+    /// The per-test `FASTEMBED_CACHE_DIR` (legacy fastembed default; filament reads
+    /// `FILAMENT_MODEL_CACHE` instead — see [`Hermetic::model_cache_dir`]).
     pub fn cache_dir(&self) -> PathBuf {
         self.root.path().join("fastembed-cache")
+    }
+
+    /// The per-test `FILAMENT_MODEL_CACHE` (the model cache root filament reads).
+    pub fn model_cache_dir(&self) -> PathBuf {
+        self.root.path().join("model-cache")
     }
 
     /// The process-wide fake `$HOME` (shared by all tests in this binary).
@@ -87,6 +94,7 @@ pub fn isolate() -> Hermetic {
     std::fs::create_dir_all(root.path().join("fastembed-cache")).unwrap();
     std::env::set_var("FILAMENT_HOME", root.path().join("filament-home"));
     std::env::set_var("FASTEMBED_CACHE_DIR", root.path().join("fastembed-cache"));
+    std::env::set_var("FILAMENT_MODEL_CACHE", root.path().join("model-cache"));
 
     Hermetic { _lock: lock, root }
 }

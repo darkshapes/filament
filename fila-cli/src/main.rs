@@ -8,7 +8,10 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 
 use fila_cli::brahm::{self, ScanRequest};
+// `demongrep` below is shadowed by `fila_cli::demongrep`; the crate path is explicit.
+use ::demongrep::embed::ModelType;
 use fila_cli::demongrep::{self, IndexRequest, ModelChoice, SearchRequest, StatsProducts};
+use fila_cli::model::{self, ModelKind};
 use fila_cli::render;
 use fila_cli::unify;
 
@@ -44,6 +47,9 @@ enum Command {
 
     /// Trace blast radius / dependencies using natural-language search
     Trace(TraceArgs),
+
+    /// List, download, and inspect embedding/reranker models
+    Model(ModelArgs),
 }
 
 #[derive(ValueEnum, Clone, Copy, Debug, PartialEq, Eq)]
@@ -205,6 +211,38 @@ struct TraceArgs {
     entry_points: bool,
 }
 
+#[derive(Args, Debug)]
+struct ModelArgs {
+    #[command(subcommand)]
+    action: Option<ModelAction>,
+
+    /// Output format; json emits exactly one machine-readable document
+    #[arg(short, long, value_enum, default_value = "text", global = true)]
+    format: OutputFormat,
+}
+
+impl ModelArgs {
+    /// Bare `fila model` behaves like `fila model list`.
+    fn action(&self) -> ModelAction {
+        self.action.clone().unwrap_or(ModelAction::List)
+    }
+}
+
+#[derive(Subcommand, Clone, Debug)]
+enum ModelAction {
+    /// Table of every model with its cache status (the default action)
+    List,
+
+    /// Download a model into the filament cache (default: the default embedding model)
+    Download {
+        /// Model short name (see `fila model list`); defaults to the default model
+        name: Option<String>,
+    },
+
+    /// Print the model cache directory (for scripts and CI)
+    Path,
+}
+
 /// Initialize tracing once; skipped entirely for `--format json` and `--quiet`.
 fn init_logging(verbose: bool, quiet: bool, format: OutputFormat) {
     if quiet || format == OutputFormat::Json {
@@ -219,6 +257,14 @@ fn init_logging(verbose: bool, quiet: bool, format: OutputFormat) {
         .with(fmt::layer().with_writer(std::io::stderr).with_target(false).compact())
         .with(filter)
         .try_init();
+}
+
+/// Belt-and-suspenders offline flag: a no-op in hf-hub 0.5.0 (which has no
+/// offline mode), but a hard guarantee if a future hf-hub honors it. The real
+/// enforcement is the cache preflight inside the data layer
+/// (`demongrep::index`/`search`, which know the resolved model).
+fn set_offline_flag() {
+    unsafe { std::env::set_var("HF_HUB_OFFLINE", "1") };
 }
 
 #[tokio::main]
@@ -240,6 +286,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Index(a) => a.format,
         Command::Report(a) => a.format,
         Command::Trace(a) => a.format,
+        Command::Model(a) => a.format,
     };
     init_logging(cli.verbose, cli.quiet, format);
 
@@ -248,11 +295,13 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Index(args) => run_index(&args).await,
         Command::Report(args) => run_report(&args).await,
         Command::Trace(args) => run_trace(&args).await,
+        Command::Model(args) => run_model(&args),
     }
 }
 
 async fn run_search(args: &SearchArgs) -> Result<()> {
     let model = ModelChoice { requested: args.model.as_deref() }.resolve()?;
+    set_offline_flag();
     let req = SearchRequest {
         query: args.query.clone(),
         max_results: args.max_results,
@@ -288,6 +337,7 @@ async fn run_search(args: &SearchArgs) -> Result<()> {
 
 async fn run_index(args: &IndexArgs) -> Result<()> {
     let model = ModelChoice { requested: args.model.as_deref() }.resolve()?;
+    set_offline_flag();
     let req = IndexRequest {
         path: args.path.clone(),
         dry_run: args.dry_run,
@@ -305,11 +355,53 @@ async fn run_index(args: &IndexArgs) -> Result<()> {
 
 async fn run_trace(args: &TraceArgs) -> Result<()> {
     let repo = args.path.clone().unwrap_or_else(|| std::path::PathBuf::from("."));
+    set_offline_flag();
     let products =
         unify::trace(&repo, &args.query, args.max_results, args.depth, args.entry_points).await?;
     match args.format {
         OutputFormat::Json => render::trace_json(&products),
         OutputFormat::Text => render::trace_text(&products),
+    }
+}
+
+fn run_model(args: &ModelArgs) -> Result<()> {
+    let format = args.format;
+    match args.action() {
+        ModelAction::List => {
+            let entries = model::list()?;
+            match format {
+                OutputFormat::Json => render::model_list_json(
+                    &model::effective_cache_dir(),
+                    std::env::var_os("HF_HUB_OFFLINE").is_some(),
+                    &entries,
+                ),
+                OutputFormat::Text => render::model_list_text(&model::effective_cache_dir(), &entries),
+            }
+        }
+        ModelAction::Download { name } => {
+            let kind = resolve_model_kind(name.as_deref())?;
+            let model_name = kind.name();
+            let (cache_dir, bytes) = model::download(kind)?;
+            match format {
+                OutputFormat::Json => render::model_download_json(model_name, &cache_dir, bytes),
+                OutputFormat::Text => render::model_download_text(model_name, &cache_dir, bytes),
+            }
+        }
+        ModelAction::Path => {
+            println!("{}", model::effective_cache_dir().display());
+            Ok(())
+        }
+    }
+}
+
+/// Resolve a `fila model download` name; no argument means the default embedding model.
+fn resolve_model_kind(name: Option<&str>) -> Result<ModelKind> {
+    match name {
+        None => Ok(ModelKind::embed(ModelType::default())),
+        Some(name) => ModelKind::from_name(name).ok_or_else(|| {
+            let valid: Vec<&str> = ModelKind::all().iter().map(|k| k.name()).collect();
+            anyhow::anyhow!("unknown model '{name}'; valid models: {}", valid.join(", "))
+        }),
     }
 }
 
