@@ -158,17 +158,10 @@ pub fn index_text(products: &IndexProducts) -> Result<()> {
     Ok(())
 }
 
-/// Render stats products as a single JSON document.
-pub fn stats_json(products: &StatsProducts) -> Result<()> {
-    let mut stdout = io::stdout().lock();
-    writeln!(stdout, "{}", serde_json::to_string(products)?)?;
-    Ok(())
-}
-
-/// Render stats products for a human reader.
-pub fn stats_text(products: &StatsProducts) -> Result<()> {
+/// Render the demongrep index statistics section of the unified report.
+pub fn index_stats_text(products: &StatsProducts) -> Result<()> {
     let mut out = String::new();
-    out.push_str("Stats\n");
+    out.push_str("Index Statistics\n");
     out.push_str(&"=".repeat(60));
     out.push('\n');
     out.push_str(&format!("Database:   {}\n", products.database_path.display()));
@@ -181,10 +174,14 @@ pub fn stats_text(products: &StatsProducts) -> Result<()> {
     Ok(())
 }
 
-/// Render any summary product (e.g. the brahm analysis summary) as one JSON document.
-pub fn summary_json<T: Serialize>(value: &T) -> Result<()> {
+/// Render the unified report summary (brahm analysis + demongrep index stats) as one JSON document.
+pub fn report_json(summary: &crate::brahm::AnalysisSummary, index: Option<&StatsProducts>) -> Result<()> {
+    let json = serde_json::json!({
+        "summary": summary,
+        "index": index,
+    });
     let mut stdout = io::stdout().lock();
-    writeln!(stdout, "{}", serde_json::to_string(value)?)?;
+    writeln!(stdout, "{json}")?;
     Ok(())
 }
 

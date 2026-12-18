@@ -388,7 +388,7 @@ pub struct SearchProducts {
 }
 
 fn no_database(path: &Path) -> anyhow::Error {
-    anyhow!("no demongrep database found for '{}'; run `fila index` first", path.display())
+    anyhow!("no dgrep database found for '{}'; run `fila index` first", path.display())
 }
 
 /// Run a semantic search and return the ranked results.

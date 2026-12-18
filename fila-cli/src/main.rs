@@ -1,6 +1,6 @@
 //! `fila` binary entry point: parse args, call the library, render once.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::Result;
@@ -8,7 +8,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 
 use fila_cli::brahm::{self, ScanRequest};
-use fila_cli::demongrep::{self, IndexRequest, ModelChoice, SearchRequest};
+use fila_cli::demongrep::{self, IndexRequest, ModelChoice, SearchRequest, StatsProducts};
 use fila_cli::render;
 use fila_cli::unify;
 
@@ -33,22 +33,16 @@ struct Cli {
 
 #[derive(Subcommand, Debug)]
 enum Command {
-    /// Search an indexed codebase using natural language (demongrep)
+    /// Search an indexed codebase using natural language
     Search(SearchArgs),
 
-    /// Build or update the semantic index for a repository (demongrep)
+    /// Build or update the semantic index for a repository
     Index(IndexArgs),
 
-    /// Show index statistics (demongrep)
-    Stats(StatsArgs),
+    /// Repository report: structure, architecture graph, and index statistics
+    Report(ReportArgs),
 
-    /// Scan a repository and report its structure and languages (brahm)
-    Analyze(ScanArgs),
-
-    /// Deep repository analysis: structure plus AST, symbols, and dependency graph (brahm)
-    Arch(ScanArgs),
-
-    /// Trace blast radius / dependencies seeded by a natural-language search (unified)
+    /// Trace blast radius / dependencies seeded by a natural-language search
     Trace(TraceArgs),
 }
 
@@ -152,19 +146,9 @@ struct IndexArgs {
 }
 
 #[derive(Args, Debug)]
-struct StatsArgs {
-    /// Repository whose index to report on (defaults to the current directory)
-    path: Option<PathBuf>,
-
-    /// Output format; json emits exactly one machine-readable document
-    #[arg(short, long, value_enum, default_value = "text")]
-    format: OutputFormat,
-}
-
-#[derive(Args, Debug)]
-struct ScanArgs {
-    /// Target repository to analyze
-    repository: PathBuf,
+struct ReportArgs {
+    /// Repository to report on (defaults to the current directory)
+    repository: Option<PathBuf>,
 
     /// Output format; json emits a compact summary document, text renders the report
     #[arg(short, long, value_enum, default_value = "text")]
@@ -189,6 +173,10 @@ struct ScanArgs {
     /// Follow symlinks during the scan (off by default for security)
     #[arg(long)]
     follow_symlinks: bool,
+
+    /// Skip the demongrep index statistics section
+    #[arg(long)]
+    no_index: bool,
 }
 
 #[derive(Args, Debug)]
@@ -250,8 +238,7 @@ async fn run(cli: Cli) -> Result<()> {
     let format = match &cli.command {
         Command::Search(a) => a.format,
         Command::Index(a) => a.format,
-        Command::Stats(a) => a.format,
-        Command::Analyze(a) | Command::Arch(a) => a.format,
+        Command::Report(a) => a.format,
         Command::Trace(a) => a.format,
     };
     init_logging(cli.verbose, cli.quiet, format);
@@ -259,9 +246,7 @@ async fn run(cli: Cli) -> Result<()> {
     match cli.command {
         Command::Search(args) => run_search(&args).await,
         Command::Index(args) => run_index(&args).await,
-        Command::Stats(args) => run_stats(&args).await,
-        Command::Analyze(args) => run_scan(&args, false).await,
-        Command::Arch(args) => run_scan(&args, true).await,
+        Command::Report(args) => run_report(&args).await,
         Command::Trace(args) => run_trace(&args).await,
     }
 }
@@ -318,14 +303,6 @@ async fn run_index(args: &IndexArgs) -> Result<()> {
     }
 }
 
-async fn run_stats(args: &StatsArgs) -> Result<()> {
-    let products = demongrep::stats(args.path.clone()).await?;
-    match args.format {
-        OutputFormat::Json => render::stats_json(&products),
-        OutputFormat::Text => render::stats_text(&products),
-    }
-}
-
 async fn run_trace(args: &TraceArgs) -> Result<()> {
     let repo = args.path.clone().unwrap_or_else(|| std::path::PathBuf::from("."));
     let products =
@@ -336,31 +313,50 @@ async fn run_trace(args: &TraceArgs) -> Result<()> {
     }
 }
 
-async fn run_scan(args: &ScanArgs, arch: bool) -> Result<()> {
+/// Index statistics for the unified report; `None` when no index exists for the repo.
+async fn index_stats(repo: &Path) -> Option<StatsProducts> {
+    match demongrep::stats(Some(repo.to_path_buf())).await {
+        Ok(products) => Some(products),
+        Err(err) => {
+            tracing::debug!("no demongrep index stats for {}: {err:#}", repo.display());
+            None
+        }
+    }
+}
+
+async fn run_report(args: &ReportArgs) -> Result<()> {
     let req = ScanRequest {
-        repository: args.repository.clone(),
+        repository: args.repository.clone().unwrap_or_else(|| PathBuf::from(".")),
         config: args.config.clone(),
         exclude: args.exclude.clone(),
         no_hash: args.no_hash,
         follow_symlinks: args.follow_symlinks,
-        arch,
+        arch: true,
     };
 
     let products = brahm::analyze(&req).await?;
+    let index = if args.no_index { None } else { index_stats(&products.repository).await };
+
     match args.format {
         OutputFormat::Json => {
             if let Some(dir) = &args.output {
                 std::fs::create_dir_all(dir)?;
                 brahm::dump(&products, brahm::ReportTarget::Directory(dir)).await?;
             }
-            render::summary_json(&brahm::summarize(&products))
+            render::report_json(&brahm::summarize(&products), index.as_ref())
         }
-        OutputFormat::Text => match args.output {
-            Some(ref dir) => {
+        OutputFormat::Text => {
+            if let Some(dir) = &args.output {
                 std::fs::create_dir_all(dir)?;
-                brahm::dump(&products, brahm::ReportTarget::Directory(dir)).await
+                brahm::dump(&products, brahm::ReportTarget::Directory(dir)).await?;
+            } else {
+                brahm::dump(&products, brahm::ReportTarget::Stdout).await?;
+                match &index {
+                    Some(products) => render::index_stats_text(products)?,
+                    None => println!("Index statistics: none (no demongrep index for this repository)"),
+                }
             }
-            None => brahm::dump(&products, brahm::ReportTarget::Stdout).await,
-        },
+            Ok(())
+        }
     }
 }

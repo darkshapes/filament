@@ -29,7 +29,7 @@ pub struct ScanRequest {
     pub no_hash: bool,
     /// Follow symlinks during the scan (off by default for security).
     pub follow_symlinks: bool,
-    /// Also run the Stage 02 deep analysis (AST, symbols, graph).
+    /// Also run the deep analysis (AST, symbols, graph).
     pub arch: bool,
 }
 

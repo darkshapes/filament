@@ -75,13 +75,14 @@ Stage 0 execution notes (2026-12-18):
 
 ## Stage 1 — Thin orchestrator: one `fila` command, two backends (Strategy 1)
 
-Purpose: `fila index|search` → dgrep core; `fila arch|graph` → brahm core. Unification is the
+Purpose: `fila index|search` → dgrep core; `fila arch` → brahm core (later unified into `fila
+report`, see the CLI surface revision below). Unification is the
 CLI surface and shared globals only; no cross-backend data flow yet.
 
 | #   | Step                                                                                                                                                                                                              | %    | Code reference (line numbers)                                                                                                                          |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1.1 | Scaffold `fila-cli/Cargo.toml` (`name = "fila-cli"`, bin `fila`, lib `fila_cli`) with path deps on both crates; add to workspace members                                                                          | 100% | `fila-cli/Cargo.toml` (new); root `Cargo.toml` already listed `fila-cli`; release/bench profiles moved to root per Stage 0 note                        |
-| 1.2 | Define the frozen CLI namespace: `fila index`, `fila search`, `fila stats` (dgrep-backed); `fila arch`, `fila analyze` (brahm-backed); globals `--path`, `--format text\|json`, `--model`, `--quiet`, `--verbose` | 100% | `fila-cli/src/main.rs`; `--format` is per-subcommand (search/index/stats/analyze/arch), `--path` only where meaningful (search/stats/index positional) |
+| 1.2 | Define the frozen CLI namespace: originally `fila index`, `fila search`, `fila stats` (dgrep-backed); `fila arch`, `fila analyze` (brahm-backed); globals `--path`, `--format text\|json`, `--model`, `--quiet`, `--verbose`. **Revised 2026-12-18** (see CLI surface revision below): `stats`/`analyze`/`arch` replaced by a unified `fila report` | 100% | `fila-cli/src/main.rs`; `--format` is per-subcommand (search/index/report), repository path positional where meaningful |
 | 1.3 | Wire dgrep-backed commands to data-returning cores (see deviation note below)                                                                                                                                     | 100% | `fila-cli/src/demongrep.rs` (`index`/`search`/`stats` return `IndexProducts`/`SearchProducts`/`StatsProducts`)                                         |
 | 1.4 | Wire brahm-backed commands to `run_repository_analysis` + `ArchitectureEngine::analyze`, keeping products in memory until an explicit dump/render step                                                            | 100% | `fila-cli/src/brahm.rs` (`analyze` returns `AnalysisProducts`; `dump`/`summarize` are separate steps)                                                  |
 | 1.5 | Single error path: `fila-cli` public errors are `anyhow`-based, converting from both backends (sidesteps thiserror 1.x/2.x split)                                                                                 | 100% | every `fila-cli` signature returns `anyhow::Result`; no thiserror dep in `fila-cli`                                                                    |
@@ -107,9 +108,11 @@ Stage 1 execution notes (2026-12-18):
   side effects, arch bundle, dump writes on demand). dgrep index/search tests are gated behind
   `--features ml` (same sandbox LMDB/semaphore blocker as Stage 0.4; also needs model weights).
   They have never run green yet — pending an unsandboxed `cargo test -p fila-cli --features ml`.
-- Verified end-to-end in-sandbox: `fila arch brahm/fixtures/fixture_a_react --format json` emits
-  one JSON document with populated architecture summary; `fila analyze <fixture>` renders the
-  terminal report; error paths (missing path, no database) exit 1 with anyhow messages.
+- Verified end-to-end in-sandbox (with the then-current `arch`/`analyze` commands):
+  `fila arch brahm/fixtures/fixture_a_react --format json` emits one JSON document with populated
+  architecture summary; `fila analyze <fixture>` renders the terminal report; error paths (missing
+  path, no database) exit 1 with anyhow messages. (Both commands have since been replaced by
+  `fila report`.)
 - Profile note from Stage 0 resolved: `[profile.release]`/`[profile.bench]` moved from
   `brahm/Cargo.toml` and `dgrep/Cargo.toml` to the root `Cargo.toml` (brahm's stricter
   `lto = true`/`panic = "abort"` relaxed to workspace `lto = "thin"`; per-crate profiles were
@@ -119,8 +122,8 @@ Stage 1 execution notes (2026-12-18):
 
 - [x] Stage 1 complete (unsandboxed `cargo test -p fila-cli --features ml` succeeds)
 - **Verifiable state:** from the repo root, `fila search "auth" --path <fixture> --format json`
-  emits exactly one JSON document, and `fila arch <fixture>` produces a report — both through
-  the library, no subprocesses.
+  emits exactly one JSON document, and `fila arch <fixture>` (now `fila report <fixture>`) produces
+  a report — both through the library, no subprocesses.
 
 ## Stage 2 — In-memory mediation: the actual unification (Strategy 2)
 
@@ -133,7 +136,7 @@ stage with genuinely new logic.
 | 2.2 | **Graph-guided search** (`fila search --expand`): expand each hit with graph neighbors — callers/callees, same-module siblings, module summary                      | 100% | `fila-cli/src/unify/mod.rs` (`expand_hit`/`build_hit_context`), `fila-cli/src/render.rs` (`expanded_search_*`)     |
 | 2.3 | **Search-seeded traversal** (`fila trace`): seed graph traversal from entry points identified by a natural-language query; report blast radius / dependency fan-out | 100% | `fila-cli/src/unify/mod.rs` (`trace`/`trace_from_results`), `fila-cli/src/main.rs` (`Trace`)                       |
 | 2.4 | **Enriched indexing** (command option, quality lever): feed brahm-derived symbol signatures/docstrings into dgrep's chunking step before embedding                  | 100% | `fila-cli/src/unify/mod.rs` (`enrich_chunks`), `fila-cli/src/demongrep.rs` (`IndexRequest::enrich`)                |
-| 2.5 | **Combined product**: `fila analyze` emits one artifact containing `RepositoryReport`/`ArchitectureAnalysisBundle` plus the relevant search chunks                  | 0%  | parked — see Stage 2 note below; the brahm product is already a search relevance lever via 2.2/2.3/2.4             |
+| 2.5 | **Combined product**: one artifact containing `RepositoryReport`/`ArchitectureAnalysisBundle` plus the relevant search chunks (`fila report` covers analysis + index stats only) | 0%  | parked — see Stage 2 note below; the brahm product is already a search relevance lever via 2.2/2.3/2.4             |
 | 2.6 | Fixture-driven tests for the location↔symbol mapping before trusting any join output                                                                                | 100% | `fila-cli/tests/unify.rs` (17 hermetic tests on `brahm/fixtures/`)                                                 |
 
 Stage 2 execution notes (2026-12-18):
@@ -158,10 +161,11 @@ Stage 2 execution notes (2026-12-18):
   (dgrep's `prepare_text` composes embeddings from those fields). It is opt-in via `fila index
   --enrich` because it changes embeddings; indexes built with and without it are not
   interchangeable (answers Open question 3: yes, it invalidates existing indexes — re-index).
-- **2.5 parked:** per the owner, `analyze` products are a depth dimension that increases dgrep
+- **2.5 parked:** per the owner, analysis products are a depth dimension that increases dgrep
   search relevance, not a separate combined artifact. That relevance is delivered through 2.2
-  (`--expand`), 2.3 (`trace`), and 2.4 (`--enrich`) rather than a merged `analyze` output. Revisit
-  only if a single combined artifact is later demanded.
+  (`--expand`), 2.3 (`trace`), and 2.4 (`--enrich`) rather than a merged artifact. Revisit
+  only if a single combined artifact is later demanded (the 2026-12-18 `report` revision merges
+  the analysis report with index stats, but still no search chunks).
 - **Pre-existing fix outside scope:** `dgrep/src/chunker/extractor.rs` had a `never_loop` clippy
   error (a `for` loop with an unconditional `break`) that blocked `cargo clippy` workspace-wide under
   clippy 1.100. Rewrote it to `named_children(&mut cursor).next()` — behaviour-identical (it only
@@ -179,6 +183,36 @@ Stage 2 execution notes (2026-12-18):
 - **Verifiable state:** `fila search "auth" --expand` on a fixture shows graph neighbors for
   vector hits, and `fila trace "<query>"` prints a traversal seeded by search results — with
   unit tests on the mapping (2.1) passing and no stdout from the data-layer calls.
+
+## CLI surface revision — unified `report` (2026-12-18)
+
+Post-Stage-2 change, executed on owner request: the `stats`, `analyze`, and `arch` subcommands
+are removed and replaced by a single unified `fila report` command. `analyze` was redundant — its
+output is a strict subset of `arch` (same pipeline, `ScanRequest::arch = false`).
+
+| Aspect             | Before                          | After                                                                                                                     |
+| ------------------ | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `fila stats [path]`  | dgrep index stats only          | merged into `fila report`                                                                                                  |
+| `fila analyze <repo>` | brahm Stage 01 report           | removed (subset of `report`)                                                                                               |
+| `fila arch <repo>`    | brahm Stage 01 + 02 deep report | merged into `fila report` (deep analysis is always on now)                                                                |
+| `fila report [repo]`  | —                               | new: brahm full report (structure + AST/symbols/graph) plus the demongrep index statistics section; repo defaults to cwd  |
+
+- Flags: `report` keeps `--format text|json`, `--output <dir>`, `--exclude`, `--config`,
+  `--no-hash`, `--follow-symlinks`, and adds `--no-index` to skip the index-stats section.
+  `ScanRequest::arch` remains a library field; the CLI always sets it to `true`.
+- Missing demongrep index is non-fatal: text mode prints `Index statistics: none (...)`, JSON mode
+  emits `"index": null`. Skipped silently with `--no-index`.
+- JSON contract for `report`: one document `{ "summary": AnalysisSummary, "index":
+  StatsProducts | null }` (`render::report_json`; replaces `summary_json`/`stats_json`/`stats_text`).
+  When `--output <dir>` is given, artifacts are written to the directory and only the JSON summary
+  goes to stdout (text mode writes nothing to stdout).
+- Code: `fila-cli/src/main.rs` (`ReportArgs`, `run_report`, `index_stats`),
+  `fila-cli/src/render.rs` (`report_json`, `index_stats_text`). `fila_cli::demongrep::stats` and
+  `fila_cli::brahm::{analyze, dump, summarize}` are unchanged.
+- Root `README.md` usage block updated to list `report`.
+- Verified: `cargo test -p fila-cli` = 23 pass; `fila report <fixture> --format json` emits one
+  document with populated architecture summary and `"index": null`; text mode renders the full
+  report plus the index-stats line.
 
 ## Stage 3 — Hardening & docs
 
@@ -212,13 +246,14 @@ crates' internals simultaneously is the highest-churn option.
 - **Global state:** dgrep's `output::set_quiet` is process-global (`dgrep/src/output.rs:11`);
   `fila-cli` must not depend on it — rendering is `fila-cli`'s own job.
 - **Two product models, one UX:** brahm reports are repo-level, dgrep results are
-  chunk-level; the `fila analyze` combined artifact (2.5) must not blur which layer each
-  field came from.
+  chunk-level; the parked combined artifact (2.5) must not blur which layer each
+  field came from. `fila report` keeps the layers separate within one document
+  (`summary` = repo-level, `index` = store-level).
 
 ## Open questions (to resolve before execution)
 
-1. Subcommand naming: `fila arch` vs `fila graph` vs `fila analyze` for the brahm side —
-   freeze before Stage 1.2.
+1. ~~Subcommand naming: `fila arch` vs `fila graph` vs `fila analyze` for the brahm side~~ —
+   resolved 2026-12-18: all three replaced by `fila report` (see CLI surface revision above).
 2. Should `fila search --expand` (2.2) be default-on once proven, or stay opt-in?
 3. Does enriched indexing (2.4) invalidate existing dgrep indexes? (Likely yes — needs an
    index version bump; confirm `PREFIX_VERSION`-style mechanism in `dgrep/src/embed`.)

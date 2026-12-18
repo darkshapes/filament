@@ -3,3 +3,4 @@ target*
 brahm/target*
 dgrep/target*
 fila-cli/.fastembed_cache/*
+fila-cli/target*

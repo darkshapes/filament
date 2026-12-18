@@ -28,7 +28,7 @@ Build from source:
 ```sh
 git clone https://github.com/darkshapes/filament
 cd filament
-cargo build --release
+cargo build --workspace --release
 ```
 
 `fila` standalone app will be in `/target/release` folder
@@ -45,7 +45,7 @@ Usage: fila <command> [options]
 Commands:
   index scan/arch + index (embed)
   search dgrep
-  stats  dgrep
+  report unified structure + architecture graph + index stats
   model dgrep
   setup dgrep
 
