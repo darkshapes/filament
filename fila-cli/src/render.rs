@@ -2,16 +2,36 @@
 //!
 //! Data calls (`crate::demongrep`, `crate::brahm`) never print; every function here
 //! takes products and writes to stdout. JSON output is a single compact document
-//! matching demongrep's existing `JsonOutput` shape (a stable contract for agents).
+//! matching demongrep's existing `JsonOutput` shape (a stable contract for agents),
+//! versioned via `schema_version` as its first field.
+//!
+//! Each `*_json` function splits into a pure `serde_json::Value` core (`*_json_value`)
+//! and a thin stdout writer; the contract tests pin the cores without any subprocess.
+//! Any key-set change requires a `SCHEMA_VERSION` bump.
 
 use std::io::{self, Write};
 
 use anyhow::Result;
 use serde::Serialize;
+use serde_json::{Map, Value};
 
 use crate::demongrep::{IndexProducts, SearchProducts, StatsProducts};
 use crate::unify::{ExpandedHit, TraceProducts};
 use demongrep::SearchResult;
+
+/// Schema version of every `fila --format json` document.
+/// Bump on any key-set change; `fila-cli/tests/contract.rs` is the enforcement.
+pub const SCHEMA_VERSION: u32 = 1;
+
+/// Start a document with `schema_version` as its first key.
+fn versioned(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
+    let mut map = Map::new();
+    map.insert("schema_version".into(), Value::from(SCHEMA_VERSION));
+    for (k, v) in entries {
+        map.insert(k.into(), v);
+    }
+    Value::Object(map)
+}
 
 /// JSON shape of a search result; mirrors demongrep's existing `JsonResult` schema.
 #[derive(Serialize)]
@@ -46,16 +66,27 @@ impl From<&SearchResult> for SearchResultJson {
     }
 }
 
+/// Build the search JSON document (pure; no stdout).
+pub fn search_json_value(products: &SearchProducts) -> Value {
+    versioned([
+        ("query", Value::from(products.query.clone())),
+        (
+            "results",
+            Value::Array(
+                products
+                    .results
+                    .iter()
+                    .map(|r| serde_json::to_value(SearchResultJson::from(r)).expect("SearchResultJson is plain data"))
+                    .collect(),
+            ),
+        ),
+        ("timing", serde_json::to_value(products.timings.as_ref()).unwrap_or(Value::Null)),
+    ])
+}
+
 /// Render a search result set as one compact JSON document on stdout.
 pub fn search_json(products: &SearchProducts) -> Result<()> {
-    let json = serde_json::json!({
-        "query": products.query,
-        "results": products.results.iter().map(SearchResultJson::from).collect::<Vec<_>>(),
-        "timing": products.timings,
-    });
-    let mut stdout = io::stdout().lock();
-    writeln!(stdout, "{json}")?;
-    Ok(())
+    write_json(&search_json_value(products))
 }
 
 /// Render search results for a human reader.
@@ -126,11 +157,26 @@ pub fn search_text(products: &SearchProducts, content: bool, compact: bool, show
     Ok(())
 }
 
+/// Insert `schema_version` as the first key of an object value (order-preserving).
+fn prepend_schema_version(value: Value) -> Value {
+    let Value::Object(map) = value else {
+        debug_assert!(false, "schema_version is only defined for object documents");
+        return value;
+    };
+    let mut out = Map::with_capacity(map.len() + 1);
+    out.insert("schema_version".into(), Value::from(SCHEMA_VERSION));
+    out.extend(map);
+    Value::Object(out)
+}
+
+/// Build the index JSON document (pure; no stdout).
+pub fn index_json_value(products: &IndexProducts) -> Result<Value> {
+    Ok(prepend_schema_version(serde_json::to_value(products)?))
+}
+
 /// Render index products as a single JSON document.
 pub fn index_json(products: &IndexProducts) -> Result<()> {
-    let mut stdout = io::stdout().lock();
-    writeln!(stdout, "{}", serde_json::to_string(products)?)?;
-    Ok(())
+    write_json(&index_json_value(products)?)
 }
 
 /// Render index products for a human reader.
@@ -174,26 +220,30 @@ pub fn index_stats_text(products: &StatsProducts) -> Result<()> {
     Ok(())
 }
 
+/// Build the report JSON document (pure; no stdout).
+pub fn report_json_value(summary: &crate::brahm::AnalysisSummary, index: Option<&StatsProducts>) -> Result<Value> {
+    Ok(versioned([
+        ("summary", serde_json::to_value(summary)?),
+        ("index", serde_json::to_value(index)?),
+    ]))
+}
+
 /// Render the unified report summary (brahm analysis + demongrep index stats) as one JSON document.
 pub fn report_json(summary: &crate::brahm::AnalysisSummary, index: Option<&StatsProducts>) -> Result<()> {
-    let json = serde_json::json!({
-        "summary": summary,
-        "index": index,
-    });
-    let mut stdout = io::stdout().lock();
-    writeln!(stdout, "{json}")?;
-    Ok(())
+    write_json(&report_json_value(summary, index)?)
+}
+
+/// Build the expanded-search JSON document (pure; no stdout).
+pub fn expanded_search_json_value(query: &str, hits: &[ExpandedHit]) -> Result<Value> {
+    Ok(versioned([
+        ("query", Value::from(query)),
+        ("results", serde_json::to_value(hits)?),
+    ]))
 }
 
 /// Render expanded search hits (`fila search --expand`) as one JSON document.
 pub fn expanded_search_json(query: &str, hits: &[ExpandedHit]) -> Result<()> {
-    let json = serde_json::json!({
-        "query": query,
-        "results": hits,
-    });
-    let mut stdout = io::stdout().lock();
-    writeln!(stdout, "{json}")?;
-    Ok(())
+    write_json(&expanded_search_json_value(query, hits)?)
 }
 
 /// Render expanded search hits for a human reader.
@@ -252,10 +302,20 @@ pub fn expanded_search_text(hits: &[ExpandedHit], show_scores: bool) -> Result<(
     Ok(())
 }
 
+/// Build the trace JSON document (pure; no stdout).
+pub fn trace_json_value(products: &TraceProducts) -> Result<Value> {
+    Ok(prepend_schema_version(serde_json::to_value(products)?))
+}
+
 /// Render trace products as one JSON document.
 pub fn trace_json(products: &TraceProducts) -> Result<()> {
+    write_json(&trace_json_value(products)?)
+}
+
+/// Write one JSON document as a single line on stdout.
+fn write_json(value: &Value) -> Result<()> {
     let mut stdout = io::stdout().lock();
-    writeln!(stdout, "{}", serde_json::to_string(products)?)?;
+    writeln!(stdout, "{value}")?;
     Ok(())
 }
 

@@ -56,10 +56,21 @@ deterministic, and index/search/tests can be hardened to *fail fast* instead of 
 
 | #   | Step                                                                                                                                       | %   | Reference                                                                                                                    |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------ | --- | ---------------------------------------------------------------------------------------------------------------------------- |
-| 3.1a | Add `schema_version: 1` as the first field of every `fila … --format json` document (search, expanded-search, index, report, trace, model) | 0%  | `fila-cli/src/render.rs` (all `*_json` fns)                                                                                   |
-| 3.1b | Split each `render::*_json` into a pure core that builds a `serde_json::Value` + a thin stdout writer, so contract tests need no subprocess | 0%  | `fila-cli/src/render.rs`; data-layer rule (no printing) unchanged                                                             |
-| 3.1c | New hermetic contract tests pinning the **exact top-level and per-object key sets** (fail on missing *and* unknown keys) for every JSON doc: search, expanded-search, index, report (both `index` shapes), trace, model list, model download | 0%  | `fila-cli/tests/contract.rs` (new); fixtures from `brahm/fixtures/`, fake `SearchProducts`/`IndexProducts`, no DB, no model   |
-| 3.1d | Contract tests also assert invariants the scripts rely on: one document per invocation, `results` sorted by score desc, `index: null` when no DB | 0%  | same file                                                                                                                    |
+| 3.1a | Add `schema_version: 1` as the first field of every `fila … --format json` document (search, expanded-search, index, report, trace, model) | 100% | `fila-cli/src/render.rs` (all `*_json` fns)                                                                                   |
+| 3.1b | Split each `render::*_json` into a pure core that builds a `serde_json::Value` + a thin stdout writer, so contract tests need no subprocess | 100% | `fila-cli/src/render.rs`; data-layer rule (no printing) unchanged                                                             |
+| 3.1c | New hermetic contract tests pinning the **exact top-level and per-object key sets** (fail on missing *and* unknown keys) for every JSON doc: search, expanded-search, index, report (both `index` shapes), trace, model list, model download | 80%  | `fila-cli/tests/contract.rs` (new); fixtures from `brahm/fixtures/`, fake `SearchProducts`/`IndexProducts`, no DB, no model   |
+| 3.1d | Contract tests also assert invariants the scripts rely on: one document per invocation, `results` sorted by score desc, `index: null` when no DB | 100% | same file                                                                                                                    |
+
+3.1 execution notes (2026-12-18):
+
+- Model list/download documents land with 3.3 (`model.rs` does not exist yet); their contract
+  tests are added then. All five currently existing documents are pinned (12 tests, green).
+- "First field" required `serde_json`'s `preserve_order` feature (default `BTreeMap` sorts keys
+  alphabetically). Added to fila-cli only; dgrep/brahm manifests untouched. dgrep reads
+  `metadata.json` via `Value::get` only, so key order there is unaffected.
+- Optional fields that are `skip_serializing_if = None` are *absent*, not `null` (search result
+  `signature`/`context_*`, `summary.architecture`); the contract pins both shapes explicitly.
+  `timing: null` and report `index: null` *are* emitted as null.
 
 The search shape stays `{schema_version, query, results[{path, start_line, end_line, kind, content,
 score, signature?, context_prev?, context_next?}], timing?}` — mirroring demongrep's
@@ -69,9 +80,27 @@ score, signature?, context_prev?, context_next?}], timing?}` — mirroring demon
 
 | #   | Step                                                                                                                                       | %   | Reference                                                                                     |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------ | --- | ----------------------------------------------------------------------------------------------- |
-| 3.2a | Test helper sets `FASTEMBED_CACHE_DIR` and `FILAMENT_HOME` (new env override, see 3.3c) before any dgrep/fila-cli call; no test may rely on `~/.demongrep` or a repo-local `.fastembed_cache` | 0%  | `fila-cli/tests/` (shared helper module)                                                         |
-| 3.2b | `.demongrep.db` always under a `tempfile::TempDir` fixture repo; a test-wide guard asserts `~/.demongrep` is untouched (mtime/snapshot)   | 0%  | `fila-cli/tests/library.rs:104-127` pattern; `fila-cli/src/demongrep.rs:299-319` (global store) |
-| 3.2c | `fila-cli`'s `global_store_path`/`create_global_store` honor `FILAMENT_HOME` as the `~/.demongrep` root when set (dgrep's own config path is out of scope — fila-cli never calls the global path unless asked) | 0%  | `fila-cli/src/demongrep.rs:299-319`                                                               |
+| 3.2a | Test helper sets `FASTEMBED_CACHE_DIR` and `FILAMENT_HOME` (new env override, see 3.3c) before any dgrep/fila-cli call; no test may rely on `~/.demongrep` or a repo-local `.fastembed_cache` | 100% | `fila-cli/tests/hermetic/mod.rs` (shared helper module)                                          |
+| 3.2b | `.demongrep.db` always under a `tempfile::TempDir` fixture repo; a test-wide guard asserts `~/.demongrep` is untouched (mtime/snapshot)   | 100% | `fila-cli/tests/library.rs` (`mod ml`); `fila-cli/src/demongrep.rs` (global store)               |
+| 3.2c | `fila-cli`'s `global_store_path`/`create_global_store` honor `FILAMENT_HOME` as the `~/.demongrep` root when set (dgrep's own config path is out of scope — fila-cli never calls the global path unless asked) | 100% | `fila-cli/src/demongrep.rs`                                                                      |
+
+3.2 execution notes (2026-12-18):
+
+- Helper is `fila-cli/tests/hermetic/mod.rs`, `mod`-included by all three test binaries.
+  `isolate()` returns a guard holding one global mutex (env vars are process-global;
+  `std::sync::Mutex` is not reentrant, so helpers like `joined()` must NOT isolate —
+  every test holds exactly one guard). It sets `HOME` to a process-wide fake dir
+  (never restored), and `FILAMENT_HOME`/`FASTEMBED_CACHE_DIR` to per-test temp dirs.
+  The guard's `Drop` snapshots the real `~/.demongrep` (path+mtime, captured once
+  before the first env mutation) and fails the test on any change.
+- `$HOME` redirection is load-bearing: dgrep's `get_search_db_paths` hardcodes
+  `dirs::home_dir()` for its global-store lookup, and dgrep stays untouched.
+- Same caveat for dgrep's own `get_index_db_path` (`index` command): tests must only
+  use fila-cli's index, which honors `FILAMENT_HOME` (recorded in the helper docs).
+- `global_store_path`/`create_global_store` now resolve through a `state_root()`
+  helper: `$FILAMENT_HOME` when set and non-empty, else `~/.demongrep`.
+- `ml` tests additionally assert the store lives in the fixture TempDir and that
+  weights populate `FASTEMBED_CACHE_DIR` with no repo-local `.fastembed_cache`.
 
 ### 3.3 — `fila model`: explicit model choice and pre-download (replaces old 3.3)
 

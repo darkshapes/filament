@@ -1,0 +1,441 @@
+//! JSON contract tests (Stage 3.1): pin the exact key sets of every `fila --format json`
+//! document, so any added or removed key fails here and forces a `schema_version` bump.
+//!
+//! Hermetic: no DB, no model, no network, no subprocess. Fixtures come from
+//! `brahm/fixtures/`; dgrep products are faked in memory. Each test runs inside
+//! `hermetic::isolate()` (Stage 3.2), which asserts the real `~/.demongrep` stays
+//! untouched.
+
+mod hermetic;
+
+use std::path::PathBuf;
+
+use fila_cli::brahm::{AnalysisSummary, LanguageSummary};
+use fila_cli::demongrep::{IndexProducts, SearchProducts, SearchTimings, StatsProducts};
+use fila_cli::render;
+use fila_cli::unify::{ExpandedHit, HitContext, HitResultJson, ImpactedNode, Neighbor, SymbolRef, TraceProducts, TraceSeed};
+
+/// The pinned schema version; documents disagreeing with this fail every test below.
+const SCHEMA_VERSION: u64 = 1;
+
+// ---------------------------------------------------------------------------
+// Key-set assertions: exact top-level and per-object keys, fail on missing and unknown
+// ---------------------------------------------------------------------------
+
+fn assert_keys(value: &serde_json::Value, expected: &[&str]) {
+    assert_eq!(value.object_key_set(), expected);
+}
+
+trait KeySet {
+    fn object_key_set(&self) -> Vec<String>;
+}
+
+impl KeySet for serde_json::Value {
+    fn object_key_set(&self) -> Vec<String> {
+        self.as_object()
+            .unwrap_or_else(|| panic!("expected a JSON object, got {self}"))
+            .keys()
+            .cloned()
+            .collect()
+    }
+}
+
+/// Exact top-level key set, `schema_version` first.
+fn assert_doc_keys(doc: &serde_json::Value, expected: &[&str]) {
+    assert_eq!(
+        doc.get("schema_version").and_then(|v| v.as_u64()),
+        Some(SCHEMA_VERSION),
+        "document must carry schema_version: {SCHEMA_VERSION}"
+    );
+    let mut actual = doc.object_key_set();
+    let version = actual.remove(0);
+    assert_eq!(version, "schema_version", "schema_version must be the first key");
+    assert_eq!(actual, expected, "unexpected top-level key set");
+}
+
+// ---------------------------------------------------------------------------
+// Fixtures / fakes
+// ---------------------------------------------------------------------------
+
+fn search_result_with_context() -> demongrep::SearchResult {
+    demongrep::SearchResult {
+        id: 1,
+        content: "export function Header()".into(),
+        path: "src/components/Header.jsx".into(),
+        start_line: 2,
+        end_line: 5,
+        kind: "function".into(),
+        signature: Some("function Header()".into()),
+        docstring: None,
+        context: None,
+        hash: "abc123".into(),
+        distance: 0.1,
+        score: 0.9,
+        context_prev: Some("// before".into()),
+        context_next: Some("// after".into()),
+    }
+}
+
+fn search_products() -> SearchProducts {
+    SearchProducts {
+        query: "header component".into(),
+        results: vec![
+            demongrep::SearchResult {
+                score: 0.9,
+                ..search_result_with_context()
+            },
+            demongrep::SearchResult {
+                score: 0.4,
+                ..search_result_with_context()
+            },
+        ],
+        timings: Some(SearchTimings {
+            total_ms: 12,
+            embed_ms: 5,
+            search_ms: 7,
+            rerank_ms: None,
+        }),
+    }
+}
+
+fn index_products() -> IndexProducts {
+    IndexProducts {
+        database_path: PathBuf::from("/repo/.demongrep.db"),
+        model: "minilm-l6-v2".into(),
+        dimensions: 384,
+        dry_run: false,
+        files_discovered: 3,
+        files_indexed: 3,
+        files_unchanged: 0,
+        files_deleted: 0,
+        chunks_created: 4,
+        chunks_in_store: 4,
+        fts_documents: 4,
+        store_bytes: 4096,
+        chunks_enriched: None,
+    }
+}
+
+fn stats_products() -> StatsProducts {
+    StatsProducts {
+        database_path: PathBuf::from("/repo/.demongrep.db"),
+        chunks: 4,
+        files: 3,
+        indexed: true,
+        dimensions: 384,
+        bytes: 4096,
+    }
+}
+
+fn symbol_ref() -> SymbolRef {
+    SymbolRef {
+        id: "s1".into(),
+        name: "Header".into(),
+        qualified_name: "components/Header.jsx:Header".into(),
+        kind: "function".into(),
+        path: "src/components/Header.jsx".into(),
+        start_line: 3,
+        end_line: 5,
+        signature: Some("function Header()".into()),
+        blast_radius: 2,
+    }
+}
+
+fn neighbor() -> Neighbor {
+    Neighbor {
+        name: "App".into(),
+        relation: "called_by",
+        path: "src/App.tsx".into(),
+        line: Some(4),
+        kind: "function".into(),
+        node_id: "sym:s2".into(),
+    }
+}
+
+fn expanded_hits() -> Vec<ExpandedHit> {
+    vec![
+        ExpandedHit {
+            result: HitResultJson::from(&search_result_with_context()),
+            context: Some(HitContext {
+                location: fila_cli::unify::Location {
+                    path: "src/components/Header.jsx".into(),
+                    start_line: 3,
+                    end_line: 5,
+                },
+                symbol: symbol_ref(),
+                callees: vec![],
+                callers: vec![neighbor()],
+                siblings: vec![],
+                parent: None,
+                file: None,
+            }),
+        },
+        ExpandedHit {
+            result: HitResultJson {
+                signature: None,
+                ..HitResultJson::from(&search_result_with_context())
+            },
+            context: None,
+        },
+    ]
+}
+
+fn trace_products() -> TraceProducts {
+    let node = ImpactedNode {
+        node_id: "sym:s2".into(),
+        name: "App".into(),
+        kind: "function".into(),
+        path: Some("src/App.tsx".into()),
+        depth: 1,
+    };
+    TraceProducts {
+        query: "header component".into(),
+        seeds: vec![TraceSeed {
+            origin: "search",
+            label: "src/components/Header.jsx:3-5".into(),
+            node_id: "sym:s1".into(),
+            name: "Header".into(),
+            kind: "function".into(),
+            direct_dependents: vec![node.clone()],
+            total_impacted: 1,
+        }],
+        impacted: vec![node.clone()],
+        dependencies: vec![node],
+    }
+}
+
+fn summary() -> AnalysisSummary {
+    AnalysisSummary {
+        repository: "fixture_a_react".into(),
+        total_files: 5,
+        total_bytes: 1234,
+        languages: vec![LanguageSummary {
+            language: "TypeScript".into(),
+            file_count: 3,
+            total_bytes: 900,
+        }],
+        frameworks: vec!["react".into()],
+        architecture: None,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// search
+// ---------------------------------------------------------------------------
+
+#[test]
+fn search_document_pins_key_sets() {
+    let _iso = hermetic::isolate();
+    let doc = render::search_json_value(&search_products());
+    assert_doc_keys(&doc, &["query", "results", "timing"]);
+
+    for r in doc["results"].as_array().unwrap() {
+        assert_keys(r, &["path", "start_line", "end_line", "kind", "content", "score", "signature", "context_prev", "context_next"]);
+    }
+    assert_keys(&doc["timing"], &["total_ms", "embed_ms", "search_ms"]);
+}
+
+#[test]
+fn search_document_omits_absent_optionals() {
+    let _iso = hermetic::isolate();
+    let products = SearchProducts {
+        query: "q".into(),
+        results: vec![demongrep::SearchResult {
+            signature: None,
+            context_prev: None,
+            context_next: None,
+            ..search_result_with_context()
+        }],
+        timings: None,
+    };
+    let doc = render::search_json_value(&products);
+    assert_doc_keys(&doc, &["query", "results", "timing"]);
+    assert!(doc["timing"].is_null(), "timing is null when not requested");
+
+    let r = &doc["results"][0];
+    assert_keys(r, &["path", "start_line", "end_line", "kind", "content", "score"]);
+    assert!(r.get("signature").is_none());
+    assert!(r.get("context_prev").is_none());
+    assert!(r.get("context_next").is_none());
+}
+
+#[test]
+fn search_document_results_sorted_by_score_desc() {
+    let _iso = hermetic::isolate();
+    // Invariant the CLI scripts rely on: `jq '.results[0]'` is the best hit.
+    let doc = render::search_json_value(&search_products());
+    let scores: Vec<f64> = doc["results"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["score"].as_f64().unwrap())
+        .collect();
+    assert!(
+        scores.windows(2).all(|w| w[0] >= w[1]),
+        "results must be sorted by score desc, got {scores:?}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// expanded-search
+// ---------------------------------------------------------------------------
+
+#[test]
+fn expanded_search_document_pins_key_sets() {
+    let _iso = hermetic::isolate();
+    let doc = render::expanded_search_json_value("header component", &expanded_hits()).unwrap();
+    assert_doc_keys(&doc, &["query", "results"]);
+    assert_eq!(doc["query"], "header component");
+
+    let hits = doc["results"].as_array().unwrap();
+    // Hit fields are flattened, context is optional and null without graph coverage.
+    assert_keys(&hits[0], &["path", "start_line", "end_line", "kind", "content", "score", "signature", "context"]);
+    assert_keys(&hits[1], &["path", "start_line", "end_line", "kind", "content", "score", "context"]);
+    assert!(hits[1]["context"].is_null());
+
+    let ctx = &hits[0]["context"];
+    assert_keys(ctx, &["location", "symbol", "callees", "callers", "siblings", "parent", "file"]);
+    assert_keys(&ctx["location"], &["path", "start_line", "end_line"]);
+    assert_keys(&ctx["symbol"], &["id", "name", "qualified_name", "kind", "path", "start_line", "end_line", "signature", "blast_radius"]);
+    assert_keys(&ctx["callers"][0], &["name", "relation", "path", "line", "kind", "node_id"]);
+    assert!(ctx["parent"].is_null());
+    assert!(ctx["file"].is_null());
+}
+
+// ---------------------------------------------------------------------------
+// index
+// ---------------------------------------------------------------------------
+
+#[test]
+fn index_document_pins_key_sets() {
+    let _iso = hermetic::isolate();
+    let doc = render::index_json_value(&index_products()).unwrap();
+    assert_doc_keys(&doc, &[
+        "database_path",
+        "model",
+        "dimensions",
+        "dry_run",
+        "files_discovered",
+        "files_indexed",
+        "files_unchanged",
+        "files_deleted",
+        "chunks_created",
+        "chunks_in_store",
+        "fts_documents",
+        "store_bytes",
+    ]);
+}
+
+#[test]
+fn index_document_includes_chunks_enriched_when_set() {
+    let _iso = hermetic::isolate();
+    let products = IndexProducts {
+        chunks_enriched: Some(4),
+        ..index_products()
+    };
+    let doc = render::index_json_value(&products).unwrap();
+    assert_doc_keys(&doc, &[
+        "database_path",
+        "model",
+        "dimensions",
+        "dry_run",
+        "files_discovered",
+        "files_indexed",
+        "files_unchanged",
+        "files_deleted",
+        "chunks_created",
+        "chunks_in_store",
+        "fts_documents",
+        "store_bytes",
+        "chunks_enriched",
+    ]);
+    assert_eq!(doc["chunks_enriched"], 4);
+}
+
+// ---------------------------------------------------------------------------
+// report
+// ---------------------------------------------------------------------------
+
+#[test]
+fn report_document_pins_key_sets_without_index() {
+    let _iso = hermetic::isolate();
+    let doc = render::report_json_value(&summary(), None).unwrap();
+    assert_doc_keys(&doc, &["summary", "index"]);
+    assert!(doc["index"].is_null(), "index is null when no DB exists for the repo");
+
+    let s = &doc["summary"];
+    assert_keys(s, &["repository", "total_files", "total_bytes", "languages", "frameworks"]);
+    assert_keys(&s["languages"][0], &["language", "file_count", "total_bytes"]);
+}
+
+#[test]
+fn report_document_pins_key_sets_with_index() {
+    let _iso = hermetic::isolate();
+    let doc = render::report_json_value(&summary(), Some(&stats_products())).unwrap();
+    assert_doc_keys(&doc, &["summary", "index"]);
+
+    let idx = &doc["index"];
+    assert_keys(idx, &["database_path", "chunks", "files", "indexed", "dimensions", "bytes"]);
+}
+
+#[test]
+fn report_summary_carries_architecture_when_present() {
+    let _iso = hermetic::isolate();
+    let s = AnalysisSummary {
+        architecture: Some(fila_cli::brahm::ArchitectureSummary {
+            symbols: 10,
+            graph_nodes: 12,
+            graph_edges: 20,
+        }),
+        ..summary()
+    };
+    let doc = render::report_json_value(&s, None).unwrap();
+    assert_keys(&doc["summary"]["architecture"], &["symbols", "graph_nodes", "graph_edges"]);
+}
+
+#[test]
+fn report_summary_omits_absent_architecture() {
+    let _iso = hermetic::isolate();
+    // `architecture: None` is skipped, not nulled; the pinned key set differs.
+    let doc = render::report_json_value(&summary(), None).unwrap();
+    assert_keys(
+        &doc["summary"],
+        &["repository", "total_files", "total_bytes", "languages", "frameworks"],
+    );
+}
+
+// ---------------------------------------------------------------------------
+// trace
+// ---------------------------------------------------------------------------
+
+#[test]
+fn trace_document_pins_key_sets() {
+    let _iso = hermetic::isolate();
+    let doc = render::trace_json_value(&trace_products()).unwrap();
+    assert_doc_keys(&doc, &["query", "seeds", "impacted", "dependencies"]);
+
+    assert_keys(&doc["seeds"][0], &["origin", "label", "node_id", "name", "kind", "direct_dependents", "total_impacted"]);
+    let node_keys = &["node_id", "name", "kind", "path", "depth"];
+    assert_keys(&doc["seeds"][0]["direct_dependents"][0], node_keys);
+    assert_keys(&doc["impacted"][0], node_keys);
+    assert_keys(&doc["dependencies"][0], node_keys);
+}
+
+// ---------------------------------------------------------------------------
+// One document per invocation (single line, single JSON value)
+// ---------------------------------------------------------------------------
+
+fn assert_single_line_document(doc: &serde_json::Value) {
+    let serialized = doc.to_string();
+    assert!(!serialized.contains('\n'), "document must serialize to a single line");
+}
+
+#[test]
+fn every_document_is_one_line_one_document() {
+    let _iso = hermetic::isolate();
+    assert_single_line_document(&render::search_json_value(&search_products()));
+    assert_single_line_document(&render::index_json_value(&index_products()).unwrap());
+    assert_single_line_document(&render::report_json_value(&summary(), None).unwrap());
+    assert_single_line_document(&render::expanded_search_json_value("q", &expanded_hits()).unwrap());
+    assert_single_line_document(&render::trace_json_value(&trace_products()).unwrap());
+}

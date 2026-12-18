@@ -3,6 +3,12 @@
 //! The dgrep index/search paths are exercised only behind `--features ml`, which is
 //! skipped by default: indexing needs the ONNX runtime (a macOS semaphore syscall the
 //! dev sandbox denies) plus downloaded model weights. Brahm tests are hermetic.
+//!
+//! Every test runs inside `hermetic::isolate()` (Stage 3.2): `FILAMENT_HOME`,
+//! `FASTEMBED_CACHE_DIR`, and `HOME` point at temp dirs, and the guard asserts the
+//! real `~/.demongrep` is untouched on the way out.
+
+mod hermetic;
 
 use std::path::PathBuf;
 
@@ -23,6 +29,7 @@ fn fixture_dir(name: &str) -> PathBuf {
 
 #[tokio::test]
 async fn analyze_returns_products_with_no_disk_side_effects() {
+    let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_a_react");
 
     let products = fila_cli::brahm::analyze(&fila_cli::brahm::ScanRequest::new(&repo))
@@ -40,6 +47,7 @@ async fn analyze_returns_products_with_no_disk_side_effects() {
 
 #[tokio::test]
 async fn analyze_arch_populates_bundle() {
+    let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_a_react");
     let req = fila_cli::brahm::ScanRequest {
         arch: true,
@@ -60,6 +68,7 @@ async fn analyze_arch_populates_bundle() {
 
 #[tokio::test]
 async fn analyze_rejects_missing_path() {
+    let _iso = hermetic::isolate();
     let req = fila_cli::brahm::ScanRequest::new("/definitely/not/a/real/path-9x2");
     let result = fila_cli::brahm::analyze(&req).await;
     let err = result.err().expect("analyze should fail for a missing path");
@@ -68,6 +77,7 @@ async fn analyze_rejects_missing_path() {
 
 #[tokio::test]
 async fn dump_writes_reports_only_when_asked() {
+    let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_a_react");
     let products = fila_cli::brahm::analyze(&fila_cli::brahm::ScanRequest::new(repo))
         .await
@@ -102,6 +112,7 @@ mod ml {
 
     #[tokio::test]
     async fn index_then_search_returns_products() {
+        let iso = hermetic::isolate();
         let dir = tempdir().unwrap();
         write_fixture_repo(dir.path());
 
@@ -115,6 +126,15 @@ mod ml {
         .await
         .expect("index should succeed");
         assert!(indexed.files_discovered > 0);
+        // The store lives in the fixture repo, nowhere near the real home, and the
+        // model weights landed in the hermetic cache — never a repo-local
+        // `.fastembed_cache` or the real home.
+        assert!(indexed.database_path.starts_with(dir.path()));
+        assert!(
+            std::fs::read_dir(iso.cache_dir()).unwrap().next().is_some(),
+            "model weights should populate FASTEMBED_CACHE_DIR"
+        );
+        assert!(!dir.path().join(".fastembed_cache").exists());
 
         let req = fila_cli::demongrep::SearchRequest {
             path: Some(dir.path().to_path_buf()),
@@ -129,6 +149,7 @@ mod ml {
 
     #[tokio::test]
     async fn search_without_index_errors() {
+        let _iso = hermetic::isolate();
         let dir = tempdir().unwrap();
         let req = fila_cli::demongrep::SearchRequest {
             path: Some(dir.path().to_path_buf()),
@@ -136,5 +157,31 @@ mod ml {
         };
         let err = fila_cli::demongrep::search(&req, false).await.unwrap_err();
         assert!(err.to_string().contains("no demongrep database found"));
+    }
+
+    /// Stage 3.2c: `index --global` writes under `FILAMENT_HOME`, never `~/.demongrep`.
+    #[tokio::test]
+    async fn global_index_lands_under_filament_home() {
+        let iso = hermetic::isolate();
+        let dir = tempdir().unwrap();
+        write_fixture_repo(dir.path());
+
+        let indexed = fila_cli::demongrep::index(&fila_cli::demongrep::IndexRequest {
+            path: Some(dir.path().to_path_buf()),
+            dry_run: false,
+            global: true,
+            model: None,
+            enrich: false,
+        })
+        .await
+        .expect("global index should succeed");
+
+        assert!(
+            indexed.database_path.starts_with(iso.filament_home()),
+            "global store {:?} must live under FILAMENT_HOME {:?}",
+            indexed.database_path,
+            iso.filament_home()
+        );
+        assert!(iso.filament_home().join("projects.json").exists());
     }
 }

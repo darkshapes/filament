@@ -46,6 +46,7 @@ Commands:
   search  Search an indexed codebase using natural language
   index   Build or update the semantic index for a repository
   report  Repository report: structure, architecture graph, and index statistics
+  model   Download and configure embedding model options
   trace   Trace blast radius / dependencies using natural-language search
   help    Print this message or the help of the given subcommand(s)
 

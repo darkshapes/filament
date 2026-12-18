@@ -2,7 +2,10 @@
 //! before any join output is used.
 //!
 //! All tests are hermetic (brahm fixtures only); the dgrep index/search paths
-//! stay behind `--features ml` in `library.rs`.
+//! stay behind `--features ml` in `library.rs`. Each runs inside `hermetic::isolate()`
+//! (Stage 3.2), which also asserts the real `~/.demongrep` stays untouched.
+
+mod hermetic;
 
 use std::path::{Path, PathBuf};
 
@@ -37,6 +40,7 @@ fn hit(path: &str, start_line: usize, end_line: usize) -> demongrep::SearchResul
     }
 }
 
+/// Load a fixture's join; the caller must hold a `hermetic::isolate()` guard.
 async fn joined(fixture: &str) -> unify::JoinedIndex {
     unify::JoinedIndex::load(&fixture_dir(fixture))
         .await
@@ -49,6 +53,7 @@ async fn joined(fixture: &str) -> unify::JoinedIndex {
 
 #[tokio::test]
 async fn maps_chunk_lines_onto_symbols_in_rust_fixture() {
+    let _iso = hermetic::isolate();
     let joined = joined("fixture_d_mixed").await;
 
     // worker/src/processor.rs: `pub fn process_batch()` is on 1-based line 2.
@@ -64,6 +69,7 @@ async fn maps_chunk_lines_onto_symbols_in_rust_fixture() {
 
 #[tokio::test]
 async fn maps_chunk_lines_onto_symbols_in_python_fixture() {
+    let _iso = hermetic::isolate();
     let joined = joined("fixture_d_mixed").await;
 
     // api/app.py: `def health_check():` on 1-based line 7.
@@ -77,6 +83,7 @@ async fn maps_chunk_lines_onto_symbols_in_python_fixture() {
 
 #[tokio::test]
 async fn hit_location_conversion_is_1_based_inclusive() {
+    let _iso = hermetic::isolate();
     // A chunk covering 0-based lines [6, 8) is 1-based lines 7..=8.
     let r = hit("api/app.py", 6, 8);
     let loc = Location::from_search_result(&r);
@@ -91,6 +98,7 @@ async fn hit_location_conversion_is_1_based_inclusive() {
 
 #[tokio::test]
 async fn path_normalization_survives_both_sides() {
+    let _iso = hermetic::isolate();
     let joined = joined("fixture_d_mixed").await;
     // Same file spelled three ways must resolve identically.
     for path in ["api/app.py", "./api/app.py", "api\\app.py"] {
@@ -101,6 +109,7 @@ async fn path_normalization_survives_both_sides() {
 
 #[tokio::test]
 async fn lines_outside_any_symbol_map_to_nothing() {
+    let _iso = hermetic::isolate();
     let joined = joined("fixture_d_mixed").await;
     // api/app.py has content on line 1 (an import) with no symbol there.
     assert!(joined.symbol_at("api/app.py", 1).is_none());
@@ -110,6 +119,7 @@ async fn lines_outside_any_symbol_map_to_nothing() {
 
 #[tokio::test]
 async fn innermost_symbol_wins_for_nested_spans() {
+    let _iso = hermetic::isolate();
     let joined = joined("fixture_d_mixed").await;
     // api/models.py: `class AuditLog` (line 6) contains attribute assignments;
     // a line inside the class body that is also within the class span resolves
@@ -124,6 +134,7 @@ async fn innermost_symbol_wins_for_nested_spans() {
 
 #[tokio::test]
 async fn expand_hit_attaches_symbol_and_file_context() {
+    let _iso = hermetic::isolate();
     let joined = joined("fixture_d_mixed").await;
     let r = hit("api/app.py", 6, 8); // health_check
     let expanded = joined.expand_hit(&r);
@@ -138,6 +149,7 @@ async fn expand_hit_attaches_symbol_and_file_context() {
 
 #[tokio::test]
 async fn expand_hit_without_graph_context_is_none() {
+    let _iso = hermetic::isolate();
     let joined = joined("fixture_d_mixed").await;
     let r = hit("api/app.py", 0, 1); // the import line: no symbol
     let expanded = joined.expand_hit(&r);
@@ -148,6 +160,7 @@ async fn expand_hit_without_graph_context_is_none() {
 
 #[tokio::test]
 async fn expansion_finds_callers_via_calls_edges() {
+    let _iso = hermetic::isolate();
     let joined = joined("fixture_d_mixed").await;
     // ts_service: fnA (a.ts) calls fnB (b.ts) and vice versa (fixture's
     // intentional circular pair). The heuristic Calls edges must connect them.
@@ -166,6 +179,7 @@ async fn expansion_finds_callers_via_calls_edges() {
 
 #[tokio::test]
 async fn expansion_lists_file_siblings() {
+    let _iso = hermetic::isolate();
     let joined = joined("fixture_d_mixed").await;
     // worker/src/main.rs declares `main`; processor.rs declares `process_batch`.
     // Siblings of `main` are other symbols in the same file (none here), so the
@@ -185,6 +199,7 @@ async fn expansion_lists_file_siblings() {
 
 #[tokio::test]
 async fn trace_from_results_seeds_and_traverses() {
+    let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_d_mixed");
     // Synthetic hit on process_batch (0-based [1, 4)).
     let results = vec![hit("worker/src/processor.rs", 1, 4)];
@@ -211,6 +226,7 @@ async fn trace_from_results_seeds_and_traverses() {
 
 #[tokio::test]
 async fn trace_depth_limits_traversal() {
+    let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_d_mixed");
     let results = vec![hit("worker/src/processor.rs", 1, 4)];
 
@@ -225,6 +241,7 @@ async fn trace_depth_limits_traversal() {
 
 #[tokio::test]
 async fn trace_without_seeds_is_empty_not_an_error() {
+    let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_d_mixed");
     let results = vec![hit("broken/syntax_error.rs", 0, 2)]; // unparsed file
 
@@ -243,6 +260,7 @@ async fn enrichment_attaches_symbol_context_to_chunks() {
     use demongrep::chunker::SemanticChunker;
     use demongrep::Language;
 
+    let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_d_mixed");
     let joined = joined("fixture_d_mixed").await;
 
@@ -281,6 +299,7 @@ async fn enrichment_is_idempotent_per_field() {
     use demongrep::chunker::SemanticChunker;
     use demongrep::Language;
 
+    let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_d_mixed");
     let joined = joined("fixture_d_mixed").await;
 
@@ -302,6 +321,7 @@ async fn enrichment_is_idempotent_per_field() {
 
 #[tokio::test]
 async fn expanded_hit_serializes_with_flat_result_and_context() {
+    let _iso = hermetic::isolate();
     let joined = joined("fixture_d_mixed").await;
     let r = hit("api/app.py", 6, 8);
     let expanded = joined.expand_hit(&r);
@@ -323,6 +343,7 @@ async fn expanded_hit_serializes_with_flat_result_and_context() {
 
 #[tokio::test]
 async fn trace_products_serialize() {
+    let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_d_mixed");
     let results = vec![hit("worker/src/processor.rs", 1, 4)];
     let products =
