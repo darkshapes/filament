@@ -1,0 +1,56 @@
+[package]
+name = "brahm"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+authors = ["Dharm Patel <168700406+DDharm007@users.noreply.github.com>"]
+description = "Blind Reverse-engineering & Adversarial Honeypot Mechanism — Deterministic Repository Analyzer & Code Intelligence Engine (Stages 01–02)"
+license = "MIT"
+readme = "README.md"
+repository = "https://github.com/DDharm007/brahm"
+
+[dependencies]
+clap = { version = "4.5", features = ["derive", "cargo"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "0.8"
+walkdir = "2.5"
+globset = "0.4"
+blake3 = "1.5"
+thiserror = "2.0"
+
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+chrono = { version = "0.4", features = ["serde"] }
+humansize = "2.1"
+
+# Stage 02 Dependencies (AST parsing, symbols, graph)
+tree-sitter = "0.25"
+tree-sitter-language = "0.1"
+tree-sitter-rust = "0.24"
+tree-sitter-javascript = "0.25"
+tree-sitter-typescript = "0.23"
+tree-sitter-python = "0.25"
+tree-sitter-go = "0.25"
+tree-sitter-java = "0.23"
+tree-sitter-c = "0.24"
+tree-sitter-cpp = "0.23"
+petgraph = { version = "0.8.3", features = ["serde-1"] }
+
+[dev-dependencies]
+tempfile = "3.14"
+
+[[bin]]
+name = "brahm"
+path = "src/main.rs"
+
+[lib]
+name = "brahm"
+path = "src/lib.rs"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
