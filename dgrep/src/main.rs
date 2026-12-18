@@ -10,11 +10,14 @@ mod vectordb;
 mod cache;
 mod index;
 mod search;
+#[cfg(feature = "server")]
 mod watch;
+#[cfg(feature = "server")]
 mod server;
 mod bench;
 mod file;
 mod fts;
+#[cfg(feature = "server")]
 mod mcp;
 mod output;
 mod database;  // NEW: Centralized database management

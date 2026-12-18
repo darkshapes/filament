@@ -111,6 +111,7 @@ pub enum Commands {
     },
 
     /// Run a background server with live file watching
+    #[cfg(feature = "server")]
     Serve {
         /// Port to listen on
         #[arg(short, long, default_value = "4444")]
@@ -154,6 +155,7 @@ pub enum Commands {
     },
 
     /// Start MCP server for Claude Code integration
+    #[cfg(feature = "server")]
     Mcp {
         /// Path to project (defaults to current directory)
         path: Option<PathBuf>,
@@ -224,12 +226,14 @@ pub async fn run() -> Result<()> {
             force,
             global,
         } => crate::index::index(path, dry_run, force, global, model_type).await,
+        #[cfg(feature = "server")]
         Commands::Serve { port, path } => crate::server::serve(port, path).await,
         Commands::List => crate::index::list().await,
         Commands::Stats { path } => crate::index::stats(path).await,
         Commands::Clear { path, yes, project } => crate::index::clear(path, yes, project).await,
         Commands::Doctor => crate::cli::doctor::run().await,
         Commands::Setup { model } => crate::cli::setup::run(model).await,
+        #[cfg(feature = "server")]
         Commands::Mcp { path } => crate::mcp::run_mcp_server(path).await,
     }
 }

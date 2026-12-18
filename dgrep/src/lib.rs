@@ -9,11 +9,14 @@ pub mod vectordb;
 pub mod cache;
 pub mod index;
 pub mod search;
+#[cfg(feature = "server")]
 pub mod watch;
+#[cfg(feature = "server")]
 pub mod server;
 pub mod bench;
 pub mod file;
 pub mod fts;
+#[cfg(feature = "server")]
 pub mod mcp;
 pub mod output;
 pub mod database;  // NEW: Add database module

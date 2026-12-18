@@ -1,0 +1,3 @@
+[workspace]
+members = ["brahm", "dgrep", "fila-cli"]
+resolver = "2"

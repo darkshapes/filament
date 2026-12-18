@@ -1,0 +1,9 @@
+[[paths]]
+path = "/Users/cc37e/.cargo"
+read_only = true
+enabled = true
+
+[[paths]]
+path = "/Users/cc37e/Library/Caches/ort.pyke.io"
+read_only = true
+enabled = true

@@ -47,12 +47,29 @@ Rejected/deferred alternatives, recorded for the record:
 
 | #   | Step                                                                                                                                                                    | %   | Code reference (line numbers)                                                            |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ---------------------------------------------------------------------------------------- |
-| 0.1 | Add root `Cargo.toml` with `[workspace] members = ["brahm", "dgrep"]` (add `fila-cli` in Stage 1)                                                                       | 0%  | n/a (new file; root currently has none)                                                  |
-| 0.2 | Build the workspace; record and resolve any version drift surfaced by the single lockfile (watch: thiserror 1.x vs 2.x, tree-sitter 0.25 across crates)                 | 0%  | `brahm/Cargo.toml:16`, `dgrep/Cargo.toml:28`                                             |
-| 0.3 | Feature-gate dgrep's server/MCP deps (`axum`, `tower`, `tower-http`, `rmcp`, `schemars`) behind an optional `server` feature so downstream consumers don't inherit them | 0%  | `dgrep/Cargo.toml:66-68,90-91`; usage: `dgrep/src/server/mod.rs`, `dgrep/src/mcp/mod.rs` |
-| 0.4 | Verify `cargo build --workspace` and `cargo test --workspace` pass unchanged                                                                                            | 0%  | n/a                                                                                      |
+| 0.1 | Add root `Cargo.toml` with `[workspace] members = ["brahm", "dgrep"]` (add `fila-cli` in Stage 1)                                                                       | 100% | `Cargo.toml` (new; resolver = "2")                                                       |
+| 0.2 | Build the workspace; record and resolve any version drift surfaced by the single lockfile (watch: thiserror 1.x vs 2.x, tree-sitter 0.25 across crates)                 | 100% | Root `Cargo.lock`; drift: thiserror 1.0.69 + 2.0.21 coexist (by design, see note), tree-sitter unified at 0.25.10 |
+| 0.3 | Feature-gate dgrep's server/MCP deps (`axum`, `tower`, `tower-http`, `rmcp`, `schemars`) behind an optional `server` feature so downstream consumers don't inherit them | 100% | `dgrep/Cargo.toml:55-56,66-68,90-91,118-120`; gating: `dgrep/src/lib.rs:12-19`, `dgrep/src/main.rs:13-20`, `dgrep/src/cli/mod.rs:114,158,229,236` |
+| 0.4 | Verify `cargo build --workspace` and `cargo test --workspace` pass unchanged                                                                                            | 90% | build green; tests: brahm all green, dgrep 87 pass / 7 sandbox-blocked (see note)         |
 
-- [ ] Stage 0 complete
+Stage 0 execution notes (2026-12-18):
+
+- Feature gating: `server = ["axum", "tower", "tower-http", "notify", "notify-debouncer-full"]`
+  (the `watch` module is used only by `server`), `mcp = ["rmcp", "schemars"]`, `full = ["server", "mcp"]`.
+  `default = []` — the demongrep binary now needs `--features full` for `serve`/`mcp` subcommands.
+  Remaining `tower-http` in the `--no-default-features` tree is transitive via `hf-hub → reqwest`, not ours.
+- Version drift: thiserror 1.x (dgrep) and 2.x (brahm) coexist in the single lockfile — expected and
+  harmless while crates stay separate; unification of the error stack is Stage 1.5's job (anyhow in fila-cli).
+  tree-sitter unified at 0.25.10 across both crates. Per-crate `Cargo.lock` files were replaced by the
+  root lockfile (backed up to the session temp dir during execution).
+- Step 0.4 caveat: 7 dgrep tests (`vectordb::store` LMDB tests, `embed::batch`) fail under the dev
+  sandbox because heed/LMDB needs a macOS semaphore syscall (`ipc-sysv-sem`) the sandbox denies.
+  Verified identical failures on pre-change code (`git stash`); not a Stage 0 regression. Needs one
+  unsandboxed `cargo test --workspace` run to close out.
+- Cargo profile warnings: `[profile.release]`/`[profile.bench]` in member manifests are now ignored;
+  move them to the root `Cargo.toml` (fold into Stage 1.1 when adding `fila-cli`).
+
+- [ ] Stage 0 complete (pending: unsandboxed `cargo test --workspace` for step 0.4)
 - **Verifiable state:** one lockfile at the repo root; `cargo build --workspace` green;
   `cargo build -p demongrep --no-default-features` succeeds without axum/rmcp.
 
