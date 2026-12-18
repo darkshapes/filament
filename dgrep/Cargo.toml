@@ -29,8 +29,6 @@ thiserror = "1.0"
 # ML & Embeddings
 fastembed = "5.0"
 ort = { version = "2.0.0-rc.13", features = ["download-binaries", "copy-dylibs"] }
-ndarray = "0.16"
-hf-hub = "0.3"
 
 # Vector DB (temporarily commented due to dep conflicts)
 # lancedb = "0.5"

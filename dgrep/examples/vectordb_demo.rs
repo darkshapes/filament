@@ -30,7 +30,7 @@ async fn main() -> Result<()> {
         .with_env_filter("demongrep=info")
         .init();
 
-    print_section("🚀 Demongrep Vector Store Demo");
+    print_section(" Demongrep Vector Store Demo");
 
     // Configuration
     let project_path = Path::new(".");
@@ -38,7 +38,7 @@ async fn main() -> Result<()> {
     let query = "function that handles authentication or login";
 
     println!(" Project path: {}", project_path.display());
-    println!("💾 Database path: {}", db_path.display());
+    println!(" Database path: {}", db_path.display());
     println!(" Query: \"{}\"", query);
 
     // Clean up previous demo database

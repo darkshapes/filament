@@ -107,7 +107,8 @@ impl FileWalker {
             .git_global(self.respect_gitignore)
             .git_exclude(self.respect_gitignore)
             .hidden(!self.include_hidden)
-            .add_custom_ignore_filename(".demongrepignore")
+            .add_custom_ignore_filename(".filaignore")
+            .add_custom_ignore_filename(".demongrepignore") // legacy
             .add_custom_ignore_filename(".osgrepignore"); // Compatibility with osgrep
 
         for result in builder.build() {
@@ -277,5 +278,44 @@ mod tests {
         // Should only get index.js, not the node_modules file
         assert_eq!(files.len(), 1);
         assert_eq!(files[0].path.file_name().unwrap(), "index.js");
+    }
+
+    #[test]
+    fn test_filaignore_and_legacy_demongrepignore() {
+        let dir = TempDir::new().unwrap();
+
+        fs::write(dir.path().join("keep.rs"), "fn main() {}").unwrap();
+        fs::write(dir.path().join("via_filaignore.rs"), "x").unwrap();
+        fs::write(dir.path().join("via_legacy.rs"), "x").unwrap();
+
+        fs::write(dir.path().join(".filaignore"), "via_filaignore.rs\n").unwrap();
+        fs::write(dir.path().join(".demongrepignore"), "via_legacy.rs\n").unwrap();
+
+        let walker = FileWalker::new(dir.path());
+        let (files, _) = walker.walk().unwrap();
+
+        let names: Vec<&str> = files
+            .iter()
+            .map(|f| f.path.file_name().unwrap().to_str().unwrap())
+            .collect();
+        assert_eq!(names, vec!["keep.rs"], "both .filaignore and legacy .demongrepignore must be honored");
+    }
+
+    #[test]
+    fn test_filaignore_directory_pattern() {
+        let dir = TempDir::new().unwrap();
+
+        fs::write(dir.path().join("keep.py"), "x").unwrap();
+        let vendored = dir.path().join("vendor");
+        fs::create_dir(&vendored).unwrap();
+        fs::write(vendored.join("dep.py"), "x").unwrap();
+
+        fs::write(dir.path().join(".filaignore"), "vendor/\n").unwrap();
+
+        let walker = FileWalker::new(dir.path());
+        let (files, _) = walker.walk().unwrap();
+
+        assert_eq!(files.len(), 1);
+        assert_eq!(files[0].path.file_name().unwrap(), "keep.py");
     }
 }

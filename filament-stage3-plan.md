@@ -1,5 +1,11 @@
 # Stage 3 (revised) — Model acquisition via `fila model`, frozen JSON contracts, hardening
 
+> **Note (2026-12-18, storage-layout unification):** the cache locations described below are
+> superseded — model weights now cache in `~/.cache/huggingface` (`FILAMENT_MODEL_CACHE` to
+> override, `HF_HOME` still wins), and filament state moved to `~/.config/fila` /
+> `$FILAMENT_HOME`. Legacy `.fastembed_cache` / `~/.demongrep` paths mentioned here are
+> historical. See `filament-storage-layout.md`.
+
 Supersedes the Stage 3 section of `filament-unification-plan.md` (2026-12-18). The original
 Stage 3 ("Hardening & docs", steps 3.1–3.5) is re-cut around a new direction:
 

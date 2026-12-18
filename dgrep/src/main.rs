@@ -21,6 +21,7 @@ mod fts;
 mod mcp;
 mod output;
 mod database;  // NEW: Centralized database management
+mod paths;
 
 use anyhow::Result;
 use tracing::info;

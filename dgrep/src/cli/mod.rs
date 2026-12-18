@@ -105,7 +105,7 @@ pub enum Commands {
         #[arg(short, long, hide = true)]
         force: bool,
 
-        /// Index to global database in home directory instead of local .demongrep.db
+        /// Index to global database in home directory instead of local .fila.db
         #[arg(short = 'g', long)]
         global: bool,
     },

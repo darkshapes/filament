@@ -1,11 +1,10 @@
 use anyhow::Result;
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
 use colored::Colorize;
 use indicatif::{ProgressBar, ProgressStyle};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
+use crate::paths;
 use crate::chunker::SemanticChunker;
 use crate::database::DatabaseManager;
 use crate::embed::{EmbeddingService, ModelType};
@@ -19,18 +18,9 @@ fn get_index_db_path(path: Option<PathBuf>, global: bool) -> Result<PathBuf> {
     let canonical_path = project_path.canonicalize()?;
 
     if global {
-        // Global mode: use home directory with project hash
-        let home = dirs::home_dir().ok_or_else(|| anyhow::anyhow!("Could not find home directory"))?;
-
-        // Create hash of canonical path
-        let mut hasher = DefaultHasher::new();
-        canonical_path.hash(&mut hasher);
-        let hash = hasher.finish();
-
-        let global_base = home.join(".demongrep").join("stores");
-        std::fs::create_dir_all(&global_base)?;
-
-        let db_path = global_base.join(format!("{:x}", hash));
+        // Global mode: shared store root, one directory per canonical repo hash
+        let db_path = paths::global_db_path(&canonical_path);
+        std::fs::create_dir_all(paths::global_stores_root())?;
 
         // Save project mapping for later reference
         save_project_mapping(&canonical_path, &db_path)?;
@@ -38,7 +28,7 @@ fn get_index_db_path(path: Option<PathBuf>, global: bool) -> Result<PathBuf> {
         Ok(db_path)
     } else {
         // Local mode: use project directory
-        Ok(canonical_path.join(".demongrep.db"))
+        Ok(crate::paths::local_db_path(&canonical_path))
     }
 }
 
@@ -50,21 +40,15 @@ pub fn get_search_db_paths(path: Option<PathBuf>) -> Result<Vec<PathBuf>> {
     let canonical_path = project_path.canonicalize()?;
 
     // 1. Check local database
-    let local_db = canonical_path.join(".demongrep.db");
+    let local_db = crate::paths::local_db_path(&canonical_path);
     if local_db.exists() {
         paths.push(local_db);
     }
 
     // 2. Check global database
-    if let Some(home) = dirs::home_dir() {
-        let mut hasher = DefaultHasher::new();
-        canonical_path.hash(&mut hasher);
-        let hash = hasher.finish();
-
-        let global_db = home.join(".demongrep").join("stores").join(format!("{:x}", hash));
-        if global_db.exists() {
-            paths.push(global_db);
-        }
+    let global_db = paths::global_db_path(&canonical_path);
+    if global_db.exists() {
+        paths.push(global_db);
     }
 
     Ok(paths)
@@ -72,11 +56,8 @@ pub fn get_search_db_paths(path: Option<PathBuf>) -> Result<Vec<PathBuf>> {
 
 /// Save project -> database mapping
 fn save_project_mapping(project_path: &Path, db_path: &Path) -> Result<()> {
-    let home = dirs::home_dir().ok_or_else(|| anyhow::anyhow!("Could not find home directory"))?;
-    let config_dir = home.join(".demongrep");
-    std::fs::create_dir_all(&config_dir)?;
-
-    let mapping_file = config_dir.join("projects.json");
+    let mapping_file = paths::mapping_file();
+    std::fs::create_dir_all(mapping_file.parent().unwrap_or_else(|| Path::new(".")))?;
 
     // Load existing mappings
     let mut mappings: std::collections::HashMap<String, String> = if mapping_file.exists() {
@@ -99,8 +80,7 @@ fn save_project_mapping(project_path: &Path, db_path: &Path) -> Result<()> {
 
 /// Find databases for a project by name (searches in projects.json)
 fn find_project_databases(project_name: &str) -> Result<Vec<PathBuf>> {
-    let home = dirs::home_dir().ok_or_else(|| anyhow::anyhow!("Could not find home directory"))?;
-    let mapping_file = home.join(".demongrep").join("projects.json");
+    let mapping_file = paths::mapping_file();
 
     if !mapping_file.exists() {
         return Ok(Vec::new());
@@ -130,7 +110,7 @@ fn find_project_databases(project_name: &str) -> Result<Vec<PathBuf>> {
             // Also check for local database at project path
             let project_pb = PathBuf::from(&project_path);
             if project_pb.exists() {
-                let local_db = project_pb.join(".demongrep.db");
+                let local_db = crate::paths::local_db_path(&project_pb);
                 if local_db.exists() {
                     found_paths.push(local_db);
                 }
@@ -144,8 +124,7 @@ fn find_project_databases(project_name: &str) -> Result<Vec<PathBuf>> {
 /// Remove a project from the projects.json mapping
 /// Remove entries from projects.json for deleted database paths
 fn cleanup_project_mappings(deleted_db_paths: &[PathBuf]) -> Result<()> {
-    let home = dirs::home_dir().ok_or_else(|| anyhow::anyhow!("Could not find home directory"))?;
-    let mapping_file = home.join(".demongrep").join("projects.json");
+    let mapping_file = paths::mapping_file();
 
     if !mapping_file.exists() {
         return Ok(());
@@ -172,8 +151,7 @@ fn cleanup_project_mappings(deleted_db_paths: &[PathBuf]) -> Result<()> {
 
 /// Remove project from mapping by name (legacy - used when --project flag is passed)
 fn remove_from_project_mapping(project_name: &str) -> Result<()> {
-    let home = dirs::home_dir().ok_or_else(|| anyhow::anyhow!("Could not find home directory"))?;
-    let mapping_file = home.join(".demongrep").join("projects.json");
+    let mapping_file = paths::mapping_file();
 
     if !mapping_file.exists() {
         return Ok(());
@@ -205,26 +183,17 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     let canonical_path = project_path.canonicalize()?;
 
     // Check for existing databases (local and global)
-    let local_db_path = canonical_path.join(".demongrep.db");
-    let global_db_path = if let Some(home) = dirs::home_dir() {
-        let mut hasher = DefaultHasher::new();
-        canonical_path.hash(&mut hasher);
-        let hash = hasher.finish();
-        Some(home.join(".demongrep").join("stores").join(format!("{:x}", hash)))
-    } else {
-        None
-    };
+    let local_db_path = crate::paths::local_db_path(&canonical_path);
+    let global_db_path = paths::global_db_path(&canonical_path);
 
     let local_exists = local_db_path.exists();
-    let global_exists = global_db_path.as_ref().map(|p| p.exists()).unwrap_or(false);
+    let global_exists = global_db_path.exists();
 
     // Enforce exclusivity: can't have both local AND global
     if local_exists && global_exists {
         println!("\n{}", "⟁  Both local and global databases exist!".yellow());
         println!("   Local:  {}", local_db_path.display());
-        if let Some(ref gp) = global_db_path {
-            println!("   Global: {}", gp.display());
-        }
+        println!("   Global: {}", global_db_path.display());
         println!("\n{}", "Please run 'demongrep clear' first to choose which one to keep".bright_yellow());
         return Err(anyhow::anyhow!("Cannot have both local and global databases"));
     }
@@ -241,9 +210,7 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     // If user requests local but global exists, error
     if !global && global_exists {
         println!("\n{}", "⟁  Global database already exists!".yellow());
-        if let Some(ref gp) = global_db_path {
-            println!("   Global: {}", gp.display());
-        }
+        println!("   Global: {}", global_db_path.display());
         println!("\n{}", "Cannot create local database when global exists.".yellow());
         println!("   • Use {} to update the global database, or", "demongrep index --global".bright_cyan());
         println!("   • Run {} first to remove global database", "demongrep clear --global".bright_cyan());
@@ -253,16 +220,15 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     let db_path = get_index_db_path(Some(canonical_path.clone()), global)?;
     let model_type = model.unwrap_or_default();
 
-    println!("{}", "🚀 Demongrep Indexer".bright_cyan().bold());
-    println!("{}", "=".repeat(60));
+    println!("{}", " dgrep indexer".bright_cyan().bold());
     println!(" Project: {}", project_path.display());
-    println!("💾 Database: {}", db_path.display());
+    println!(" Database: {}", db_path.display());
     if global {
         println!(" Mode: Global (shared across workspaces)");
     } else {
         println!(" Mode: Local (project-specific)");
     }
-    println!("🧠 Model: {} ({} dims)", model_type.name(), model_type.dimensions());
+    println!(" Model: {} ({} dims)", model_type.name(), model_type.dimensions());
 
     if dry_run {
         println!("\n{}", " DRY RUN MODE".bright_yellow());
@@ -272,7 +238,7 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     let is_incremental = db_path.exists();
 
     if is_incremental {
-        println!("🔄 Mode: Incremental (updating existing database)");
+        println!("⧖ Mode: Incremental (updating existing database)");
     } else {
         println!("🆕 Mode: Full (creating new database)");
     }
@@ -411,7 +377,7 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     println!("{}", "-".repeat(60));
 
     let start = Instant::now();
-    println!("🔄 Initializing embedding model...");
+    println!("⧖ Initializing embedding model...");
 
     let mut embedding_service = EmbeddingService::with_model(model_type)?;
     println!("✔ Model loaded: {} ({} dims)", embedding_service.model_name(), embedding_service.dimensions());
@@ -419,7 +385,7 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     let embedded_chunks = if all_chunks.is_empty() {
         vec![]
     } else {
-        println!("\n🔄 Generating embeddings for {} chunks...", all_chunks.len());
+        println!("\n⧖ Generating embeddings for {} chunks...", all_chunks.len());
         let chunks = embedding_service.embed_chunks(all_chunks)?;
         println!("✔ Generated {} embeddings in {:?}", chunks.len(), start.elapsed());
         println!("   Average: {:?} per chunk", start.elapsed() / chunks.len() as u32);
@@ -466,7 +432,7 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
 
     // Insert new chunks
     let chunk_ids = if !embedded_chunks.is_empty() {
-        println!("\n🔄 Inserting {} chunks...", embedded_chunks.len());
+        println!("\n⧖ Inserting {} chunks...", embedded_chunks.len());
         let ids = store.insert_chunks_with_ids(embedded_chunks.clone())?;
         println!("✔ Inserted {} chunks into vector store", ids.len());
         ids
@@ -474,11 +440,11 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
         vec![]
     };
 
-    println!("\n🔄 Building vector index...");
+    println!("\n⧖ Building vector index...");
     store.build_index()?;
 
     // Phase 4b: FTS Index
-    println!("\n🔄 Updating full-text search index...");
+    println!("\n⧖ Updating full-text search index...");
     let mut fts_store = FtsStore::new(&db_path)?;
 
     // Delete old FTS entries
@@ -521,7 +487,7 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     println!("✔ Index updated in {:?}", storage_duration);
 
     // Update file metadata in VectorStore
-    println!("\n🔄 Updating file metadata...");
+    println!("\n⧖ Updating file metadata...");
 
     // Group chunks by file
     use std::collections::HashMap;
@@ -604,7 +570,7 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     println!("   Vector storage:      {:?}", storage_duration);
     println!("   {}", format!("Total:               {:?}", total_duration).bold());
 
-    println!("\n{}", "✨ Indexing complete!".bright_green().bold());
+    println!("\n{}", " Indexing complete!".bright_green().bold());
     println!("   Run {} to search your codebase", "demongrep search <query>".bright_cyan());
 
     Ok(())
@@ -624,28 +590,23 @@ pub async fn list() -> Result<()> {
     } else {
         println!("\n{}", "Current Directory:".bright_green());
         for db_path in &db_paths {
-            let db_type = if db_path.ends_with(".demongrep.db") { "Local" } else { "Global" };
+            let db_type = if crate::paths::is_local_db_path(db_path) { "Local" } else { "Global" };
             println!("\n   {} Database:", db_type);
             print_repo_stats(&current_dir, db_path)?;
         }
     }
 
     // List all global databases
-    if let Some(home) = dirs::home_dir() {
-        let global_stores = home.join(".demongrep").join("stores");
-        if global_stores.exists() {
-            let mapping_file = home.join(".demongrep").join("projects.json");
-            if mapping_file.exists() {
-                if let Ok(content) = std::fs::read_to_string(&mapping_file) {
-                    if let Ok(mappings) = serde_json::from_str::<std::collections::HashMap<String, String>>(&content) {
-                        if !mappings.is_empty() {
-                            println!("\n{}", "All Global Databases:".bright_green());
-                            for (project, db) in mappings {
-                                println!("\n    {}", project);
-                                if let Ok(db_path) = PathBuf::from(&db).canonicalize() {
-                                    print_repo_stats(&PathBuf::from(&project), &db_path)?;
-                                }
-                            }
+    let mapping_file = paths::mapping_file();
+    if mapping_file.exists() {
+        if let Ok(content) = std::fs::read_to_string(&mapping_file) {
+            if let Ok(mappings) = serde_json::from_str::<std::collections::HashMap<String, String>>(&content) {
+                if !mappings.is_empty() {
+                    println!("\n{}", "All Global Databases:".bright_green());
+                    for (project, db) in mappings {
+                        println!("\n    {}", project);
+                        if let Ok(db_path) = PathBuf::from(&db).canonicalize() {
+                            print_repo_stats(&PathBuf::from(&project), &db_path)?;
                         }
                     }
                 }
@@ -739,8 +700,8 @@ pub async fn clear(path: Option<PathBuf>, yes: bool, project: Option<String>) ->
     println!("{}", "=".repeat(60));
 
     for db_path in &db_paths {
-        let db_type = if db_path.ends_with(".demongrep.db") { "Local" } else { "Global" };
-        println!("💾 {} Database: {}", db_type, db_path.display());
+        let db_type = if crate::paths::is_local_db_path(db_path) { "Local" } else { "Global" };
+        println!(" {} Database: {}", db_type, db_path.display());
     }
 
     if !yes {
@@ -762,11 +723,11 @@ pub async fn clear(path: Option<PathBuf>, yes: bool, project: Option<String>) ->
     let mut deleted_global_dbs = Vec::new();
 
     for db_path in db_paths {
-        let db_type = if db_path.ends_with(".demongrep.db") { "Local" } else { "Global" };
-        println!("\n🔄 Removing {} database...", db_type);
+        let db_type = if crate::paths::is_local_db_path(&db_path) { "Local" } else { "Global" };
+        println!("\n⧖ Removing {} database...", db_type);
 
         // Track global databases for projects.json cleanup
-        if !db_path.ends_with(".demongrep.db") {
+        if !crate::paths::is_local_db_path(&db_path) {
             deleted_global_dbs.push(db_path.clone());
         }
 

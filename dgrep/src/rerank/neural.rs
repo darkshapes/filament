@@ -36,6 +36,7 @@ impl NeuralReranker {
         let mut options = RerankInitOptions::default();
         options.model_name = model;
         options.show_download_progress = true;
+        options.cache_dir = crate::paths::model_cache_dir();
 
         let reranker = TextRerank::try_new(options)?;
 

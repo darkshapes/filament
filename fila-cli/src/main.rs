@@ -131,7 +131,7 @@ struct IndexArgs {
     #[arg(long)]
     dry_run: bool,
 
-    /// Index into the shared global store instead of <repo>/.demongrep.db
+    /// Index into the shared global store instead of <repo>/.fila.db
     #[arg(short = 'g', long)]
     global: bool,
 

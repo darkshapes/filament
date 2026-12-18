@@ -267,6 +267,7 @@ impl FastEmbedder {
 
         let model = TextEmbedding::try_new(
             InitOptions::new(model_type.to_fastembed_model())
+                .with_cache_dir(crate::paths::model_cache_dir())
                 .with_show_download_progress(true)
                 .with_execution_providers(vec![cpu_ep])
         )

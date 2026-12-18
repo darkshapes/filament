@@ -106,7 +106,7 @@ pub async fn search(
     if !json && db_paths.len() > 1 {
         println!("{}", " Searching in multiple databases...".dimmed());
         for db_path in &db_paths {
-            let db_type = if db_path.ends_with(".demongrep.db") { "Local" } else { "Global" };
+            let db_type = if crate::paths::is_local_db_path(db_path) { "Local" } else { "Global" };
             println!("   {} {}", db_type, db_path.display().to_string().dimmed());
         }
         println!();
@@ -161,7 +161,7 @@ pub async fn search(
         // Perform sync if requested
         if sync {
             if !json {
-                let db_type: &str = if db_path.ends_with(".demongrep.db") { "Local" } else { "Global" };
+                let db_type: &str = if crate::paths::is_local_db_path(&db_path) { "Local" } else { "Global" };
                 println!("{}", format!("⧖ Syncing {} database...", db_type).yellow());
             }
             sync_database(&db_path, model_type)?;

@@ -47,7 +47,7 @@ impl FileWatcher {
         }
     }
 
-    /// Build gitignore matcher from .gitignore, .demongrepignore, and .osgrepignore
+    /// Build gitignore matcher from .gitignore, .filaignore, .demongrepignore, and .osgrepignore
     fn build_gitignore(root: &Path) -> Option<Gitignore> {
         let mut builder = GitignoreBuilder::new(root);
         
@@ -55,6 +55,12 @@ impl FileWatcher {
         let gitignore_path = root.join(".gitignore");
         if gitignore_path.exists() {
             let _ = builder.add(gitignore_path);
+        }
+        
+        // Add .filaignore
+        let filaignore_path = root.join(".filaignore");
+        if filaignore_path.exists() {
+            let _ = builder.add(filaignore_path);
         }
         
         // Add .demongrepignore
@@ -71,7 +77,8 @@ impl FileWatcher {
         
         // Add common ignore patterns
         let _ = builder.add_line(None, ".git");
-        let _ = builder.add_line(None, ".demongrep.db");
+        let _ = builder.add_line(None, ".fila.db");
+        let _ = builder.add_line(None, ".demongrep.db"); // legacy local index DB
         let _ = builder.add_line(None, "node_modules");
         let _ = builder.add_line(None, "target");
         let _ = builder.add_line(None, ".venv");

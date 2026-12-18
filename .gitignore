@@ -4,3 +4,9 @@ brahm/target*
 dgrep/target*
 fila-cli/.fastembed_cache/*
 fila-cli/target*
+# filament index databases and ignore files
+.fila.db/
+.filaignore
+# legacy (pre storage-layout unification)
+.demongrep.db/
+.demongrepignore

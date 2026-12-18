@@ -246,7 +246,7 @@ struct StatusResponse {
 pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
     let root = path.clone().unwrap_or_else(|| PathBuf::from(".")).canonicalize()?;
 
-    println!("{}", "🚀 Demongrep Server".bright_cyan().bold());
+    println!("{}", " dgrep server".bright_cyan().bold());
     println!("{}", "=".repeat(60));
     println!(" Root: {}", root.display());
     println!(" Port: {}", port);
@@ -268,7 +268,7 @@ pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
     let mut global_db_path: Option<PathBuf> = None;
 
     for db_path in db_paths {
-        if db_path.ends_with(".demongrep.db") {
+        if crate::paths::is_local_db_path(&db_path) {
             local_db_path = Some(db_path);
         } else {
             global_db_path = Some(db_path);

@@ -227,6 +227,11 @@ output is a strict subset of `arch` (same pipeline, `ScanRequest::arch = false`)
 | 3.4 | Update root `README.md`: build, `fila` usage, backend commands, JSON contract pointer                                                | 0%  | `README.md`                                           |
 | 3.5 | Full-workspace verification                                                                                                          | 0%  | n/a                                                   |
 
+> **Note (2026-12-18, storage-layout unification):** on-disk locations referenced above
+> (`.demongrep.db`, `~/.demongrep`) have since moved to `<repo>/.fila.db` and
+> `~/.config/fila` (`$FILAMENT_HOME` override); the legacy dirs are deprecated, not read,
+> and removable by hand. See `filament-storage-layout.md`.
+
 - [ ] Stage 3 complete
 - **Verifiable state:** `cargo test --workspace` green from the repo root; contract tests pin
   the JSON schema; a clean-clone build (fresh target dir) works per README instructions.

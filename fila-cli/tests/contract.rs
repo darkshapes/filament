@@ -100,7 +100,7 @@ fn search_products() -> SearchProducts {
 
 fn index_products() -> IndexProducts {
     IndexProducts {
-        database_path: PathBuf::from("/repo/.demongrep.db"),
+        database_path: PathBuf::from("/repo/.fila.db"),
         model: "minilm-l6-v2".into(),
         dimensions: 384,
         dry_run: false,
@@ -118,7 +118,7 @@ fn index_products() -> IndexProducts {
 
 fn stats_products() -> StatsProducts {
     StatsProducts {
-        database_path: PathBuf::from("/repo/.demongrep.db"),
+        database_path: PathBuf::from("/repo/.fila.db"),
         chunks: 4,
         files: 3,
         indexed: true,

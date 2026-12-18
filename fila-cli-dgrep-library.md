@@ -144,6 +144,12 @@ return products and a separate, explicit render step.
 - **Disk side effects:** indexing writes `.demongrep.db` (local) or `~/.demongrep/stores`
   (global) (`dgrep/src/index/mod.rs:207-216`); tests must use temp dirs and `--global`
   avoidance to stay hermetic.
+
+  > **Updated 2026-12-18 (storage-layout unification):** local DBs are now `<repo>/.fila.db`
+  > and global stores live under `~/.config/fila/stores/<hash>` (or `$FILAMENT_HOME`);
+  > model weights cache in `~/.cache/huggingface` (`FILAMENT_MODEL_CACHE` to override).
+  > Legacy `.demongrep.db` / `~/.demongrep` locations are deprecated and not read;
+  > re-index and delete them by hand. See `filament-storage-layout.md`.
 - **Model download:** embedding needs model weights on first use (see `Commands::Setup`,
   `dgrep/src/cli/mod.rs:150-154`); tests should either pre-download or run behind a feature
   flag.

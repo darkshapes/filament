@@ -2,16 +2,18 @@
 //! embedding cache must run inside [`isolate`], which redirects every filesystem
 //! location those calls can reach:
 //!
-//! - `FILAMENT_HOME` -> fresh temp dir (fila-cli global store + projects mapping)
+//! - `FILAMENT_HOME` -> fresh temp dir (global store + projects mapping, for both
+//!   fila-cli and dgrep — dgrep's `paths::*` honors it too)
 //! - `FASTEMBED_CACHE_DIR` -> fresh temp dir (fastembed weights; nothing lands in
 //!   a repo-local `.fastembed_cache`)
 //! - `HOME` -> a process-wide fake dir (dgrep's `get_search_db_paths` resolves its
 //!   global-store lookup through `dirs::home_dir()`, which reads `$HOME`; dgrep
 //!   stays untouched, so `$HOME` is the only lever)
 //!
-//! Caveat: dgrep's *own* `get_index_db_path` (its `index` command) hardcodes
-//! `~/.demongrep` with no env override; tests must therefore never call dgrep's
-//! index entry point — only fila-cli's, which honors `FILAMENT_HOME`.
+//! Caveat: dgrep's model-cache root ignores `FASTEMBED_CACHE_DIR` (it uses
+//! `FILAMENT_MODEL_CACHE` / `~/.cache/huggingface`), so model-weight assertions
+//! still belong to fila-cli-level flows; dgrep's path helpers are unit-tested
+//! separately in `dgrep/src/paths.rs`.
 //!
 //! Env vars are process-global while tests run as parallel threads, so every env
 //! mutation is serialized under one mutex: each [`isolate`] guard holds it for its

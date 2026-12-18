@@ -107,7 +107,7 @@ impl VectorStore {
     /// Create or open a vector store
     ///
     /// # Arguments
-    /// * `db_path` - Path to the database directory (e.g., ".demongrep.db")
+    /// * `db_path` - Path to the database directory (e.g., ".fila.db")
     /// * `dimensions` - Dimensionality of embeddings (e.g., 384, 768)
     pub fn new(db_path: &Path, dimensions: usize) -> Result<Self> {
         info_print!("⧖ Opening vector database at: {}", db_path.display());

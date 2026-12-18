@@ -1,7 +1,8 @@
 //! dgrep-backed commands: index/search/stats as data-returning functions.
 //!
 //! Nothing in this module writes to stdout; presentation is `crate::render`'s job and
-//! disk writes are the vector store's own (`.demongrep.db` next to the indexed repo).
+//! disk writes are the vector store's own (`.fila.db` next to the indexed repo, or the
+//! shared store under `demongrep::paths::config_dir()`).
 
 use std::collections::HashMap;
 use std::fs;
@@ -51,7 +52,7 @@ pub struct IndexRequest {
     pub path: Option<PathBuf>,
     /// Report what would be indexed without touching the database.
     pub dry_run: bool,
-    /// Write to the shared global store instead of `<repo>/.demongrep.db`.
+    /// Write to the shared global store instead of `<repo>/.fila.db`.
     pub global: bool,
     /// Embedding model override.
     pub model: Option<ModelType>,
@@ -86,15 +87,15 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
     let canonical = fs::canonicalize(&project_path)
         .with_context(|| format!("path '{}' does not exist", project_path.display()))?;
 
-    let local_db = canonical.join(".demongrep.db");
-    let global_db = global_store_path(&canonical);
-    let global_exists = global_db.as_ref().is_some_and(|p| p.exists());
+    let local_db = demongrep::paths::local_db_path(&canonical);
+    let global_db = demongrep::paths::global_db_path(&canonical);
+    let global_exists = global_db.exists();
 
     if local_db.exists() && global_exists {
         return Err(anyhow!(
             "both a local ({}) and a global ({}) database exist; clear one first",
             local_db.display(),
-            global_db.as_ref().unwrap().display()
+            global_db.display()
         ));
     }
     if req.global && local_db.exists() {
@@ -106,7 +107,7 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
     if !req.global && global_exists {
         return Err(anyhow!(
             "global database already exists at {}; use `index --global` or clear it first",
-            global_db.as_ref().unwrap().display()
+            global_db.display()
         ));
     }
 
@@ -295,36 +296,18 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
     Ok(products)
 }
 
-/// Root of filament's demongrep state (global stores + project mapping).
-/// `FILAMENT_HOME` overrides `~/.demongrep` (Stage 3.2c) so tests and CI can point,
-/// wipe, or bind-mount one directory. dgrep's own config path is deliberately out
-/// of scope: fila-cli never goes through it.
-fn state_root() -> Option<PathBuf> {
-    std::env::var_os("FILAMENT_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .or_else(|| dirs::home_dir().map(|home| home.join(".demongrep")))
-}
-
-/// Global store location for a canonical repo path (same hash scheme as dgrep).
-fn global_store_path(canonical_repo: &Path) -> Option<PathBuf> {
-    use std::hash::{Hash, Hasher};
-    let root = state_root()?;
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    canonical_repo.hash(&mut hasher);
-    Some(root.join("stores").join(format!("{:x}", hasher.finish())))
-}
-
 /// Create the global store directory and record the project mapping, mirroring dgrep's
 /// `get_index_db_path` side effects (the mapping keeps `demongrep list` working).
+/// Locations come from `demongrep::paths` so fila-cli and dgrep never diverge.
 fn create_global_store(canonical_repo: &Path) -> Result<PathBuf> {
-    let db_path = global_store_path(canonical_repo)
-        .ok_or_else(|| {
-            anyhow!("could not find a state root for the global store; set FILAMENT_HOME or a home directory")
-        })?;
+    let db_path = demongrep::paths::global_db_path(canonical_repo);
+    fs::create_dir_all(demongrep::paths::global_stores_root())?;
     fs::create_dir_all(&db_path)?;
 
-    let mapping_file = state_root().expect("state root checked above").join("projects.json");
+    let mapping_file = demongrep::paths::mapping_file();
+    if let Some(parent) = mapping_file.parent() {
+        fs::create_dir_all(parent)?;
+    }
     let mut mappings: HashMap<String, String> = fs::read_to_string(&mapping_file)
         .ok()
         .and_then(|c| serde_json::from_str(&c).ok())

@@ -6,7 +6,7 @@
 
 # filament
 
-filament makes code easier to search for machines. It eliminates `grep` and `read` probing from autonomous work by building a graph and semantic vector store of a codebase, improving efficiency, performance and accuracy. It does not a require network connection, does not provide telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
+`filament` makes code easier to search. Quickly reveal dependencies and find relevant code directly from command line. For autonomous work, eliminate wasteful `grep` and `read` probing. By building a graph and semantic vector store of a codebase, `filament` improves overall efficiency, performance and accuracy. It does not a require network connection, does not provide telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
 
 ## Setup
 
@@ -73,6 +73,23 @@ filament/
 - - `clap 4.5` (`derive`), `serde` / `serde_json` / `toml`
 - - `arroy` for approximate nearest neighbor search
 - - `LMDB` for ACID transactions and persistence
+
+## Storage layout
+
+| What                  | Where                                             |
+| --------------------- | ------------------------------------------------- |
+| Local index DB        | `<repo>/.fila.db`                                 |
+| Global index stores   | `~/.config/fila/stores/<hash>`                    |
+| Project mapping       | `~/.config/fila/projects.json`                    |
+| Embedding model cache | `~/.cache/huggingface` (standard HF cache layout) |
+
+Environment overrides:
+
+- `FILAMENT_HOME` — relocate global stores and `projects.json` (useful for CI or multiple configurations)
+- `FILAMENT_MODEL_CACHE` — relocate the model cache root
+- `HF_HOME` — respected by huggingface_hub; takes precedence over `FILAMENT_MODEL_CACHE`
+
+Repositories should gitignore `.fila.db/` and, optionally, commit a `.filaignore` with extra exclusion patterns.
 
 ## Acknowledgements:
 

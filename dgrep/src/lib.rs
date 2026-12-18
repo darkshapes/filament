@@ -20,6 +20,7 @@ pub mod fts;
 pub mod mcp;
 pub mod output;
 pub mod database;  // NEW: Add database module
+pub mod paths;
 
 // Re-export commonly used types
 pub use config::Config;

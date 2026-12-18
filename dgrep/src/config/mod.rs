@@ -74,7 +74,7 @@ pub struct IndexingConfig {
 impl Config {
     /// Load configuration from default location or create default
     pub fn load() -> Result<Self> {
-        // TODO: Load from ~/.demongrep/config.toml
+        // TODO: Load from <config_dir>/config.toml (paths::config_dir)
         Ok(Self::default())
     }
 
@@ -89,10 +89,8 @@ impl Config {
 
 impl Default for Config {
     fn default() -> Self {
-        let home = dirs::home_dir().expect("Could not find home directory");
-
         Self {
-            data_dir: home.join(".demongrep"),
+            data_dir: crate::paths::config_dir(),
             embedding: EmbeddingConfig {
                 model: "mxbai-embed-xsmall-v1".to_string(),
                 device: Device::Cpu,
