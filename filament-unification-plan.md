@@ -129,14 +129,53 @@ stage with genuinely new logic.
 
 | #   | Step                                                                                                                                                                | %   | Code reference (line numbers)                                                                                      |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ------------------------------------------------------------------------------------------------------------------ |
-| 2.1 | Build the location↔symbol index: map dgrep hit locations (`path` + `start_line..end_line`) onto brahm graph nodes (symbols, files, modules)                         | 0%  | `dgrep/src/vectordb/store.rs:479-496` ↔ brahm symbol/graph products (`brahm/src/symbols/`, `brahm/src/graph/`)     |
-| 2.2 | **Graph-guided search** (`fila search --expand`): expand each hit with graph neighbors — callers/callees, same-module siblings, module summary                      | 0%  | joins `SearchResult` → `FusedResult` (`dgrep/src/rerank/mod.rs:20-33`) with petgraph nodes (`brahm/Cargo.toml:30`) |
-| 2.3 | **Search-seeded traversal** (`fila trace`): seed graph traversal from entry points identified by a natural-language query; report blast radius / dependency fan-out | 0%  | seeds from Stage 2.1 index; graph types in `brahm/src/graph/`                                                      |
-| 2.4 | **Enriched indexing** (optional, quality lever): feed brahm-derived symbol signatures/docstrings into dgrep's chunking step before embedding                        | 0%  | chunker: `dgrep/src/chunker/` (esp. `extractor.rs`); symbols: `brahm/src/symbols/`                                 |
-| 2.5 | **Combined product**: `fila analyze` emits one artifact containing `RepositoryReport`/`ArchitectureAnalysisBundle` plus the relevant search chunks                  | 0%  | `brahm/src/models/mod.rs:180`; dump via `brahm/src/reporting/mod.rs:40,83`                                         |
-| 2.6 | Fixture-driven tests for the location↔symbol mapping before trusting any join output                                                                                | 0%  | fixtures: `brahm/fixtures/`                                                                                        |
+| 2.1 | Build the location↔symbol index: map dgrep hit locations (`path` + `start_line..end_line`) onto brahm graph nodes (symbols, files, modules)                         | 100% | `fila-cli/src/unify/mod.rs` (`JoinedIndex`, `symbol_at`, `Location::from_search_result`)                            |
+| 2.2 | **Graph-guided search** (`fila search --expand`): expand each hit with graph neighbors — callers/callees, same-module siblings, module summary                      | 100% | `fila-cli/src/unify/mod.rs` (`expand_hit`/`build_hit_context`), `fila-cli/src/render.rs` (`expanded_search_*`)     |
+| 2.3 | **Search-seeded traversal** (`fila trace`): seed graph traversal from entry points identified by a natural-language query; report blast radius / dependency fan-out | 100% | `fila-cli/src/unify/mod.rs` (`trace`/`trace_from_results`), `fila-cli/src/main.rs` (`Trace`)                       |
+| 2.4 | **Enriched indexing** (command option, quality lever): feed brahm-derived symbol signatures/docstrings into dgrep's chunking step before embedding                  | 100% | `fila-cli/src/unify/mod.rs` (`enrich_chunks`), `fila-cli/src/demongrep.rs` (`IndexRequest::enrich`)                |
+| 2.5 | **Combined product**: `fila analyze` emits one artifact containing `RepositoryReport`/`ArchitectureAnalysisBundle` plus the relevant search chunks                  | 0%  | parked — see Stage 2 note below; the brahm product is already a search relevance lever via 2.2/2.3/2.4             |
+| 2.6 | Fixture-driven tests for the location↔symbol mapping before trusting any join output                                                                                | 100% | `fila-cli/tests/unify.rs` (17 hermetic tests on `brahm/fixtures/`)                                                 |
 
-- [ ] Stage 2 complete
+Stage 2 execution notes (2026-12-18):
+
+- **New module `fila-cli/src/unify`** is the single join point. It owns both product sets
+  (`ArchitectureAnalysisBundle` + dgrep `SearchResult`s) and does every line/path conversion in one
+  place. dgrep and brahm crates are untouched except one pre-existing clippy fix (see below).
+- **Line convention is the crux (2.1/2.6):** dgrep chunk lines are 0-based/end-exclusive, brahm
+  `SourceSpan` lines are 1-based/end-inclusive. `Location::from_search_result` converts once at the
+  boundary; everything downstream is 1-based/inclusive. `normalize_rel_path` folds `./` and `\` so
+  both sides of the join key identically. Innermost-symbol-wins handles nesting.
+- **Graph join is by deterministic id, not names:** symbol nodes are `sym:{symbol.id}`, file nodes
+  are `file:{rel/path}` (brahm's `normalize_file_id`). No fuzzy matching, so the mapping is exact.
+- **2.2 deviation:** `--expand` attaches callers/callees/siblings/parent/file-imports per hit. It
+  does NOT fuse `FusedResult` scores — dgrep already fuses before `search` returns, and brahm has no
+  scores to fuse with; graph context is enrichment, not a re-rank. Module summary is represented by
+  the parent-symbol + file-imports context.
+- **2.3:** `trace` seeds from search-hit symbols and (opt-in `--entry-points`) brahm entry points;
+  `impacted` = blast-radius closure over incoming edges, `dependencies` = BFS over outgoing edges.
+  `trace_from_results` is the DB-free seam the tests use.
+- **2.4:** enrichment mutates `Chunk.context`/`signature`/`docstring` breadcrumbs before embedding
+  (dgrep's `prepare_text` composes embeddings from those fields). It is opt-in via `fila index
+  --enrich` because it changes embeddings; indexes built with and without it are not
+  interchangeable (answers Open question 3: yes, it invalidates existing indexes — re-index).
+- **2.5 parked:** per the owner, `analyze` products are a depth dimension that increases dgrep
+  search relevance, not a separate combined artifact. That relevance is delivered through 2.2
+  (`--expand`), 2.3 (`trace`), and 2.4 (`--enrich`) rather than a merged `analyze` output. Revisit
+  only if a single combined artifact is later demanded.
+- **Pre-existing fix outside scope:** `dgrep/src/chunker/extractor.rs` had a `never_loop` clippy
+  error (a `for` loop with an unconditional `break`) that blocked `cargo clippy` workspace-wide under
+  clippy 1.100. Rewrote it to `named_children(&mut cursor).next()` — behaviour-identical (it only
+  ever inspected the first child). Not a Stage 2 feature change.
+- **Name-shadowing gotcha:** `use crate::brahm::{self, ...}` shadows the extern `brahm` crate within
+  the module; extern imports use `::brahm` / `::demongrep` to disambiguate.
+- Tests: `cargo test -p fila-cli` = 23 pass (4 Stage 1 library + 2 unit + 17 unify). `cargo clippy
+  -p fila-cli --all-targets` clean. `cargo build --workspace` green; brahm tests all pass; dgrep
+  unchanged at 87 pass / 7 sandbox-blocked LMDB (same as Stage 0.4 baseline).
+- **Verifiable-state caveat:** `fila search --expand` / `fila trace` end-to-end need a real dgrep
+  index, which requires the ONNX runtime + LMDB — blocked in the dev sandbox (`ipc-sysv-sem`), the
+  same limitation as Stage 0.4/1. The join logic itself is fully covered by the hermetic 2.6 tests.
+
+- [x] Stage 2 complete (pending an unsandboxed `fila index` + `fila search --expand` / `fila trace` smoke run)
 - **Verifiable state:** `fila search "auth" --expand` on a fixture shows graph neighbors for
   vector hits, and `fila trace "<query>"` prints a traversal seeded by search results — with
   unit tests on the mapping (2.1) passing and no stdout from the data-layer calls.

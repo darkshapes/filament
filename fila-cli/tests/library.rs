@@ -110,6 +110,7 @@ mod ml {
             dry_run: false,
             global: false,
             model: None,
+            enrich: false,
         })
         .await
         .expect("index should succeed");

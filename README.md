@@ -6,9 +6,24 @@
 
 # filament
 
-filament makes code easier to read for machines. It removes the need for `grep`,`read`, and other superfluous commands from ML work by creating semantic graph structure out of codebases, saving token cost and response time. It does not a require network connection, does not include telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
+filament makes code easier to search for machines. It eliminates `grep` and `read` probing from autonomous work by building a graph and semantic vector store of a codebase, improving efficiency, performance and accuracy. It does not a require network connection, does not provide telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
 
-## Build
+## Setup
+
+Install prerequisites:
+
+```sh
+# (Ubuntu/Debian)
+sudo apt-get update
+sudo apt-get install -y build-essential protobuf-compiler libssl-dev pkg-config rustup
+
+# (Fedora/RHEL)
+sudo dnf install -y gcc protobuf-compiler openssl-devel pkg-config rustup
+# MacOS
+brew install protobuf openssl pkgconf rustup
+```
+
+Build from source:
 
 ```sh
 git clone https://github.com/darkshapes/filament
@@ -16,7 +31,9 @@ cd filament
 cargo build --release
 ```
 
-`fila` standalone app will be in `/target/release` folder. copy to `/usr/bin`, `$HOME/local/bin`, or `$HOME/Applications`
+`fila` standalone app will be in `/target/release` folder
+
+Download the embedding model
 
 ## Usage
 
@@ -29,6 +46,7 @@ Commands:
   index scan/arch + index (embed)
   search dgrep
   stats  dgrep
+  model dgrep
   setup dgrep
 
 Run `fila <command> --help` for per-command options.
@@ -40,19 +58,25 @@ Global options:
 
 ## Component Libraries
 
-- `brahm`
+```text
+filament/
+├── brahm/      # `DDharm007/brahm` graph analysis components
+├── dgrep/      # `yxanul/demongrep` with mcp and model option complexity removed
+├── fila-cli/   # `fila` command launching
+├── fila-core/  # filament crate shared integration
+```
+
 - - Rust (Edition 2021, MSRV `1.80`, zero `python`/Node runtime inside BRAHM core)
 - - `tree-sitter 0.25`, `petgraph 0.8.3`
 - - `blake3`
 - - `clap 4.5` (`derive`), `serde` / `serde_json` / `toml`
-- `dgrep`
 - - `arroy` for approximate nearest neighbor search
 - - `LMDB` for ACID transactions and persistence
 
 ## Acknowledgements:
 
-https://github.com/yxanul/demongrep
-https://github.com/DDharm007/brahm
-https://github.com/HackerInRed/SimpliCheck
-https://github.com/Mirrowel/Anvil/
-https://github.com/esanmohammad/Anvil
+- https://github.com/yxanul/demongrep
+- https://github.com/DDharm007/brahm
+- https://github.com/HackerInRed/SimpliCheck
+- https://github.com/Mirrowel/Anvil/
+- https://github.com/esanmohammad/Anvil

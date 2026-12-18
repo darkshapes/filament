@@ -10,6 +10,7 @@ use anyhow::Result;
 use serde::Serialize;
 
 use crate::demongrep::{IndexProducts, SearchProducts, StatsProducts};
+use crate::unify::{ExpandedHit, TraceProducts};
 use demongrep::SearchResult;
 
 /// JSON shape of a search result; mirrors demongrep's existing `JsonResult` schema.
@@ -49,7 +50,7 @@ impl From<&SearchResult> for SearchResultJson {
 pub fn search_json(products: &SearchProducts) -> Result<()> {
     let json = serde_json::json!({
         "query": products.query,
-        "results": products.results.iter().map(|r| SearchResultJson::from(r)).collect::<Vec<_>>(),
+        "results": products.results.iter().map(SearchResultJson::from).collect::<Vec<_>>(),
         "timing": products.timings,
     });
     let mut stdout = io::stdout().lock();
@@ -184,5 +185,139 @@ pub fn stats_text(products: &StatsProducts) -> Result<()> {
 pub fn summary_json<T: Serialize>(value: &T) -> Result<()> {
     let mut stdout = io::stdout().lock();
     writeln!(stdout, "{}", serde_json::to_string(value)?)?;
+    Ok(())
+}
+
+/// Render expanded search hits (`fila search --expand`) as one JSON document.
+pub fn expanded_search_json(query: &str, hits: &[ExpandedHit]) -> Result<()> {
+    let json = serde_json::json!({
+        "query": query,
+        "results": hits,
+    });
+    let mut stdout = io::stdout().lock();
+    writeln!(stdout, "{json}")?;
+    Ok(())
+}
+
+/// Render expanded search hits for a human reader.
+pub fn expanded_search_text(hits: &[ExpandedHit], show_scores: bool) -> Result<()> {
+    let mut out = String::new();
+    out.push_str("Expanded Search Results\n");
+    out.push_str(&"=".repeat(60));
+    out.push('\n');
+    out.push_str(&format!("Found {} results\n\n", hits.len()));
+
+    for hit in hits {
+        out.push_str(&"─".repeat(60));
+        out.push('\n');
+        out.push_str(&format!("{}\n", hit.result.path));
+        out.push_str(&format!(
+            "   Lines {}-{} • {}\n",
+            hit.result.start_line, hit.result.end_line, hit.result.kind
+        ));
+        if show_scores {
+            out.push_str(&format!("   Score: {:.3}\n", hit.result.score));
+        }
+
+        match &hit.context {
+            None => out.push_str("   (no graph context for this location)\n"),
+            Some(ctx) => {
+                out.push_str(&format!(
+                    "   Symbol: {} [{}] (blast radius {})\n",
+                    ctx.symbol.qualified_name, ctx.symbol.kind, ctx.symbol.blast_radius
+                ));
+                if !ctx.callers.is_empty() {
+                    let names: Vec<_> = ctx.callers.iter().map(|n| n.name.as_str()).collect();
+                    out.push_str(&format!("   Called by: {}\n", names.join(", ")));
+                }
+                if !ctx.callees.is_empty() {
+                    let names: Vec<_> = ctx.callees.iter().map(|n| n.name.as_str()).collect();
+                    out.push_str(&format!("   Calls: {}\n", names.join(", ")));
+                }
+                if !ctx.siblings.is_empty() {
+                    let names: Vec<_> = ctx.siblings.iter().map(|n| n.name.as_str()).collect();
+                    out.push_str(&format!("   Siblings: {}\n", names.join(", ")));
+                }
+                if let Some(parent) = &ctx.parent {
+                    out.push_str(&format!("   In: {}\n", parent.qualified_name));
+                }
+                if let Some(file) = &ctx.file {
+                    if !file.imports.is_empty() {
+                        out.push_str(&format!("   File imports: {}\n", file.imports.join(", ")));
+                    }
+                }
+            }
+        }
+        out.push('\n');
+    }
+
+    io::stdout().write_all(out.as_bytes())?;
+    Ok(())
+}
+
+/// Render trace products as one JSON document.
+pub fn trace_json(products: &TraceProducts) -> Result<()> {
+    let mut stdout = io::stdout().lock();
+    writeln!(stdout, "{}", serde_json::to_string(products)?)?;
+    Ok(())
+}
+
+/// Render trace products for a human reader.
+pub fn trace_text(products: &TraceProducts) -> Result<()> {
+    let mut out = String::new();
+    out.push_str("Trace\n");
+    out.push_str(&"=".repeat(60));
+    out.push('\n');
+    out.push_str(&format!("Query: \"{}\"\n\n", products.query));
+
+    if products.seeds.is_empty() {
+        out.push_str("No seeds resolved to graph nodes.\n");
+        io::stdout().write_all(out.as_bytes())?;
+        return Ok(());
+    }
+
+    out.push_str("Seeds:\n");
+    for seed in &products.seeds {
+        out.push_str(&format!(
+            "  [{}] {} ({}) — {} direct dependent(s), {} impacted total\n",
+            seed.origin, seed.name, seed.kind, seed.direct_dependents.len(), seed.total_impacted
+        ));
+        out.push_str(&format!("       {}\n", seed.label));
+        for dep in seed.direct_dependents.iter().take(5) {
+            out.push_str(&format!("       ← {} ({})\n", dep.name, dep.path.as_deref().unwrap_or("?")));
+        }
+    }
+    out.push('\n');
+
+    out.push_str(&format!("Impacted ({} nodes):\n", products.impacted.len()));
+    for node in products.impacted.iter().take(20) {
+        out.push_str(&format!(
+            "  d{} {} ({}){}\n",
+            node.depth,
+            node.name,
+            node.kind,
+            node.path.as_ref().map(|p| format!(" [{p}]")).unwrap_or_default()
+        ));
+    }
+    if products.impacted.len() > 20 {
+        out.push_str(&format!("  ... {} more\n", products.impacted.len() - 20));
+    }
+    out.push('\n');
+
+    out.push_str(&format!("Dependencies ({} nodes):\n", products.dependencies.len()));
+    for node in products.dependencies.iter().take(20) {
+        out.push_str(&format!(
+            "  d{} {} ({}){}\n",
+            node.depth,
+            node.name,
+            node.kind,
+            node.path.as_ref().map(|p| format!(" [{p}]")).unwrap_or_default()
+        ));
+    }
+    if products.dependencies.len() > 20 {
+        out.push_str(&format!("  ... {} more\n", products.dependencies.len() - 20));
+    }
+
+    io::stdout().write_all(out.as_bytes())?;
     Ok(())
 }

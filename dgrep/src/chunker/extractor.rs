@@ -359,7 +359,8 @@ impl LanguageExtractor for PythonExtractor {
         let body = node.child_by_field_name("body")?;
 
         let mut cursor = body.walk();
-        for child in body.named_children(&mut cursor) {
+        // Only the first statement can be a docstring.
+        if let Some(child) = body.named_children(&mut cursor).next() {
             if child.kind() == "expression_statement" {
                 // Check if it contains a string
                 let mut expr_cursor = child.walk();
@@ -369,8 +370,6 @@ impl LanguageExtractor for PythonExtractor {
                     }
                 }
             }
-            // Only check first statement
-            break;
         }
 
         None

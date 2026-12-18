@@ -19,6 +19,8 @@ use demongrep::index::get_search_db_paths;
 use demongrep::rerank::{rrf_fusion, vector_only, FusedResult, NeuralReranker};
 use demongrep::vectordb::VectorStore;
 
+use crate::unify;
+
 pub use demongrep::vectordb::SearchResult;
 
 /// Embedding model resolution for a search/index invocation.
@@ -53,6 +55,9 @@ pub struct IndexRequest {
     pub global: bool,
     /// Embedding model override.
     pub model: Option<ModelType>,
+    /// Feed brahm symbol context into chunks before embedding (Stage 2.4).
+    /// Changes embeddings; toggle consistently or re-index.
+    pub enrich: bool,
 }
 
 /// Products of [`index`], returned before any rendering.
@@ -70,6 +75,9 @@ pub struct IndexProducts {
     pub chunks_in_store: usize,
     pub fts_documents: usize,
     pub store_bytes: u64,
+    /// Chunks enriched with brahm symbol context (only when `enrich` was set).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chunks_enriched: Option<usize>,
 }
 
 /// Index a repository into its vector store and return the products.
@@ -132,6 +140,14 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
         return Ok(products);
     }
 
+    // Enrichment needs the symbol graph, built before any store is touched so a
+    // brahm failure cannot leave a half-written database behind.
+    let enrichment = if req.enrich {
+        Some(unify::JoinedIndex::load(&canonical).await?)
+    } else {
+        None
+    };
+
     // Open (or create) the store; a fresh dir means a full index.
     let is_incremental = db_path.exists();
     let mut store = VectorStore::new(&db_path, model.dimensions())?;
@@ -178,6 +194,17 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
         all_chunks.extend(chunks);
     }
     products.chunks_created = all_chunks.len();
+
+    // Phase 2b: enrichment (optional) — brahm symbol context into chunk breadcrumbs.
+    if let Some(joined) = &enrichment {
+        let stats = unify::enrich_chunks(&mut all_chunks, joined);
+        tracing::info!(
+            enriched = stats.enriched,
+            nested = stats.nested,
+            "enriched chunks with brahm symbol context"
+        );
+        products.chunks_enriched = Some(stats.enriched);
+    }
 
     // Phase 3: embeddings
     let mut embedding_service = EmbeddingService::with_model(model)?;
@@ -443,7 +470,7 @@ pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchPro
         total_ms: total_start.elapsed().as_millis() as u64,
         embed_ms: embed_duration.as_millis() as u64,
         search_ms: search_duration.as_millis() as u64,
-        rerank_ms: req.rerank.then(|| rerank_duration.as_millis() as u64),
+        rerank_ms: req.rerank.then_some(rerank_duration.as_millis() as u64),
     });
 
     Ok(SearchProducts { query: req.query.clone(), results, timings })
