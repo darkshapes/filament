@@ -216,6 +216,9 @@ output is a strict subset of `arch` (same pipeline, `ScanRequest::arch = false`)
 
 ## Stage 3 — Hardening & docs
 
+> **Superseded 2026-12-18:** Stage 3 is re-cut around explicit model acquisition via a new
+> `fila model` command; see `filament-stage3-plan.md` for the revised steps and verifiable state.
+
 | #   | Step                                                                                                                                 | %   | Code reference (line numbers)                         |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------ | --- | ----------------------------------------------------- |
 | 3.1 | Freeze the JSON output schema with contract tests (scripts will depend on it; covers both backends' shapes)                          | 0%  | `dgrep/src/search/mod.rs:17-48`; brahm reporting JSON |

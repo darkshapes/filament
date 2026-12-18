@@ -28,7 +28,7 @@ Build from source:
 ```sh
 git clone https://github.com/darkshapes/filament
 cd filament
-cargo build --workspace --release
+cargo build --release
 ```
 
 `fila` standalone app will be in `/target/release` folder
@@ -38,22 +38,22 @@ Download the embedding model
 ## Usage
 
 ```sh
-fila — Semantic code search CLI
+filament ultralight code analysis
 
-Usage: fila <command> [options]
+Usage: fila [OPTIONS] <COMMAND>
 
 Commands:
-  index scan/arch + index (embed)
-  search dgrep
-  report unified structure + architecture graph + index stats
-  model dgrep
-  setup dgrep
+  search  Search an indexed codebase using natural language
+  index   Build or update the semantic index for a repository
+  report  Repository report: structure, architecture graph, and index statistics
+  trace   Trace blast radius / dependencies using natural-language search
+  help    Print this message or the help of the given subcommand(s)
 
-Run `fila <command> --help` for per-command options.
-
-Global options:
---debug Enable debug logging
---quiet Suppress non-error output
+Options:
+  -v, --verbose  Verbose diagnostic logging on stderr
+  -q, --quiet    Suppress non-essential output (implied by --format json)
+  -h, --help     Print help
+  -V, --version  Print version
 ```
 
 ## Component Libraries

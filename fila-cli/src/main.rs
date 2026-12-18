@@ -42,7 +42,7 @@ enum Command {
     /// Repository report: structure, architecture graph, and index statistics
     Report(ReportArgs),
 
-    /// Trace blast radius / dependencies seeded by a natural-language search
+    /// Trace blast radius / dependencies using natural-language search
     Trace(TraceArgs),
 }
 
