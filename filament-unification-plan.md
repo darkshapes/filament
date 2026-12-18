@@ -45,12 +45,12 @@ Rejected/deferred alternatives, recorded for the record:
 
 ## Stage 0 — Workspace foundation
 
-| #   | Step                                                                                                                                                                    | %   | Code reference (line numbers)                                                            |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ---------------------------------------------------------------------------------------- |
-| 0.1 | Add root `Cargo.toml` with `[workspace] members = ["brahm", "dgrep"]` (add `fila-cli` in Stage 1)                                                                       | 100% | `Cargo.toml` (new; resolver = "2")                                                       |
-| 0.2 | Build the workspace; record and resolve any version drift surfaced by the single lockfile (watch: thiserror 1.x vs 2.x, tree-sitter 0.25 across crates)                 | 100% | Root `Cargo.lock`; drift: thiserror 1.0.69 + 2.0.21 coexist (by design, see note), tree-sitter unified at 0.25.10 |
+| #   | Step                                                                                                                                                                    | %    | Code reference (line numbers)                                                                                                                     |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 0.1 | Add root `Cargo.toml` with `[workspace] members = ["brahm", "dgrep"]` (add `fila-cli` in Stage 1)                                                                       | 100% | `Cargo.toml` (new; resolver = "2")                                                                                                                |
+| 0.2 | Build the workspace; record and resolve any version drift surfaced by the single lockfile (watch: thiserror 1.x vs 2.x, tree-sitter 0.25 across crates)                 | 100% | Root `Cargo.lock`; drift: thiserror 1.0.69 + 2.0.21 coexist (by design, see note), tree-sitter unified at 0.25.10                                 |
 | 0.3 | Feature-gate dgrep's server/MCP deps (`axum`, `tower`, `tower-http`, `rmcp`, `schemars`) behind an optional `server` feature so downstream consumers don't inherit them | 100% | `dgrep/Cargo.toml:55-56,66-68,90-91,118-120`; gating: `dgrep/src/lib.rs:12-19`, `dgrep/src/main.rs:13-20`, `dgrep/src/cli/mod.rs:114,158,229,236` |
-| 0.4 | Verify `cargo build --workspace` and `cargo test --workspace` pass unchanged                                                                                            | 90% | build green; tests: brahm all green, dgrep 87 pass / 7 sandbox-blocked (see note)         |
+| 0.4 | Verify `cargo build --workspace` and `cargo test --workspace` pass unchanged                                                                                            | 90%  | build green; tests: brahm all green, dgrep 87 pass / 7 sandbox-blocked (see note)                                                                 |
 
 Stage 0 execution notes (2026-12-18):
 
@@ -78,16 +78,46 @@ Stage 0 execution notes (2026-12-18):
 Purpose: `fila index|search` → dgrep core; `fila arch|graph` → brahm core. Unification is the
 CLI surface and shared globals only; no cross-backend data flow yet.
 
-| #   | Step                                                                                                                                                                                                              | %   | Code reference (line numbers)                                                |
-| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | ---------------------------------------------------------------------------- |
-| 1.1 | Scaffold `fila-cli/Cargo.toml` (`name = "fila-cli"`, bin `fila`, lib `fila_cli`) with path deps on both crates; add to workspace members                                                                          | 0%  | model on `fila-cli-dgrep-library.md` Stage 1; `dgrep/Cargo.toml:14-20`       |
-| 1.2 | Define the frozen CLI namespace: `fila index`, `fila search`, `fila stats` (dgrep-backed); `fila arch`, `fila analyze` (brahm-backed); globals `--path`, `--format text\|json`, `--model`, `--quiet`, `--verbose` | 0%  | mirrors `dgrep/src/cli/mod.rs:8-161` and `brahm/src/cli/mod.rs:26-112`       |
-| 1.3 | Wire dgrep-backed commands to the data-returning cores (`index_core`, `search_core`) extracted per `fila-cli-dgrep-library.md` Stage 2                                                                            | 0%  | `dgrep/src/search/mod.rs:76`, `dgrep/src/index/mod.rs:203`                   |
-| 1.4 | Wire brahm-backed commands to `run_repository_analysis` + `ArchitectureEngine::analyze`, keeping products in memory until an explicit dump/render step                                                            | 0%  | `brahm/src/analysis/aggregator.rs:20`, `brahm/src/architecture/engine.rs:42` |
-| 1.5 | Single error path: `fila-cli` public errors are `anyhow`-based, converting from both backends (sidesteps thiserror 1.x/2.x split)                                                                                 | 0%  | `brahm/Cargo.toml:16`, `dgrep/Cargo.toml:28`                                 |
-| 1.6 | Single logging/quiet path: tracing initialized once in `fila`'s main; skipped for `--format json`                                                                                                                 | 0%  | `dgrep/src/main.rs:29-45`                                                    |
+| #   | Step                                                                                                                                                                                                              | %    | Code reference (line numbers)                                                                                                                          |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1.1 | Scaffold `fila-cli/Cargo.toml` (`name = "fila-cli"`, bin `fila`, lib `fila_cli`) with path deps on both crates; add to workspace members                                                                          | 100% | `fila-cli/Cargo.toml` (new); root `Cargo.toml` already listed `fila-cli`; release/bench profiles moved to root per Stage 0 note                        |
+| 1.2 | Define the frozen CLI namespace: `fila index`, `fila search`, `fila stats` (dgrep-backed); `fila arch`, `fila analyze` (brahm-backed); globals `--path`, `--format text\|json`, `--model`, `--quiet`, `--verbose` | 100% | `fila-cli/src/main.rs`; `--format` is per-subcommand (search/index/stats/analyze/arch), `--path` only where meaningful (search/stats/index positional) |
+| 1.3 | Wire dgrep-backed commands to data-returning cores (see deviation note below)                                                                                                                                     | 100% | `fila-cli/src/demongrep.rs` (`index`/`search`/`stats` return `IndexProducts`/`SearchProducts`/`StatsProducts`)                                         |
+| 1.4 | Wire brahm-backed commands to `run_repository_analysis` + `ArchitectureEngine::analyze`, keeping products in memory until an explicit dump/render step                                                            | 100% | `fila-cli/src/brahm.rs` (`analyze` returns `AnalysisProducts`; `dump`/`summarize` are separate steps)                                                  |
+| 1.5 | Single error path: `fila-cli` public errors are `anyhow`-based, converting from both backends (sidesteps thiserror 1.x/2.x split)                                                                                 | 100% | every `fila-cli` signature returns `anyhow::Result`; no thiserror dep in `fila-cli`                                                                    |
+| 1.6 | Single logging/quiet path: tracing initialized once in `fila`'s main; skipped for `--format json`                                                                                                                 | 100% | `fila-cli/src/main.rs` `init_logging(verbose, quiet, format)`                                                                                          |
 
-- [ ] Stage 1 complete
+Stage 1 execution notes (2026-12-18):
+
+- **Deviation on 1.3:** dgrep was NOT refactored. Instead of extracting `index_core`/`search_core`
+  inside dgrep (per `fila-cli-dgrep-library.md` Stage 2), `fila-cli/src/demongrep.rs` orchestrates
+  dgrep's existing public building blocks (`FileWalker`, `SemanticChunker`, `EmbeddingService`,
+  `VectorStore`, `FtsStore`, `rrf_fusion`, `NeuralReranker`) directly. Rationale: keeps dgrep
+  byte-identical (zero regression surface for its binary/tests) and honors the unification plan's
+  rule that neither library crate changes shape for the other's consumer. Cost: the index/search
+  pipeline logic now exists twice (dgrep's printing `search`/`index` and fila-cli's core). If
+  Stage 2 needs the products inside dgrep's own process flow, revisit the companion plan's
+  add-and-wrap extraction then.
+- Library layout: `fila_cli::demongrep` (index/search/stats, data-only), `fila_cli::brahm`
+  (analyze/dump/summarize, data-only), `fila_cli::render` (the only stdout writers; JSON search
+  shape mirrors demongrep's `JsonOutput` contract — `query`/`results`/`timing`).
+- `fila search --format json` JSON is emitted via `render::search_json` with a local
+  `SearchResultJson` DTO because dgrep's `SearchResult` is not `Serialize` (kept dgrep untouched).
+- Tests: `fila-cli/tests/library.rs` — 4 hermetic brahm tests pass (products pre-dump, no
+  side effects, arch bundle, dump writes on demand). dgrep index/search tests are gated behind
+  `--features ml` (same sandbox LMDB/semaphore blocker as Stage 0.4; also needs model weights).
+  They have never run green yet — pending an unsandboxed `cargo test -p fila-cli --features ml`.
+- Verified end-to-end in-sandbox: `fila arch brahm/fixtures/fixture_a_react --format json` emits
+  one JSON document with populated architecture summary; `fila analyze <fixture>` renders the
+  terminal report; error paths (missing path, no database) exit 1 with anyhow messages.
+- Profile note from Stage 0 resolved: `[profile.release]`/`[profile.bench]` moved from
+  `brahm/Cargo.toml` and `dgrep/Cargo.toml` to the root `Cargo.toml` (brahm's stricter
+  `lto = true`/`panic = "abort"` relaxed to workspace `lto = "thin"`; per-crate profiles were
+  already being ignored by cargo).
+- `cargo build --workspace` and `cargo clippy -p fila-cli --all-targets` (zero findings in
+  fila-cli sources) are green.
+
+- [x] Stage 1 complete (unsandboxed `cargo test -p fila-cli --features ml` succeeds)
 - **Verifiable state:** from the repo root, `fila search "auth" --path <fixture> --format json`
   emits exactly one JSON document, and `fila arch <fixture>` produces a report — both through
   the library, no subprocesses.

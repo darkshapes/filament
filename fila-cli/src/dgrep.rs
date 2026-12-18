@@ -1,0 +1,616 @@
+//! dgrep-backed commands: index/search/stats as data-returning functions.
+//!
+//! Nothing in this module writes to stdout; presentation is `crate::render`'s job and
+//! disk writes are the vector store's own (`.demongrep.db` next to the indexed repo).
+
+use std::collections::HashMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+use anyhow::{anyhow, Context, Result};
+use serde::Serialize;
+
+use demongrep::chunker::SemanticChunker;
+use demongrep::embed::{EmbeddingService, ModelType};
+use demongrep::file::FileWalker;
+use demongrep::fts::FtsStore;
+use demongrep::index::get_search_db_paths;
+use demongrep::rerank::{rrf_fusion, vector_only, FusedResult, NeuralReranker};
+use demongrep::vectordb::VectorStore;
+
+pub use demongrep::vectordb::SearchResult;
+
+/// Embedding model resolution for a search/index invocation.
+pub struct ModelChoice<'a> {
+    /// Raw `--model` value, if the user passed one.
+    pub requested: Option<&'a str>,
+}
+
+impl ModelChoice<'_> {
+    /// Resolve to a `ModelType`; unknown names are a hard error listing valid models.
+    pub fn resolve(&self) -> Result<Option<ModelType>> {
+        match self.requested {
+            None => Ok(None),
+            Some(name) => ModelType::from_str(name).map(Some).ok_or_else(|| {
+                anyhow!("unknown model '{}'; run `fila search --help` for available models", name)
+            }),
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Index
+// ---------------------------------------------------------------------------
+
+/// Inputs for [`index`].
+pub struct IndexRequest {
+    /// Repository root to index (defaults to `.`).
+    pub path: Option<PathBuf>,
+    /// Report what would be indexed without touching the database.
+    pub dry_run: bool,
+    /// Write to the shared global store instead of `<repo>/.demongrep.db`.
+    pub global: bool,
+    /// Embedding model override.
+    pub model: Option<ModelType>,
+}
+
+/// Products of [`index`], returned before any rendering.
+#[derive(Debug, Default, Serialize)]
+pub struct IndexProducts {
+    pub database_path: PathBuf,
+    pub model: String,
+    pub dimensions: usize,
+    pub dry_run: bool,
+    pub files_discovered: usize,
+    pub files_indexed: usize,
+    pub files_unchanged: usize,
+    pub files_deleted: usize,
+    pub chunks_created: usize,
+    pub chunks_in_store: usize,
+    pub fts_documents: usize,
+    pub store_bytes: u64,
+}
+
+/// Index a repository into its vector store and return the products.
+pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
+    let project_path = req.path.clone().unwrap_or_else(|| PathBuf::from("."));
+    let canonical = fs::canonicalize(&project_path)
+        .with_context(|| format!("path '{}' does not exist", project_path.display()))?;
+
+    let local_db = canonical.join(".demongrep.db");
+    let global_db = global_store_path(&canonical);
+    let global_exists = global_db.as_ref().is_some_and(|p| p.exists());
+
+    if local_db.exists() && global_exists {
+        return Err(anyhow!(
+            "both a local ({}) and a global ({}) database exist; clear one first",
+            local_db.display(),
+            global_db.as_ref().unwrap().display()
+        ));
+    }
+    if req.global && local_db.exists() {
+        return Err(anyhow!(
+            "local database already exists at {}; cannot create a global one alongside it",
+            local_db.display()
+        ));
+    }
+    if !req.global && global_exists {
+        return Err(anyhow!(
+            "global database already exists at {}; use `index --global` or clear it first",
+            global_db.as_ref().unwrap().display()
+        ));
+    }
+
+    let model = req.model.unwrap_or_default();
+    let db_path = if req.global {
+        create_global_store(&canonical)?
+    } else {
+        local_db.clone()
+    };
+
+    let mut products = IndexProducts {
+        database_path: db_path.clone(),
+        model: model.name().to_string(),
+        dimensions: model.dimensions(),
+        dry_run: req.dry_run,
+        ..Default::default()
+    };
+
+    // Phase 1: discovery
+    let (files, stats) = FileWalker::new(project_path).walk()?;
+    products.files_discovered = files.len();
+    tracing::debug!(
+        total_files = stats.total_files,
+        skipped_binary = stats.skipped_binary,
+        "file discovery complete"
+    );
+    if files.is_empty() {
+        return Ok(products);
+    }
+    if req.dry_run {
+        return Ok(products);
+    }
+
+    // Open (or create) the store; a fresh dir means a full index.
+    let is_incremental = db_path.exists();
+    let mut store = VectorStore::new(&db_path, model.dimensions())?;
+    if is_incremental {
+        let meta = store.get_db_metadata(model.name(), model.dimensions())?;
+        if meta.model_name != model.name() || meta.dimensions != model.dimensions() {
+            return Err(anyhow!(
+                "database was built with model '{}' ({} dims); re-indexing with '{}' requires clearing it first",
+                meta.model_name, meta.dimensions, model.name()
+            ));
+        }
+    }
+
+    // Determine the delta.
+    let mut files_to_index: Vec<(demongrep::file::FileInfo, Vec<u32>)> = Vec::new();
+    let mut files_to_delete: Vec<(PathBuf, Vec<u32>)> = Vec::new();
+    if is_incremental {
+        for file in &files {
+            match store.check_file_needs_reindex(&file.path) {
+                Ok((true, old_ids)) => files_to_index.push((file.clone(), old_ids)),
+                Ok((false, _)) => products.files_unchanged += 1,
+                Err(_) => files_to_index.push((file.clone(), vec![])),
+            }
+        }
+        for (path, chunk_ids) in store.find_deleted_files()? {
+            files_to_delete.push((PathBuf::from(path), chunk_ids));
+        }
+        if files_to_index.is_empty() && files_to_delete.is_empty() {
+            tracing::debug!("database up to date");
+            return Ok(products);
+        }
+    } else {
+        files_to_index = files.iter().map(|f| (f.clone(), vec![])).collect();
+    }
+
+    // Phase 2: chunking
+    let mut chunker = SemanticChunker::new(100, 2000, 10);
+    let mut all_chunks = Vec::new();
+    for (file, _) in &files_to_index {
+        let Ok(source) = fs::read_to_string(&file.path) else {
+            continue; // non-UTF-8 files are skipped, mirroring demongrep
+        };
+        let chunks = chunker.chunk_semantic(file.language, &file.path, &source)?;
+        all_chunks.extend(chunks);
+    }
+    products.chunks_created = all_chunks.len();
+
+    // Phase 3: embeddings
+    let mut embedding_service = EmbeddingService::with_model(model)?;
+    let embedded_chunks = if all_chunks.is_empty() {
+        vec![]
+    } else {
+        embedding_service.embed_chunks(all_chunks)?
+    };
+
+    // Phase 4: vector + FTS storage
+    let stale: Vec<u32> = files_to_index
+        .iter()
+        .flat_map(|(_, ids)| ids.iter().copied())
+        .chain(files_to_delete.iter().flat_map(|(_, ids)| ids.iter().copied()))
+        .collect();
+    if !stale.is_empty() {
+        store.delete_chunks(&stale)?;
+    }
+    let chunk_ids = store.insert_chunks_with_ids(embedded_chunks.clone())?;
+    store.build_index()?;
+
+    let mut fts = FtsStore::new(&db_path)?;
+    let had_stale = !stale.is_empty();
+    for chunk_id in stale {
+        let _ = fts.delete_chunk(chunk_id);
+    }
+    if had_stale {
+        fts.commit()?;
+    }
+    for (chunk, chunk_id) in embedded_chunks.iter().zip(chunk_ids.iter()) {
+        fts.add_chunk(
+            *chunk_id,
+            &chunk.chunk.content,
+            &chunk.chunk.path,
+            chunk.chunk.signature.as_deref(),
+            &format!("{:?}", chunk.chunk.kind),
+            &chunk.chunk.string_literals,
+        )?;
+    }
+    fts.commit()?;
+    products.fts_documents = fts.stats()?.num_documents;
+
+    // Per-file metadata
+    let mut file_chunks: HashMap<PathBuf, Vec<u32>> = HashMap::new();
+    for (chunk, chunk_id) in embedded_chunks.iter().zip(chunk_ids.iter()) {
+        file_chunks
+            .entry(PathBuf::from(&chunk.chunk.path))
+            .or_default()
+            .push(*chunk_id);
+    }
+    for (file, _) in &files_to_index {
+        store.update_file_metadata(&file.path, file_chunks.get(&file.path).cloned().unwrap_or_default())?;
+    }
+    for (path, _) in &files_to_delete {
+        store.remove_file_metadata(path)?;
+    }
+    store.save_db_metadata(embedding_service.model_name(), embedding_service.dimensions(), !is_incremental)?;
+
+    // metadata.json for external tooling; carry the prefix version forward on
+    // incremental runs (missing = 0, i.e. built before prefixes existed).
+    let prefix_version = if is_incremental {
+        fs::read_to_string(db_path.join("metadata.json"))
+            .ok()
+            .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+            .and_then(|j| j.get("prefix_version").and_then(|v| v.as_u64()))
+            .unwrap_or(0)
+    } else {
+        demongrep::embed::PREFIX_VERSION
+    };
+    let metadata = serde_json::json!({
+        "prefix_version": prefix_version,
+        "model_short_name": embedding_service.model_short_name(),
+        "model_name": embedding_service.model_name(),
+        "dimensions": embedding_service.dimensions(),
+        "indexed_at": chrono::Utc::now().to_rfc3339(),
+    });
+    fs::write(
+        db_path.join("metadata.json"),
+        serde_json::to_string_pretty(&metadata)?,
+    )?;
+
+    let store_stats = store.stats()?;
+    products.files_indexed = files_to_index.len();
+    products.files_deleted = files_to_delete.len();
+    products.chunks_in_store = store_stats.total_chunks;
+    products.store_bytes = dir_size(&db_path)?;
+
+    Ok(products)
+}
+
+/// Global store location for a canonical repo path (same hash scheme as dgrep).
+fn global_store_path(canonical_repo: &Path) -> Option<PathBuf> {
+    use std::hash::{Hash, Hasher};
+    let home = dirs::home_dir()?;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    canonical_repo.hash(&mut hasher);
+    Some(home.join(".demongrep").join("stores").join(format!("{:x}", hasher.finish())))
+}
+
+/// Create the global store directory and record the project mapping, mirroring dgrep's
+/// `get_index_db_path` side effects (the mapping keeps `demongrep list` working).
+fn create_global_store(canonical_repo: &Path) -> Result<PathBuf> {
+    let db_path = global_store_path(canonical_repo)
+        .ok_or_else(|| anyhow!("could not find home directory for the global store"))?;
+    fs::create_dir_all(&db_path)?;
+
+    let home = dirs::home_dir().expect("home dir checked above");
+    let mapping_file = home.join(".demongrep").join("projects.json");
+    let mut mappings: HashMap<String, String> = fs::read_to_string(&mapping_file)
+        .ok()
+        .and_then(|c| serde_json::from_str(&c).ok())
+        .unwrap_or_default();
+    mappings.insert(canonical_repo.to_string_lossy().to_string(), db_path.to_string_lossy().to_string());
+    fs::write(&mapping_file, serde_json::to_string_pretty(&mappings)?)?;
+
+    Ok(db_path)
+}
+
+fn dir_size(path: &Path) -> Result<u64> {
+    let mut total = 0u64;
+    for entry in fs::read_dir(path)? {
+        total += entry?.metadata()?.len();
+    }
+    Ok(total)
+}
+
+// ---------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------
+
+/// Inputs for [`search`]; mirrors demongrep's search flags.
+pub struct SearchRequest {
+    pub query: String,
+    pub max_results: usize,
+    pub per_file: usize,
+    pub sync: bool,
+    pub path: Option<PathBuf>,
+    pub filter_path: Option<String>,
+    pub model: Option<ModelType>,
+    pub vector_only: bool,
+    pub rrf_k: f32,
+    pub rerank: bool,
+    pub rerank_top: usize,
+}
+
+impl SearchRequest {
+    /// A request with the CLI defaults.
+    pub fn new(query: impl Into<String>) -> Self {
+        Self {
+            query: query.into(),
+            max_results: 25,
+            per_file: 1,
+            sync: false,
+            path: None,
+            filter_path: None,
+            model: None,
+            vector_only: false,
+            rrf_k: 20.0,
+            rerank: false,
+            rerank_top: 50,
+        }
+    }
+}
+
+/// Timing breakdown for a search; `Option` fields are only populated when requested.
+#[derive(Debug, Default, Serialize)]
+pub struct SearchTimings {
+    pub total_ms: u64,
+    pub embed_ms: u64,
+    pub search_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rerank_ms: Option<u64>,
+}
+
+/// Products of [`search`], returned before any rendering.
+#[derive(Debug)]
+pub struct SearchProducts {
+    pub query: String,
+    pub results: Vec<SearchResult>,
+    pub timings: Option<SearchTimings>,
+}
+
+fn no_database(path: &Path) -> anyhow::Error {
+    anyhow!("no demongrep database found for '{}'; run `fila index` first", path.display())
+}
+
+/// Run a semantic search and return the ranked results.
+pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchProducts> {
+    let search_root = req.path.clone().unwrap_or_else(|| PathBuf::from("."));
+    let db_paths = get_search_db_paths(Some(search_root.clone()))
+        .with_context(|| format!("could not resolve path '{}'", search_root.display()))?;
+    if db_paths.is_empty() {
+        return Err(no_database(&search_root));
+    }
+
+    let (model_type, dimensions) = resolve_index_model(&db_paths[0], req.model)?;
+
+    let total_start = Instant::now();
+    let mut embedding_service = EmbeddingService::with_model(model_type)?;
+    let embed_start = Instant::now();
+    let query_embedding = embedding_service.embed_query(&req.query)?;
+    let embed_duration = embed_start.elapsed();
+
+    let mut all_results: Vec<SearchResult> = Vec::new();
+    let mut search_duration = Duration::ZERO;
+
+    for db_path in &db_paths {
+        let db_start = Instant::now();
+        if req.sync {
+            sync_store(db_path, model_type)?;
+        }
+
+        let store = VectorStore::new(db_path, dimensions)?;
+        let retrieval_limit = if req.vector_only { req.max_results } else { 200 };
+        let vector_results = store.search(&query_embedding, retrieval_limit)?;
+
+        let fused: Vec<FusedResult> = if req.vector_only {
+            vector_only(&vector_results)
+        } else {
+            match FtsStore::open_readonly(db_path) {
+                Ok(fts) => {
+                    let fts_results = fts.search(&req.query, retrieval_limit)?;
+                    rrf_fusion(&vector_results, &fts_results, req.rrf_k)
+                }
+                Err(_) => {
+                    tracing::warn!("no FTS index at {}; falling back to vector-only", db_path.display());
+                    vector_only(&vector_results)
+                }
+            }
+        };
+
+        let chunk_id_to_result: HashMap<u32, &SearchResult> =
+            vector_results.iter().map(|r| (r.id, r)).collect();
+        let take = if req.rerank { req.rerank_top.min(fused.len()) } else { req.max_results };
+        for f in fused.iter().take(take) {
+            let mut result = match chunk_id_to_result.get(&f.chunk_id) {
+                Some(r) => (*r).clone(),
+                None => match store.get_chunk_as_result(f.chunk_id)? {
+                    Some(r) => r,
+                    None => continue,
+                },
+            };
+            result.score = f.rrf_score;
+            all_results.push(result);
+        }
+
+        search_duration += db_start.elapsed();
+    }
+
+    let results = dedupe_and_sort(all_results);
+    let (results, rerank_duration) = if req.rerank {
+        let start = Instant::now();
+        let out = neural_rerank(&req.query, results)?;
+        (out, start.elapsed())
+    } else {
+        (results, Duration::ZERO)
+    };
+
+    let results = apply_path_filter(results, req.filter_path.as_deref());
+    let results: Vec<SearchResult> = results.into_iter().take(req.max_results).collect();
+
+    let timings = with_timings.then(|| SearchTimings {
+        total_ms: total_start.elapsed().as_millis() as u64,
+        embed_ms: embed_duration.as_millis() as u64,
+        search_ms: search_duration.as_millis() as u64,
+        rerank_ms: req.rerank.then(|| rerank_duration.as_millis() as u64),
+    });
+
+    Ok(SearchProducts { query: req.query.clone(), results, timings })
+}
+
+/// Model + dimensions for an existing index: override wins, then metadata, then default.
+fn resolve_index_model(db_path: &Path, override_model: Option<ModelType>) -> Result<(ModelType, usize)> {
+    if let Some(model) = override_model {
+        return Ok((model, model.dimensions()));
+    }
+    let metadata_path = db_path.join("metadata.json");
+    if let Ok(content) = fs::read_to_string(&metadata_path) {
+        if let Ok(json) = serde_json::from_str::<serde_json::Value>(&content) {
+            if let (Some(name), Some(dims)) = (
+                json.get("model_short_name").and_then(|v| v.as_str()),
+                json.get("dimensions").and_then(|v| v.as_u64()),
+            ) {
+                if let Some(model) = ModelType::from_str(name) {
+                    return Ok((model, dims as usize));
+                }
+                tracing::warn!("unknown model '{}' in index metadata; using default", name);
+            }
+        }
+    }
+    Ok((ModelType::default(), 384))
+}
+
+/// Keep the highest-scoring result per (path, start_line, end_line); sort by score.
+fn dedupe_and_sort(results: Vec<SearchResult>) -> Vec<SearchResult> {
+    let mut seen: HashMap<(String, usize, usize), usize> = HashMap::new();
+    let mut deduped: Vec<SearchResult> = Vec::new();
+    for result in results {
+        let key = (result.path.clone(), result.start_line, result.end_line);
+        match seen.get(&key).copied() {
+            Some(idx) if result.score > deduped[idx].score => deduped[idx] = result,
+            Some(_) => {}
+            None => {
+                seen.insert(key, deduped.len());
+                deduped.push(result);
+            }
+        }
+    }
+    deduped.sort_by(|a, b| b.score.total_cmp(&a.score));
+    deduped
+}
+
+/// Neural reranking; failures degrade to the pre-rerank order rather than erroring.
+fn neural_rerank(query: &str, results: Vec<SearchResult>) -> Result<Vec<SearchResult>> {
+    if results.is_empty() {
+        return Ok(results);
+    }
+    let Ok(mut reranker) = NeuralReranker::new() else {
+        tracing::warn!("could not load reranker; keeping original order");
+        return Ok(results);
+    };
+    let documents: Vec<String> = results.iter().map(|r| r.content.clone()).collect();
+    let scores: Vec<f32> = results.iter().map(|r| r.score).collect();
+    match reranker.rerank_and_blend(query, &documents, &scores) {
+        Ok(reranked) => {
+            let mut out = Vec::with_capacity(results.len());
+            for (idx, score) in reranked {
+                let mut r = results[idx].clone();
+                r.score = score;
+                out.push(r);
+            }
+            Ok(out)
+        }
+        Err(e) => {
+            tracing::warn!("reranking failed: {e}; keeping original order");
+            Ok(results)
+        }
+    }
+}
+
+fn apply_path_filter(results: Vec<SearchResult>, filter: Option<&str>) -> Vec<SearchResult> {
+    let Some(filter) = filter else { return results };
+    let filter = filter.trim_start_matches("./");
+    results
+        .into_iter()
+        .filter(|r| r.path.trim_start_matches("./").starts_with(filter))
+        .collect()
+}
+
+/// Re-embed changed files in an existing store, mirroring `demongrep search --sync`.
+fn sync_store(db_path: &Path, model_type: ModelType) -> Result<()> {
+    let project_root = db_path.parent().unwrap_or(Path::new("."));
+
+    let walker = FileWalker::new(project_root.to_path_buf());
+    let (files, _) = walker.walk()?;
+
+    let mut embedding_service = EmbeddingService::with_model(model_type)?;
+    let mut chunker = SemanticChunker::new(100, 2000, 10);
+    let mut store = VectorStore::new(db_path, model_type.dimensions())?;
+
+    let mut changes = 0;
+    for file in &files {
+        let (needs_reindex, old_chunk_ids) = store.check_file_needs_reindex(&file.path)?;
+        if !needs_reindex {
+            continue;
+        }
+        changes += 1;
+        if !old_chunk_ids.is_empty() {
+            store.delete_chunks(&old_chunk_ids)?;
+        }
+        let Ok(source) = fs::read_to_string(&file.path) else {
+            continue;
+        };
+        let chunks = chunker.chunk_semantic(file.language, &file.path, &source)?;
+        if chunks.is_empty() {
+            store.update_file_metadata(&file.path, vec![])?;
+            continue;
+        }
+        let embedded = embedding_service.embed_chunks(chunks)?;
+        let chunk_ids = store.insert_chunks_with_ids(embedded)?;
+        store.update_file_metadata(&file.path, chunk_ids)?;
+    }
+
+    for (path, chunk_ids) in store.find_deleted_files()? {
+        changes += 1;
+        if !chunk_ids.is_empty() {
+            store.delete_chunks(&chunk_ids)?;
+        }
+        store.remove_file_metadata(Path::new(&path))?;
+    }
+
+    if changes > 0 {
+        store.build_index()?;
+        tracing::debug!("{changes} file(s) synced into {db_path:?}");
+    }
+    Ok(())
+}
+
+// ---------------------------------------------------------------------------
+// Stats
+// ---------------------------------------------------------------------------
+
+/// Products of [`stats`].
+#[derive(Debug, Serialize)]
+pub struct StatsProducts {
+    pub database_path: PathBuf,
+    pub chunks: usize,
+    pub files: usize,
+    pub indexed: bool,
+    pub dimensions: usize,
+    pub bytes: u64,
+}
+
+/// Report store statistics for the database backing `path`.
+pub async fn stats(path: Option<PathBuf>) -> Result<StatsProducts> {
+    let search_root = path.unwrap_or_else(|| PathBuf::from("."));
+    let db_paths = get_search_db_paths(Some(search_root.clone()))?;
+    let db_path = db_paths
+        .first()
+        .ok_or_else(|| no_database(&search_root))?
+        .clone();
+
+    let (_, dimensions) = resolve_index_model(&db_path, None)?;
+    let store = VectorStore::new(&db_path, dimensions)?;
+    let s = store.stats()?;
+    let bytes = dir_size(&db_path)?;
+
+    Ok(StatsProducts {
+        database_path: db_path,
+        chunks: s.total_chunks,
+        files: s.total_files,
+        indexed: s.indexed,
+        dimensions: s.dimensions,
+        bytes,
+    })
+}

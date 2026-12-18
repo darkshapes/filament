@@ -1,0 +1,199 @@
+//! brahm-backed commands: `analyze`/`arch` as a data-returning function.
+//!
+//! [`analyze`] runs the brahm pipeline and returns the products in memory; writing
+//! reports to disk is a separate, explicit [`dump`] call (via `brahm::reporting`).
+
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context, Result};
+use serde::Serialize;
+
+use brahm::analysis::run_repository_analysis;
+use brahm::architecture::{ArchitectureAnalysisBundle, ArchitectureEngine};
+use brahm::config::BrahmConfig;
+use brahm::models::RepositoryReport;
+use brahm::reporting::{
+    dispatch_architecture_reports, dispatch_reports, generate_json_report,
+    generate_markdown_report, print_terminal_report,
+};
+
+/// Inputs for [`analyze`]; mirrors `brahm`'s scan flags minus rendering concerns.
+pub struct ScanRequest {
+    /// Target repository path.
+    pub repository: PathBuf,
+    /// Explicit `brahm.toml` path; discovered from the repo when `None`.
+    pub config: Option<PathBuf>,
+    /// Extra directory/file names or glob patterns to exclude.
+    pub exclude: Vec<String>,
+    /// Skip BLAKE3 file fingerprinting.
+    pub no_hash: bool,
+    /// Follow symlinks during the scan (off by default for security).
+    pub follow_symlinks: bool,
+    /// Also run the Stage 02 deep analysis (AST, symbols, graph).
+    pub arch: bool,
+}
+
+impl ScanRequest {
+    /// A request scanning `repository` with default options.
+    pub fn new(repository: impl Into<PathBuf>) -> Self {
+        Self {
+            repository: repository.into(),
+            config: None,
+            exclude: Vec::new(),
+            no_hash: false,
+            follow_symlinks: false,
+            arch: false,
+        }
+    }
+}
+
+/// In-memory products of [`analyze`], available before any dump.
+pub struct AnalysisProducts {
+    /// Effective configuration (defaults + repo `brahm.toml` + CLI overrides).
+    pub config: BrahmConfig,
+    /// Canonical repository root the products describe.
+    pub repository: PathBuf,
+    /// Stage 01 report; always present.
+    pub report: RepositoryReport,
+    /// Stage 02 architecture bundle; present when `ScanRequest::arch` was set.
+    pub architecture: Option<ArchitectureAnalysisBundle>,
+}
+
+/// Compact machine-readable summary of [`AnalysisProducts`], for `--format json`.
+#[derive(Debug, Serialize)]
+pub struct AnalysisSummary {
+    pub repository: String,
+    pub total_files: usize,
+    pub total_bytes: u64,
+    pub languages: Vec<LanguageSummary>,
+    pub frameworks: Vec<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub architecture: Option<ArchitectureSummary>,
+}
+
+/// Per-language file/byte counts.
+#[derive(Debug, Serialize)]
+pub struct LanguageSummary {
+    pub language: String,
+    pub file_count: usize,
+    pub total_bytes: u64,
+}
+
+/// Architecture highlights for the summary.
+#[derive(Debug, Serialize)]
+pub struct ArchitectureSummary {
+    pub symbols: usize,
+    pub graph_nodes: usize,
+    pub graph_edges: usize,
+}
+
+/// Validate inputs, load configuration, and run the brahm analysis pipeline.
+///
+/// Touches no stdout and writes no files; see [`dump`] for that.
+pub async fn analyze(req: &ScanRequest) -> Result<AnalysisProducts> {
+    if !req.repository.exists() {
+        anyhow::bail!("path '{}' does not exist", req.repository.display());
+    }
+    if !req.repository.is_dir() {
+        anyhow::bail!("'{}' is not a directory; repository analysis requires one", req.repository.display());
+    }
+    let repository = req.repository.canonicalize()
+        .with_context(|| format!("could not resolve '{}'", req.repository.display()))?;
+
+    let mut config = match &req.config {
+        Some(path) => BrahmConfig::load_from_path(path)
+            .with_context(|| format!("could not load config '{}'", path.display()))?,
+        None => BrahmConfig::find_or_default(&repository).0,
+    };
+    if req.no_hash {
+        config.scanner.calculate_hashes = false;
+    }
+    if req.follow_symlinks {
+        config.scanner.follow_symlinks = true;
+    }
+    for exclude in &req.exclude {
+        if !config.scanner.exclusions.directories.contains(exclude) {
+            config.scanner.exclusions.directories.push(exclude.clone());
+        }
+    }
+
+    let report = run_repository_analysis(&repository, config.clone())?;
+    let architecture = if req.arch {
+        let bundle = ArchitectureEngine::new().analyze(&repository, &report)?;
+        Some(bundle)
+    } else {
+        None
+    };
+
+    Ok(AnalysisProducts { config, repository, report, architecture })
+}
+
+/// Where a report artifact should go: stdout or a directory on disk.
+pub enum ReportTarget<'a> {
+    /// Print to the terminal (the `text` format).
+    Stdout,
+    /// Write `brahm::reporting` artifacts into this directory.
+    Directory(&'a Path),
+}
+
+/// Render or dump products. This is the only presentation/disk-writing step.
+pub async fn dump(products: &AnalysisProducts, target: ReportTarget<'_>) -> Result<()> {
+    match target {
+        ReportTarget::Stdout => {
+            print_terminal_report(&products.report);
+            if let Some(bundle) = &products.architecture {
+                brahm::reporting::terminal::print_architecture_report(&bundle.report);
+            }
+        }
+        ReportTarget::Directory(dir) => {
+            dispatch_reports(&products.report, brahm::cli::OutputFormat::All, Some(dir))?;
+            if let Some(bundle) = &products.architecture {
+                dispatch_architecture_reports(bundle, brahm::cli::OutputFormat::All, Some(dir))?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Serialize the Stage 01 report as JSON (to stdout or `file`, `None` = stdout).
+pub async fn dump_report_json(products: &AnalysisProducts, file: Option<&Path>) -> Result<String> {
+    let json = generate_json_report(&products.report, file)?;
+    if file.is_none() {
+        println!("{json}");
+    }
+    Ok(json)
+}
+
+/// Serialize the Stage 01 report as Markdown (to stdout or `file`, `None` = stdout).
+pub async fn dump_report_markdown(products: &AnalysisProducts, file: Option<&Path>) -> Result<String> {
+    let md = generate_markdown_report(&products.report, file)?;
+    if file.is_none() {
+        println!("{md}");
+    }
+    Ok(md)
+}
+
+/// Build the compact summary used by `--format json` for `analyze`.
+pub fn summarize(products: &AnalysisProducts) -> AnalysisSummary {
+    AnalysisSummary {
+        repository: products.report.repository.name.clone(),
+        total_files: products.report.statistics.total_files,
+        total_bytes: products.report.statistics.total_bytes,
+        languages: products
+            .report
+            .languages
+            .iter()
+            .map(|l| LanguageSummary {
+                language: l.language.clone(),
+                file_count: l.file_count,
+                total_bytes: l.total_bytes,
+            })
+            .collect(),
+        frameworks: products.report.frameworks.iter().map(|f| f.name.clone()).collect(),
+        architecture: products.architecture.as_ref().map(|bundle| ArchitectureSummary {
+            symbols: bundle.symbol_index.len(),
+            graph_nodes: bundle.graph_export.summary.total_nodes,
+            graph_edges: bundle.graph_export.summary.total_edges,
+        }),
+    }
+}

@@ -1293,6 +1293,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "fila-cli"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "brahm",
+ "chrono",
+ "clap",
+ "demongrep",
+ "dirs 5.0.1",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "file-id"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"

@@ -4,10 +4,10 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.80"
 authors = ["Dharm Patel <168700406+DDharm007@users.noreply.github.com>"]
-description = "Blind Reverse-engineering & Adversarial Honeypot Mechanism — Deterministic Repository Analyzer & Code Intelligence Engine (Stages 01–02)"
+description = "Deterministic Repository Analyzer & Code Intelligence Engine (Stages 01–02)"
 license = "MIT"
 readme = "README.md"
-repository = "https://github.com/DDharm007/brahm"
+repository = "https://github.com/exdysa/DDharm007-brahm"
 
 [dependencies]
 clap = { version = "4.5", features = ["derive", "cargo"] }
@@ -47,10 +47,3 @@ path = "src/main.rs"
 [lib]
 name = "brahm"
 path = "src/lib.rs"
-
-[profile.release]
-opt-level = 3
-lto = true
-codegen-units = 1
-panic = "abort"
-strip = true
