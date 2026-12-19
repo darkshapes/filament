@@ -102,6 +102,8 @@ pub enum EdgeKind {
     Calls,
     /// An inline callback inside the source symbol calls the target.
     CallsViaCallback,
+    /// A nested helper or object method inside the source symbol calls the target.
+    CallsViaNested,
     /// Routing relationship (e.g., ApiRoute routes to Handler function).
     RoutesTo,
     /// Inheritance or interface implementation (e.g., Class inherits Class, Struct implements Interface).
@@ -117,6 +119,7 @@ impl std::fmt::Display for EdgeKind {
             EdgeKind::Imports => write!(f, "imports"),
             EdgeKind::Calls => write!(f, "calls"),
             EdgeKind::CallsViaCallback => write!(f, "calls_via_callback"),
+            EdgeKind::CallsViaNested => write!(f, "calls_via_nested"),
             EdgeKind::RoutesTo => write!(f, "routes_to"),
             EdgeKind::InheritsFrom => write!(f, "inherits_from"),
             EdgeKind::DependsOn => write!(f, "depends_on"),

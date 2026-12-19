@@ -65,7 +65,7 @@ Usage: fila [OPTIONS] <COMMAND>
 
 Commands:
   search   Search an indexed codebase using natural language
-  callers  Find callers by name, including calls in callbacks
+  callers  Find callers by name, including callbacks and nested functions
   index    Build or update the semantic index for a repository
   report   Repository report: structure, architecture graph, and index statistics
   trace    Trace blast radius / dependencies using natural-language search
@@ -86,11 +86,17 @@ fila callers validatePassword
 fila callers process_batch --path brahm/fixtures/fixture_d_mixed --format json
 ```
 
-Each result lists a definition followed by its callers, with declaration lines. In JavaScript and TypeScript, `(via callback)` marks a call inside an inline callback, such as `items.map(x => format(x))` or a JSX event handler. If the same function also calls the target directly, it appears once as a direct caller.
+Each result lists a definition and its callers with declaration lines. In JavaScript and TypeScript, the label tells you where the call appears.
 
-In JSON, look for `called_by` or `called_by_via_callback` in the caller's `relation` field. These describe where the code appears. They do not guarantee a callback runs.
+| Text label | JSON relation | Example |
+| --- | --- | --- |
+| No label | `called_by` | The function calls `save()` directly. |
+| `(via callback)` | `called_by_via_callback` | An inline callback such as `onClick={() => save()}` contains the call. |
+| `(via nested function)` | `called_by_via_nested` | A local helper referenced by the function or a method on an object it creates contains the call. |
 
-Filament matches by name. In JS/TS files with static import bindings, a bare call like `save()` only matches a function in another file if `save` is imported. Named local helpers, aliases, dynamic calls and methods on different types can still produce missing or incorrect matches.
+Each caller appears once. Direct calls take priority, followed by inline callbacks. These links show where the code lives. They do not guarantee that a helper or callback runs.
+
+Filament matches by name. In JS/TS files with static import bindings, a bare call like `save()` only matches a function in another file if `save` is imported. Aliases, dynamic calls and methods on different types can still produce missing or incorrect matches.
 
 ## Components
 

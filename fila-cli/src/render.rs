@@ -311,6 +311,7 @@ pub fn trace_json_value(products: &TraceProducts) -> Result<Value> {
 fn call_label(neighbor: &Neighbor) -> String {
     match neighbor.relation {
         "called_by_via_callback" | "calls_via_callback" => format!("{} (via callback)", neighbor.name),
+        "called_by_via_nested" | "calls_via_nested" => format!("{} (via nested function)", neighbor.name),
         _ => neighbor.name.clone(),
     }
 }

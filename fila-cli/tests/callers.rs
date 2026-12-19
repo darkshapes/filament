@@ -79,3 +79,21 @@ fn callbacks_include_imported_functions_but_skip_unrelated_names() {
     assert!(run(&["review"]).contains("(no callers found)"));
     assert!(run(&["save"]).contains("Panel (via callback)"));
 }
+
+#[test]
+fn nested_callers_have_a_distinct_relation_and_label() {
+    let _iso = hermetic::isolate();
+    let repo = tempfile::tempdir().unwrap();
+    std::fs::write(
+        repo.path().join("app.js"),
+        "function target() {}\nfunction outer() { function inner() { target() } inner() }",
+    )
+    .unwrap();
+    let result = callers(repo.path(), &["target", "--format", "json"]);
+    let doc: serde_json::Value = serde_json::from_str(&result).unwrap();
+    assert_eq!(
+        doc["definitions"][0]["callers"][0]["relation"],
+        "called_by_via_nested"
+    );
+    assert!(callers(repo.path(), &["target"]).contains("outer (via nested function)"));
+}

@@ -108,7 +108,7 @@ pub fn file_node_id(path: &str) -> String {
 pub struct Neighbor {
     /// Symbol name.
     pub name: String,
-    /// `calls` or `called_by` (optionally suffixed with `_via_callback`), or `sibling`.
+    /// `calls` or `called_by` (optionally suffixed with `_via_callback` or `_via_nested`), or `sibling`.
     pub relation: &'static str,
     /// File the neighbor is declared in, repo-relative.
     pub path: String,
@@ -120,7 +120,7 @@ pub struct Neighbor {
     pub node_id: String,
 }
 
-/// One exact name match and the functions that call it directly or via a callback.
+/// One exact name match and its callers, including callbacks and nested functions.
 #[derive(Debug, Serialize)]
 pub struct CallerDefinition {
     pub qualified_name: String,
@@ -181,9 +181,9 @@ pub struct HitContext {
     pub location: Location,
     /// Innermost symbol the hit overlaps.
     pub symbol: SymbolRef,
-    /// Symbols called directly or via a callback by the hit's symbol.
+    /// Symbols called from this symbol or its nested functions.
     pub callees: Vec<Neighbor>,
-    /// Symbols that call the hit's symbol directly or via a callback.
+    /// Callers of this symbol, including callbacks and nested functions.
     pub callers: Vec<Neighbor>,
     /// Symbols sharing the hit's parent (class/module) or file.
     pub siblings: Vec<Neighbor>,
@@ -360,7 +360,7 @@ impl JoinedIndex {
         })
     }
 
-    /// Callers (`incoming = true`) or callees of a symbol including calls inside callbacks.
+    /// Callers (`incoming = true`) or callees, preserving how each call was found.
     fn call_neighbors(&self, node_id: &str, incoming: bool) -> Vec<Neighbor> {
         let edges = if incoming {
             self.bundle.graph.incoming_edges(node_id)
@@ -375,6 +375,8 @@ impl JoinedIndex {
                 (EdgeKind::Calls, false) => "calls",
                 (EdgeKind::CallsViaCallback, true) => "called_by_via_callback",
                 (EdgeKind::CallsViaCallback, false) => "calls_via_callback",
+                (EdgeKind::CallsViaNested, true) => "called_by_via_nested",
+                (EdgeKind::CallsViaNested, false) => "calls_via_nested",
                 _ => continue,
             };
             if seen.insert(&node.id) {

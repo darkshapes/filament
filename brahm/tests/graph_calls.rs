@@ -22,6 +22,7 @@ fn calls(files: &[(&str, brahm::parser::SupportedLanguage, &str)]) -> Vec<String
             let arrow = match edge.kind {
                 EdgeKind::Calls => "->",
                 EdgeKind::CallsViaCallback => "~>",
+                EdgeKind::CallsViaNested => "=>",
                 _ => continue,
             };
             let path = target.file_path.as_ref().unwrap();
@@ -131,4 +132,76 @@ fn inline_callbacks_keep_their_owner_and_direct_calls_take_precedence() {
             "DirectFirst -> app.tsx:save",
         ]
     );
+}
+
+#[test]
+fn referenced_helpers_and_object_methods_keep_their_enclosing_caller() {
+    let edges = calls(&[(
+        "app.tsx",
+        Tsx,
+        r#"
+        function save() {}
+        function load() {}
+        function draw() {}
+        function App() {
+            const persist = () => save();
+            function submit() { persist() }
+            return <button onClick={submit} />;
+        }
+        function store() {
+            return { open() { load() }, refresh() { items.map(() => draw()) } };
+        }
+        function Mixed() {
+            function nested() { save(); draw() }
+            nested();
+            save();
+            items.map(() => draw());
+        }
+    "#,
+    )]);
+    assert_eq!(
+        edges,
+        [
+            "App => app.tsx:save",
+            "Mixed -> app.tsx:save",
+            "Mixed ~> app.tsx:draw",
+            "store => app.tsx:draw",
+            "store => app.tsx:load",
+        ]
+    );
+}
+
+#[test]
+fn generator_can_be_both_a_caller_and_a_target() {
+    let edges = calls(&[(
+        "jobs.ts",
+        TypeScript,
+        r#"
+        function read() {}
+        export async function* jobs() { yield read() }
+        function run() { return jobs() }
+    "#,
+    )]);
+    assert_eq!(edges, ["jobs -> jobs.ts:read", "run -> jobs.ts:jobs"]);
+}
+
+#[test]
+fn helpers_respect_block_scope_and_recursive_references() {
+    let edges = calls(&[(
+        "app.js",
+        JavaScript,
+        r#"
+        function used() {}
+        function unused() {}
+        function run() {
+            first();
+            function first() { second() }
+            function second() { used(); first() }
+            { function first() { unused() } }
+            function dead() { unused() }
+            function never() { dead() }
+        }
+    "#,
+    )]);
+    assert_eq!(edges, ["run => app.js:used"]);
 }

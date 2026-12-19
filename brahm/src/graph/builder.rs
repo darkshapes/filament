@@ -250,19 +250,26 @@ impl GraphBuilder {
                 continue;
             }
             let local = unique_callables(spans.values().copied());
-            let bindings = match parsed.language {
+            let js = matches!(
+                parsed.language,
                 SupportedLanguage::JavaScript
-                | SupportedLanguage::TypeScript
-                | SupportedLanguage::Tsx => imports.get(path),
-                _ => None,
-            };
+                    | SupportedLanguage::TypeScript
+                    | SupportedLanguage::Tsx
+            );
+            let bindings = if js { imports.get(path) } else { None };
+            let mut helpers = LocalHelpers::default();
             let mut calls = BTreeMap::new();
             let mut stack = vec![(parsed.root_node(), None)];
             while let Some((node, parent)) = stack.pop() {
-                // Only inline callbacks inherit their enclosing function.
-                // JS assigns arrow symbols to the enclosing variable declarator.
+                if js && parent.is_some() && node.kind() == "statement_block" {
+                    helpers.index_block(parsed, node);
+                }
                 let owner = match node.kind() {
+                    "method_definition" if node.parent().is_some_and(|p| p.kind() == "object") => {
+                        parent.map(|(sym, _)| (sym, EdgeKind::CallsViaNested))
+                    }
                     "function_declaration"
+                    | "generator_function_declaration"
                     | "function_definition"
                     | "function_item"
                     | "method_definition"
@@ -270,9 +277,17 @@ impl GraphBuilder {
                     | "constructor_declaration" => spans
                         .get(&node.byte_range())
                         .map(|&sym| (sym, EdgeKind::Calls)),
-                    "arrow_function" | "function_expression" if is_inline_callback(node) => {
-                        parent.map(|(sym, _)| (sym, EdgeKind::CallsViaCallback))
-                    }
+                    "arrow_function" | "function_expression" if is_inline_callback(node) => parent
+                        .map(|(sym, kind)| {
+                            (
+                                sym,
+                                if kind == EdgeKind::CallsViaNested {
+                                    kind
+                                } else {
+                                    EdgeKind::CallsViaCallback
+                                },
+                            )
+                        }),
                     "arrow_function" | "function_expression" => node
                         .parent()
                         .and_then(|decl| spans.get(&decl.byte_range()))
@@ -280,6 +295,15 @@ impl GraphBuilder {
                     "closure_expression" | "func_literal" | "lambda" | "lambda_expression" => None,
                     _ => parent,
                 };
+                // Local helpers are walked from references, never from declarations.
+                if js && parent.is_some() && owner.is_none() {
+                    continue;
+                }
+                if let Some((sym, _)) = owner {
+                    if let Some(body) = helpers.referenced_body(parsed, node) {
+                        stack.push((body, Some((sym, EdgeKind::CallsViaNested))));
+                    }
+                }
                 let mut cursor = node.walk();
                 stack.extend(node.named_children(&mut cursor).map(|child| (child, owner)));
 
@@ -287,23 +311,28 @@ impl GraphBuilder {
                 else {
                     continue;
                 };
+                let bare = js
+                    && node
+                        .child_by_field_name("function")
+                        .is_some_and(|f| f.kind() == "identifier");
+                if bare && helpers.lookup(name, node).is_some() {
+                    continue;
+                }
                 let Some(&Some(callee)) = local.get(name).or_else(|| global.get(name)) else {
                     continue;
                 };
                 // In ES modules, a bare call to a local binding (e.g. a React setter)
                 // must not match a same-named function in an unrelated module.
-                if callee.file_path != path
+                if bare
+                    && callee.file_path != path
                     && bindings.is_some_and(|names| !names.contains(name))
-                    && node
-                        .child_by_field_name("function")
-                        .is_some_and(|f| f.kind() == "identifier")
                 {
                     continue;
                 }
                 if caller.id != callee.id {
-                    // A direct call wins even if a callback visits the same target first.
+                    // Prefer the least indirect path regardless of traversal order.
                     let edge = calls.entry((&caller.id, &callee.id)).or_insert(kind);
-                    if kind == EdgeKind::Calls {
+                    if kind == EdgeKind::Calls || *edge == EdgeKind::CallsViaNested {
                         *edge = kind;
                     }
                 }
@@ -317,6 +346,85 @@ impl GraphBuilder {
             }
         }
         graph
+    }
+}
+
+// Index each JS block before descending so references can precede declarations.
+// Only follow used helpers, once per body, even in mutually recursive code.
+#[derive(Default)]
+struct LocalHelpers<'a> {
+    by_name: HashMap<&'a str, Vec<(Node<'a>, Node<'a>)>>,
+    visited: HashSet<usize>,
+}
+
+impl<'a> LocalHelpers<'a> {
+    fn index_block(&mut self, parsed: &'a ParsedSource, block: Node<'a>) {
+        let mut cursor = block.walk();
+        for statement in block.named_children(&mut cursor) {
+            match statement.kind() {
+                "function_declaration" | "generator_function_declaration" => {
+                    self.record(parsed, block, statement, statement);
+                }
+                "lexical_declaration" | "variable_declaration" => {
+                    let mut cursor = statement.walk();
+                    for decl in statement.named_children(&mut cursor) {
+                        if let Some(value) = decl.child_by_field_name("value") {
+                            if matches!(value.kind(), "arrow_function" | "function_expression") {
+                                self.record(parsed, block, decl, value);
+                            }
+                        }
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+
+    fn record(
+        &mut self,
+        parsed: &'a ParsedSource,
+        block: Node<'a>,
+        decl: Node<'a>,
+        function: Node<'a>,
+    ) {
+        if let (Some(name), Some(body)) = (
+            decl.child_by_field_name("name"),
+            function.child_by_field_name("body"),
+        ) {
+            self.by_name
+                .entry(parsed.node_text(&name))
+                .or_default()
+                .push((block, body));
+        }
+    }
+
+    fn lookup(&self, name: &str, site: Node<'a>) -> Option<Node<'a>> {
+        self.by_name
+            .get(name)?
+            .iter()
+            .rev()
+            .find(|(block, _)| block.byte_range().contains(&site.start_byte()))
+            .map(|(_, body)| *body)
+    }
+
+    fn referenced_body(&mut self, parsed: &ParsedSource, node: Node<'a>) -> Option<Node<'a>> {
+        if self.by_name.is_empty()
+            || !matches!(node.kind(), "identifier" | "shorthand_property_identifier")
+        {
+            return None;
+        }
+        let body = self.lookup(parsed.node_text(&node), node)?;
+        let parent = node.parent()?;
+        if parent.child_by_field_name("name") == Some(node)
+            || matches!(
+                parent.kind(),
+                "formal_parameters" | "required_parameter" | "optional_parameter"
+            )
+            || parent.child_by_field_name("parameter") == Some(node)
+        {
+            return None;
+        }
+        self.visited.insert(body.id()).then_some(body)
     }
 }
 
