@@ -9,10 +9,14 @@ use heed::{Database, EnvOpenOptions};
 use rand::rngs::StdRng;
 use rand::SeedableRng;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
+
+/// Schema version of the on-disk store. Bumped to 2 when content hashing
+/// moved from raw SHA-256 to `fila-hash` domain-separated BLAKE3; stores
+/// with a lower version carry incompatible digests and must be re-indexed.
+pub const SCHEMA_VERSION: u32 = 2;
 
 /// Chunk metadata stored in the database
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -37,7 +41,7 @@ pub struct ChunkMetadata {
 /// File metadata for incremental indexing
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileMeta {
-    /// SHA256 hash of file content
+    /// Content fingerprint (`fila:file:v1:` BLAKE3 digest, see `fila-hash`)
     pub hash: String,
     /// File modification time (for quick change detection)
     pub mtime: u64,
@@ -60,6 +64,17 @@ pub struct DbMetadata {
     pub last_full_index: Option<u64>,
     /// Version for format compatibility
     pub version: u32,
+}
+
+impl DbMetadata {
+    fn current(model_name: &str, dimensions: usize) -> Self {
+        Self {
+            model_name: model_name.to_string(),
+            dimensions,
+            last_full_index: None,
+            version: SCHEMA_VERSION,
+        }
+    }
 }
 
 impl ChunkMetadata {
@@ -507,14 +522,6 @@ pub struct StoreStats {
 impl VectorStore {
     // ========== File Metadata Methods for Incremental Indexing ==========
 
-    /// Compute SHA256 hash of file content
-    fn compute_file_hash(path: &Path) -> Result<String> {
-        let content = std::fs::read(path)?;
-        let mut hasher = Sha256::new();
-        hasher.update(&content);
-        Ok(format!("{:x}", hasher.finalize()))
-    }
-
     /// Get file modification time as unix timestamp
     fn get_file_mtime(path: &Path) -> Result<u64> {
         let metadata = std::fs::metadata(path)?;
@@ -540,7 +547,7 @@ impl VectorStore {
             }
 
             // Mtime changed - compute hash to be sure
-            let current_hash = Self::compute_file_hash(path)?;
+            let current_hash = crate::cache::FileMetaStore::compute_hash(path)?;
             if meta.hash == current_hash {
                 // Content same, just mtime changed (e.g., touch)
                 return Ok((false, vec![]));
@@ -557,7 +564,7 @@ impl VectorStore {
     /// Update metadata for a file after indexing
     pub fn update_file_metadata(&mut self, path: &Path, chunk_ids: Vec<u32>) -> Result<()> {
         let path_str = path.to_string_lossy().to_string();
-        let hash = Self::compute_file_hash(path)?;
+        let hash = crate::cache::FileMetaStore::compute_hash(path)?;
         let mtime = Self::get_file_mtime(path)?;
         let size = std::fs::metadata(path)?.len();
 
@@ -615,34 +622,19 @@ impl VectorStore {
             // Check if model changed
             if meta.model_name != model_name || meta.dimensions != dimensions {
                 // Model changed - return new metadata (caller should handle re-index)
-                Ok(DbMetadata {
-                    model_name: model_name.to_string(),
-                    dimensions,
-                    last_full_index: None,
-                    version: 1,
-                })
+                Ok(DbMetadata::current(model_name, dimensions))
             } else {
                 Ok(meta)
             }
         } else {
             // New database
-            Ok(DbMetadata {
-                model_name: model_name.to_string(),
-                dimensions,
-                last_full_index: None,
-                version: 1,
-            })
+            Ok(DbMetadata::current(model_name, dimensions))
         }
     }
 
     /// Save database metadata
     pub fn save_db_metadata(&mut self, model_name: &str, dimensions: usize, mark_full_index: bool) -> Result<()> {
-        let mut meta = DbMetadata {
-            model_name: model_name.to_string(),
-            dimensions,
-            last_full_index: None,
-            version: 1,
-        };
+        let mut meta = DbMetadata::current(model_name, dimensions);
 
         if mark_full_index {
             meta.last_full_index = Some(

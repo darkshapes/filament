@@ -1,6 +1,5 @@
 use anyhow::{anyhow, Result};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
@@ -9,7 +8,7 @@ use std::time::SystemTime;
 /// Metadata for a single indexed file
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileMeta {
-    /// SHA256 hash of file content
+    /// Content fingerprint (`fila:file:v1:` BLAKE3 digest, see `fila-hash`)
     pub hash: String,
     /// File modification time (for quick change detection)
     pub mtime: u64,
@@ -42,7 +41,10 @@ pub struct FileMetaStore {
 }
 
 impl FileMetaStore {
-    const CURRENT_VERSION: u32 = 1;
+    /// v2: hashes switched from raw SHA-256 to `fila-hash` domain-separated
+    /// BLAKE3 (`fila:file:v1:`); older digests are incompatible and the store
+    /// is reset on load.
+    const CURRENT_VERSION: u32 = 2;
     const FILENAME: &'static str = "file_meta.json";
 
     /// Create a new empty store
@@ -65,6 +67,16 @@ impl FileMetaStore {
             let mut store: FileMetaStore = serde_json::from_str(&content)
                 .map_err(|e| anyhow!("Failed to parse file metadata: {}", e))?;
 
+            // Version bump: stored hashes predate the current scheme, so the
+            // whole store (including the LMDB side, which keys off these
+            // records) must be discarded. Wipe the directory and start fresh.
+            if store.version < Self::CURRENT_VERSION {
+                println!("⟁  Metadata format v{} -> v{}, full re-index required",
+                    store.version, Self::CURRENT_VERSION);
+                let _ = fs::remove_dir_all(db_path);
+                return Ok(Self::new(model_name.to_string(), dimensions));
+            }
+
             // Check if model changed - if so, invalidate everything
             if store.model_name != model_name || store.dimensions != dimensions {
                 println!("⟁  Model changed ({} -> {}), full re-index required",
@@ -86,12 +98,10 @@ impl FileMetaStore {
         Ok(())
     }
 
-    /// Compute SHA256 hash of file content
+    /// Streaming content fingerprint (`fila:file:v1:` domain, BLAKE3 via
+    /// `fila-hash`). Never loads the whole file into memory.
     pub fn compute_hash(path: &Path) -> Result<String> {
-        let content = fs::read(path)?;
-        let mut hasher = Sha256::new();
-        hasher.update(&content);
-        Ok(format!("{:x}", hasher.finalize()))
+        Ok(fila_hash::hash_file("fila:file:v1:", path)?)
     }
 
     /// Get file modification time as unix timestamp
@@ -251,5 +261,50 @@ mod tests {
         store.save(db_path).unwrap();
         let loaded = FileMetaStore::load_or_create(db_path, "test-model", 384).unwrap();
         assert_eq!(loaded.files.len(), 1);
+    }
+
+    #[test]
+    fn test_legacy_version_store_is_reset() {
+        let dir = tempdir().unwrap();
+        let db_path = dir.path();
+
+        // Simulate a v1 store on disk (pre-`fila-hash` SHA-256 digests).
+        let legacy = serde_json::json!({
+            "files": {
+                "/some/file.txt": {
+                    "hash": "a".repeat(64),
+                    "mtime": 1,
+                    "size": 10,
+                    "chunk_count": 1,
+                    "chunk_ids": [1]
+                }
+            },
+            "model_name": "test-model",
+            "dimensions": 384,
+            "last_full_index": null,
+            "version": 1
+        });
+        fs::create_dir_all(db_path).unwrap();
+        fs::write(
+            db_path.join(FileMetaStore::FILENAME),
+            serde_json::to_string(&legacy).unwrap(),
+        )
+        .unwrap();
+
+        let loaded = FileMetaStore::load_or_create(db_path, "test-model", 384).unwrap();
+        assert!(loaded.files.is_empty(), "legacy store must be discarded");
+        assert_eq!(loaded.version, FileMetaStore::CURRENT_VERSION);
+    }
+
+    #[test]
+    fn test_compute_hash_matches_fila_hash() {
+        let dir = tempdir().unwrap();
+        let file = dir.path().join("f.txt");
+        fs::write(&file, "hello fila-hash").unwrap();
+
+        assert_eq!(
+            FileMetaStore::compute_hash(&file).unwrap(),
+            fila_hash::hash_file("fila:file:v1:", &file).unwrap()
+        );
     }
 }

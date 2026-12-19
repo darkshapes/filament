@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// Cache for embeddings keyed by chunk hash
 ///
 /// Uses DashMap for concurrent access without locks.
-/// Chunks are identified by their SHA-256 content hash.
+/// Chunks are identified by their content hash (see `Chunk::compute_hash`).
 pub struct EmbeddingCache {
     cache: DashMap<String, Vec<f32>>,
     hits: AtomicUsize,

@@ -1,6 +1,6 @@
 # Plan: `fila-hash` — one fingerprinting scheme for the whole workspace
 
-Status: **in progress** — Stages 1–2 complete (`fila-hash` crate created; brahm migrated to it).
+Status: **in progress** — Stages 1–3 complete (`fila-hash` crate created; brahm and dgrep content hashing migrated).
 
 ## Goal
 
@@ -29,19 +29,19 @@ Truncation (e.g. `sym_` + 16 chars) stays at the call site in brahm.
 
 Domain tags:
 
-| Tag | Used by | Replaces |
-|---|---|---|
-| `fila:file:v1:` | brahm file integrity, dgrep incremental-index meta | brahm raw BLAKE3; dgrep `FileMetaStore::compute_hash` (SHA-256) |
-| `fila:chunk:v1:` | dgrep chunk dedup / embedding cache / chunk metadata | dgrep `Chunk::compute_hash` (SHA-256) |
-| `fila:sym:v1:` | brahm symbol IDs | brahm `generate_symbol_id` inline BLAKE3 |
-| `fila:store:v1:` | dgrep `paths::global_db_path` directory name | `DefaultHasher` over canonical repo path |
+| Tag              | Used by                                              | Replaces                                                        |
+| ---------------- | ---------------------------------------------------- | --------------------------------------------------------------- |
+| `fila:file:v1:`  | brahm file integrity, dgrep incremental-index meta   | brahm raw BLAKE3; dgrep `FileMetaStore::compute_hash` (SHA-256) |
+| `fila:chunk:v1:` | dgrep chunk dedup / embedding cache / chunk metadata | dgrep `Chunk::compute_hash` (SHA-256)                           |
+| `fila:sym:v1:`   | brahm symbol IDs                                     | brahm `generate_symbol_id` inline BLAKE3                        |
+| `fila:store:v1:` | dgrep `paths::global_db_path` directory name         | `DefaultHasher` over canonical repo path                        |
 
 ## Out of scope / kept as-is
 
 - brahm's policy layer (credential-file skip list, symlink skip, max-size quota) stays in
   `brahm/src/analysis/hasher.rs`; `fila-hash` only hashes.
 - The duplicated reindex logic (`FileMetaStore::check_file` vs `VectorStore::check_file_needs_reindex`)
-  is *adjacent* duplication; unifying it is a follow-up, not part of this plan.
+  is _adjacent_ duplication; unifying it is a follow-up, not part of this plan.
 - `fila-cli` gets no hashing logic of its own; it consumes `dgrep::paths` (and therefore benefits
   automatically from the store-hash change).
 
@@ -49,12 +49,12 @@ Domain tags:
 
 ## Stage 1: Create the `fila-hash` crate
 
-| # | Step | Lines | Done % |
-|---|------|-------|--------|
-| 1.1 | Add `fila-hash` to workspace `members` | `Cargo.toml:2` | 100% |
-| 1.2 | Create `fila-hash/Cargo.toml` with `blake3 = "1.5"` (same version brahm pins); no other deps | `fila-hash/Cargo.toml` | 100% |
-| 1.3 | Implement `hash_bytes`, `hash_file`, `path_id` per API above; `hash_file` uses the streaming loop from `brahm/src/analysis/hasher.rs:16-31` | `fila-hash/src/lib.rs` | 100% |
-| 1.4 | Tests in `fila-hash/tests/`: known vector, streaming-vs-oneshot equivalence (incl. multi-chunk file), domain separation (`fila:file:v1:x` ≠ `fila:chunk:v1:x` for same bytes), path normalization (Windows/Unix separators hash identically), determinism across repeated calls | `fila-hash/tests/integration.rs`, `fila-hash/src/lib.rs` (unit tests) | 100% |
+| #   | Step                                                                                                                                                                                                                                                                            | Lines                                                                 | Done % |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------ |
+| 1.1 | Add `fila-hash` to workspace `members`                                                                                                                                                                                                                                          | `Cargo.toml:2`                                                        | 100%   |
+| 1.2 | Create `fila-hash/Cargo.toml` with `blake3 = "1.5"` (same version brahm pins); no other deps                                                                                                                                                                                    | `fila-hash/Cargo.toml`                                                | 100%   |
+| 1.3 | Implement `hash_bytes`, `hash_file`, `path_id` per API above; `hash_file` uses the streaming loop from `brahm/src/analysis/hasher.rs:16-31`                                                                                                                                     | `fila-hash/src/lib.rs`                                                | 100%   |
+| 1.4 | Tests in `fila-hash/tests/`: known vector, streaming-vs-oneshot equivalence (incl. multi-chunk file), domain separation (`fila:file:v1:x` ≠ `fila:chunk:v1:x` for same bytes), path normalization (Windows/Unix separators hash identically), determinism across repeated calls | `fila-hash/tests/integration.rs`, `fila-hash/src/lib.rs` (unit tests) | 100%   |
 
 **Stage complete when:** `[x]` `cargo test -p fila-hash` passes (16 tests) and `cargo build --workspace` succeeds.
 
@@ -72,14 +72,14 @@ Implementation notes:
 
 ## Stage 2: Migrate brahm to `fila-hash`
 
-| # | Step | Lines | Done % |
-|---|------|-------|--------|
-| 2.1 | Add `fila-hash` dependency | `brahm/Cargo.toml:19` (replaced direct `blake3` dep) | 100% |
-| 2.2 | `compute_file_hash` → delegate to `fila_hash::hash_file("fila:file:v1:", path)`; keep the streaming skip/quota policy unchanged | `brahm/src/analysis/hasher.rs` | 100% |
-| 2.3 | `generate_symbol_id` → delegate to `fila_hash::hash_bytes` with `fila:sym:v1:`; kept `sym_` prefix + 16-char truncation and the local `\`→`/` normalization at the call site (relative source paths, so unconditional normalization is safe here — unlike `path_id`) | `brahm/src/symbols/id.rs` | 100% |
-| 2.4 | Rename `FileEntry.hash_blake3` → `content_hash` so the field stops encoding the algorithm; updated all writers/readers | `brahm/src/models/mod.rs`, `brahm/src/scanner/engine.rs`, `brahm/src/analysis/hasher.rs`, `brahm/tests/milestone05_analysis.rs`, `brahm/tests/milestone07_verification.rs` | 100% |
-| 2.5 | Update user-facing docs that name BLAKE3 explicitly (BLAKE3 remains the algorithm, so "BLAKE3 attestation" wording and report footer stay accurate; README dependency list now names `fila-hash`) | `brahm/README.md:48` | 100% |
-| 2.6 | Update brahm tests for the new field name (hash values change vs. raw BLAKE3 / old `brahm:sym:v1:` domain; no persisted brahm data is affected, no vectors needed re-recording — tests assert determinism/length, not values) | `brahm/src/analysis/hasher.rs`, `brahm/src/symbols/id.rs` | 100% |
+| #   | Step                                                                                                                                                                                                                                                                 | Lines                                                                                                                                                                      | Done % |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| 2.1 | Add `fila-hash` dependency                                                                                                                                                                                                                                           | `brahm/Cargo.toml:19` (replaced direct `blake3` dep)                                                                                                                       | 100%   |
+| 2.2 | `compute_file_hash` → delegate to `fila_hash::hash_file("fila:file:v1:", path)`; keep the streaming skip/quota policy unchanged                                                                                                                                      | `brahm/src/analysis/hasher.rs`                                                                                                                                             | 100%   |
+| 2.3 | `generate_symbol_id` → delegate to `fila_hash::hash_bytes` with `fila:sym:v1:`; kept `sym_` prefix + 16-char truncation and the local `\`→`/` normalization at the call site (relative source paths, so unconditional normalization is safe here — unlike `path_id`) | `brahm/src/symbols/id.rs`                                                                                                                                                  | 100%   |
+| 2.4 | Rename `FileEntry.hash_blake3` → `content_hash` so the field stops encoding the algorithm; updated all writers/readers                                                                                                                                               | `brahm/src/models/mod.rs`, `brahm/src/scanner/engine.rs`, `brahm/src/analysis/hasher.rs`, `brahm/tests/milestone05_analysis.rs`, `brahm/tests/milestone07_verification.rs` | 100%   |
+| 2.5 | Update user-facing docs that name BLAKE3 explicitly (BLAKE3 remains the algorithm, so "BLAKE3 attestation" wording and report footer stay accurate; README dependency list now names `fila-hash`)                                                                    | `brahm/README.md:48`                                                                                                                                                       | 100%   |
+| 2.6 | Update brahm tests for the new field name (hash values change vs. raw BLAKE3 / old `brahm:sym:v1:` domain; no persisted brahm data is affected, no vectors needed re-recording — tests assert determinism/length, not values)                                        | `brahm/src/analysis/hasher.rs`, `brahm/src/symbols/id.rs`                                                                                                                  | 100%   |
 
 **Stage complete when:** `[x]` `cargo test -p brahm` passes (all suites); `brahm scan` on `fixtures/fixture_a_react` produces a JSON report with `content_hash` populated (7/7 files, 64-char hex, no stale `hash_blake3` key).
 
@@ -96,29 +96,38 @@ Implementation notes:
 
 ## Stage 3: Migrate dgrep to `fila-hash` (content hashing)
 
-| # | Step | Lines | Done % |
-|---|------|-------|--------|
-| 3.1 | Add `fila-hash` dependency; remove direct `sha2` dep | `dgrep/Cargo.toml:78` | 0% |
-| 3.2 | `FileMetaStore::compute_hash` → `fila_hash::hash_file("fila:file:v1:", path)` (also fixes the whole-file `fs::read`) | `dgrep/src/cache/file_meta.rs:89-95` | 0% |
-| 3.3 | Delete the duplicate `VectorStore::compute_file_hash`; have `check_file_needs_reindex`/`update_file` call `fila-hash` (or better, call into `FileMetaStore`'s helper once — minimal change here) | `dgrep/src/vectordb/store.rs:510-516`, call sites at `:543-544`, `:560` | 0% |
-| 3.4 | `Chunk::compute_hash` → `fila_hash::hash_bytes("fila:chunk:v1:", content.as_bytes())` | `dgrep/src/chunker/mod.rs:96-101` | 0% |
-| 3.5 | Bump `FileMetaStore::CURRENT_VERSION` 1 → 2; on load, if stored version < 2, reset the store (mirror the existing model-change invalidation path) so all SHA-256 digests in `file_meta.json` are discarded | `dgrep/src/cache/file_meta.rs:45`, `:60-79` | 0% |
-| 3.6 | LMDB chunk records carry old SHA-256 chunk hashes; since 3.5 forces a full reindex anyway, verify the reindex path rewrites chunk hashes and the embedding cache keys are rebuilt (`EmbeddingCache` is keyed by `chunk.hash`, so a full reindex repopulates it; confirm no stale-key hits can survive a version bump) | `dgrep/src/vectordb/store.rs:80`, `:286`, `:454`; `dgrep/src/embed/cache.rs:29,40,51` | 0% |
-| 3.7 | Update dgrep tests that assert hash behavior (dedup, cache hits, reindex) | `dgrep/src/chunker/dedup.rs`, `dgrep/src/embed/cache.rs:335-353`, `dgrep/src/cache/file_meta.rs:219-254` | 0% |
+| #   | Step                                                                                                                                                                                                                                                            | Lines                                                                                   | Done % |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------ |
+| 3.1 | Add `fila-hash` dependency; remove direct `sha2` dep                                                                                                                                                                                                            | `dgrep/Cargo.toml`                                                                      | 100%   |
+| 3.2 | `FileMetaStore::compute_hash` → `fila_hash::hash_file("fila:file:v1:", path)` (also fixes the whole-file `fs::read`)                                                                                                                                            | `dgrep/src/cache/file_meta.rs`                                                          | 100%   |
+| 3.3 | Deleted the duplicate `VectorStore::compute_file_hash`; `check_file_needs_reindex`/`update_file_metadata` now call `FileMetaStore::compute_hash`                                                                                                                | `dgrep/src/vectordb/store.rs`                                                           | 100%   |
+| 3.4 | `Chunk::compute_hash` → `fila_hash::hash_bytes("fila:chunk:v1:", content.as_bytes())`                                                                                                                                                                           | `dgrep/src/chunker/mod.rs`                                                              | 100%   |
+| 3.5 | Bumped `FileMetaStore::CURRENT_VERSION` 1 → 2; on load, if stored version < 2, wipe the db directory and start fresh. Added matching `SCHEMA_VERSION` gate in the index flow (`index/mod.rs`) since the CLI indexer uses LMDB `DbMetadata`, not `FileMetaStore` | `dgrep/src/cache/file_meta.rs`, `dgrep/src/vectordb/store.rs`, `dgrep/src/index/mod.rs` | 100%   |
+| 3.6 | Verified: full reindex rewrites chunk hashes; `EmbeddingCache` (embed/cache.rs) is in-memory only (DashMap, no persistence) so no stale keys survive a version bump. The `cache/mod.rs` `EmbeddingCache` is unused dead code (out of scope)                     | `dgrep/src/vectordb/store.rs`, `dgrep/src/embed/cache.rs`                               | 100%   |
+| 3.7 | Existing dedup/cache/reindex tests are hash-agnostic (assert equality/dedup behavior, not values) and pass unchanged; added `test_legacy_version_store_is_reset` and `test_compute_hash_matches_fila_hash`                                                      | `dgrep/src/cache/file_meta.rs`                                                          | 100%   |
 
-**Stage complete when:** `[ ]` `cargo test -p dgrep` passes; indexing a repo twice skips unchanged files (mtime fast-path + hash confirmation); modifying a file triggers reindex and old chunk deletion.
+**Stage complete when:** `[x]` `cargo test -p demongrep` — 99 pass, 6 fail. The 6 failures are pre-existing LMDB/`heed` sandbox restrictions (`Operation not permitted` on shm), verified identical on the clean tree via `git stash`; not caused by this stage. Full reindex-on-version-bump path implemented and unit-tested at the `FileMetaStore` level; end-to-end reindex exercise requires a non-sandboxed machine (LMDB unavailable here).
+
+Implementation notes:
+
+- The index CLI flow (`index/mod.rs`) keys off LMDB `DbMetadata.version`, not `FileMetaStore`,
+  so the version gate was added in both places: `FileMetaStore::load_or_create` wipes the dir for
+  the server/search flows, and `index()` wipes + forces full reindex for the CLI flow.
+- `VectorStore::compute_file_hash` deleted; both call sites delegate to `FileMetaStore::compute_hash`
+  (the plan's minimal-change option), keeping one file-hashing implementation per crate.
+- `sha2` is fully gone from dgrep (`cargo tree -i sha2` matches nothing; lockfile has no `sha2`).
 
 ---
 
 ## Stage 4: Migrate dgrep store path hash (`DefaultHasher` removal)
 
-| # | Step | Lines | Done % |
-|---|------|-------|--------|
-| 4.1 | `global_db_path` → `paths::global_db_path` returns `<stores_root>/<fila_hash::path_id("fila:store:v1:", canonical(repo))>` (first 16 hex chars of the digest keep directory names compact) | `dgrep/src/paths.rs:61-65` | 0% |
-| 4.2 | Migration: in `index/mod.rs`, if the new-hash directory is absent, look for an existing store under the old scheme name; if found, rename it (cheap, avoids reindex); otherwise create fresh | `dgrep/src/index/mod.rs:21-22`, `:49` | 0% |
-| 4.3 | Update module docs that describe the `DefaultHasher` scheme and its stability caveat | `dgrep/src/paths.rs:13-16` | 0% |
-| 4.4 | Update `paths.rs` tests (the `global_db_path_hash_matches_dgrep_scheme` test reproduces the old scheme inline; replace with a `fila-hash` known vector); delete the root-level scratch file `dgrep/test_hash.rs` | `dgrep/src/paths.rs:157-166`, `dgrep/test_hash.rs` | 0% |
-| 4.5 | Verify `fila-cli` still works with the new store layout (it relies on `paths.rs` being the single source of truth; no changes expected beyond a smoke test) | `fila-cli/src/` (grep for `global_db_path` consumers) | 0% |
+| #   | Step                                                                                                                                                                                                             | Lines                                                 | Done % |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------ |
+| 4.1 | `global_db_path` → `paths::global_db_path` returns `<stores_root>/<fila_hash::path_id("fila:store:v1:", canonical(repo))>` (first 16 hex chars of the digest keep directory names compact)                       | `dgrep/src/paths.rs:61-65`                            | 0%     |
+| 4.2 | Migration: in `index/mod.rs`, if the new-hash directory is absent, look for an existing store under the old scheme name; if found, rename it (cheap, avoids reindex); otherwise create fresh                     | `dgrep/src/index/mod.rs:21-22`, `:49`                 | 0%     |
+| 4.3 | Update module docs that describe the `DefaultHasher` scheme and its stability caveat                                                                                                                             | `dgrep/src/paths.rs:13-16`                            | 0%     |
+| 4.4 | Update `paths.rs` tests (the `global_db_path_hash_matches_dgrep_scheme` test reproduces the old scheme inline; replace with a `fila-hash` known vector); delete the root-level scratch file `dgrep/test_hash.rs` | `dgrep/src/paths.rs:157-166`, `dgrep/test_hash.rs`    | 0%     |
+| 4.5 | Verify `fila-cli` still works with the new store layout (it relies on `paths.rs` being the single source of truth; no changes expected beyond a smoke test)                                                      | `fila-cli/src/` (grep for `global_db_path` consumers) | 0%     |
 
 **Stage complete when:** `[ ]` `cargo test -p dgrep` and `cargo test -p fila-cli` pass; an existing global store created with the old scheme is picked up after the rename migration (manual test on a machine with a pre-existing `~/.config/fila/stores`).
 
@@ -126,12 +135,12 @@ Implementation notes:
 
 ## Stage 5: Cross-crate consistency and cleanup
 
-| # | Step | Lines | Done % |
-|---|------|-------|--------|
-| 5.1 | Cross-crate test: same file content hashed via brahm and dgrep paths yields the identical `fila:file:v1:` fingerprint (integration test in `fila-hash/tests/`) | — | 0% |
-| 5.2 | Remove now-unused `blake3`/`sha2` direct dependencies from brahm/dgrep manifests (keep only where genuinely needed elsewhere; audit with `cargo tree`) | `brahm/Cargo.toml:19`, `dgrep/Cargo.toml:78` | 0% |
-| 5.3 | Update both READMEs to describe the single scheme and the `fila-hash` crate | `brahm/README.md:48`, `dgrep/README.md` | 0% |
-| 5.4 | Full workspace verification: `cargo build --workspace && cargo test --workspace && cargo clippy --workspace` | — | 0% |
+| #   | Step                                                                                                                                                           | Lines                                        | Done % |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------ |
+| 5.1 | Cross-crate test: same file content hashed via brahm and dgrep paths yields the identical `fila:file:v1:` fingerprint (integration test in `fila-hash/tests/`) | —                                            | 0%     |
+| 5.2 | Remove now-unused `blake3`/`sha2` direct dependencies from brahm/dgrep manifests (keep only where genuinely needed elsewhere; audit with `cargo tree`)         | `brahm/Cargo.toml:19`, `dgrep/Cargo.toml:78` | 0%     |
+| 5.3 | Update both READMEs to describe the single scheme and the `fila-hash` crate                                                                                    | `brahm/README.md:48`, `dgrep/README.md`      | 0%     |
+| 5.4 | Full workspace verification: `cargo build --workspace && cargo test --workspace && cargo clippy --workspace`                                                   | —                                            | 0%     |
 
 **Stage complete when:** `[ ]` all workspace tests/clippy pass and `cargo tree` shows `blake3` only under `fila-hash`.
 

@@ -10,7 +10,7 @@ use crate::database::DatabaseManager;
 use crate::embed::{EmbeddingService, ModelType};
 use crate::file::FileWalker;
 use crate::fts::FtsStore;
-use crate::vectordb::VectorStore;
+use crate::vectordb::{VectorStore, SCHEMA_VERSION};
 
 /// Get the database path for indexing
 fn get_index_db_path(path: Option<PathBuf>, global: bool) -> Result<PathBuf> {
@@ -235,7 +235,7 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     }
 
     // Check if this is incremental or full index
-    let is_incremental = db_path.exists();
+    let mut is_incremental = db_path.exists();
 
     if is_incremental {
         println!("⧖ Mode: Incremental (updating existing database)");
@@ -279,6 +279,17 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
             println!("   New: {} ({} dims)", model_type.name(), model_type.dimensions());
             println!("\n   Run {} first", "demongrep clear".bright_cyan());
             return Err(anyhow::anyhow!("Model mismatch - clear database first"));
+        }
+        if db_meta.version < SCHEMA_VERSION {
+            // Legacy hash scheme (pre-`fila-hash`): stored digests are
+            // incompatible, so discard the whole store and re-index from
+            // scratch rather than guessing which records are stale.
+            println!("\n{}", format!("⟁  Database schema v{} -> v{}, full re-index required.",
+                db_meta.version, SCHEMA_VERSION).yellow());
+            drop(store);
+            std::fs::remove_dir_all(&db_path)?;
+            store = VectorStore::new(&db_path, model_type.dimensions())?;
+            is_incremental = false;
         }
     }
 

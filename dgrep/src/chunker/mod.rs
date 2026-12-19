@@ -1,5 +1,4 @@
 use anyhow::Result;
-use sha2::{Digest, Sha256};
 use std::path::Path;
 
 mod grammar;
@@ -93,11 +92,10 @@ impl Chunk {
         }
     }
 
-    /// Compute SHA-256 hash of content for deduplication
+    /// Compute the content fingerprint for deduplication
+    /// (`fila:chunk:v1:` domain, BLAKE3 via `fila-hash`)
     pub fn compute_hash(content: &str) -> String {
-        let mut hasher = Sha256::new();
-        hasher.update(content.as_bytes());
-        format!("{:x}", hasher.finalize())
+        fila_hash::hash_bytes("fila:chunk:v1:", content.as_bytes())
     }
 
     /// Check if this chunk is likely a duplicate based on hash

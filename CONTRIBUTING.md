@@ -57,9 +57,9 @@ high
 - ~~brahm binary and dgrep binary should not publish alongside `fila`~~ (done: both binaries are gated behind the `bin` feature)
 - consolidate all file fingerprint hash to BLAKE3 standard used in `brahm` through new `fila-hash` crate
 - Deduplicate reindex logic (`FileMetaStore::check_file` vs `VectorStore::check_file_needs_reindex`)
+- merge shared deps into fila-core where possible
 - trim brahm- reports, fixtures, docker, clap? cli?
 - trim dgrep- benchmarks, examples, mcp, insecure http server thing, `RUST_LOG` ? clap? cli?
-- merge deps into fila-core where possible
 - agent SKILL.md file instruct `fila` command usage
 - collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
 - Move configuration/environment options to ~/.config/fila/filament.toml
