@@ -21,6 +21,7 @@ fn get_index_db_path(path: Option<PathBuf>, global: bool) -> Result<PathBuf> {
         // Global mode: shared store root, one directory per canonical repo hash
         let db_path = paths::global_db_path(&canonical_path);
         std::fs::create_dir_all(paths::global_stores_root())?;
+        migrate_legacy_global_store(canonical_path.as_path(), db_path.as_path());
 
         // Save project mapping for later reference
         save_project_mapping(&canonical_path, &db_path)?;
@@ -29,6 +30,61 @@ fn get_index_db_path(path: Option<PathBuf>, global: bool) -> Result<PathBuf> {
     } else {
         // Local mode: use project directory
         Ok(crate::paths::local_db_path(&canonical_path))
+    }
+}
+
+/// Test entry point: run the legacy-store migration for `canonical_repo`.
+#[doc(hidden)]
+pub fn migrate_legacy_global_store_for_test(canonical_repo: &Path) {
+    let db_path = paths::global_db_path(canonical_repo);
+    let _ = std::fs::create_dir_all(paths::global_stores_root());
+    migrate_legacy_global_store(canonical_repo, &db_path);
+}
+
+/// Rename a global store created under the pre-`fila-hash` directory naming
+/// scheme to the current name. The old scheme hashed the canonical repo path
+/// with `DefaultHasher` (unstable across Rust versions), so its directory can
+/// only be identified via the mapping file; when the old directory cannot be
+/// found, the fresh store at `new_path` is simply created by the caller.
+fn migrate_legacy_global_store(canonical_repo: &Path, new_path: &Path) {
+    if new_path.exists() {
+        return;
+    }
+
+    let Ok(content) = std::fs::read_to_string(paths::mapping_file()) else {
+        return;
+    };
+    let Ok(mappings) = serde_json::from_str::<std::collections::HashMap<String, String>>(&content)
+    else {
+        return;
+    };
+
+    // The mapping is keyed by repo path; match on the canonicalized form.
+    let legacy = mappings
+        .get(&canonical_repo.to_string_lossy().to_string())
+        .map(PathBuf::from);
+    let Some(legacy) = legacy else { return };
+
+    // Never adopt a path outside the stores root, and never adopt the
+    // current-scheme path itself.
+    let under_stores_root = legacy
+        .parent()
+        .is_some_and(|parent| parent == paths::global_stores_root());
+    if !under_stores_root || legacy == new_path || !legacy.exists() {
+        return;
+    }
+
+    match std::fs::rename(&legacy, new_path) {
+        Ok(()) => println!(
+            "{} Migrated global store {} -> {} (store-hash scheme update)",
+            "⧖".bright_cyan(),
+            legacy.display(),
+            new_path.display()
+        ),
+        Err(e) => eprintln!(
+            "{}",
+            format!("⟁  Warning: could not migrate legacy store {}: {}", legacy.display(), e).yellow()
+        ),
     }
 }
 

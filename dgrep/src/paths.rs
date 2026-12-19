@@ -10,17 +10,22 @@
 //! | Model cache          | `$FILAMENT_MODEL_CACHE`| `~/.cache/huggingface/hub`     |
 //! | Local index DB       | n/a                    | `<repo>/.fila.db`          |
 //!
-//! The global store hash is `DefaultHasher` over the *canonical* repo path,
-//! hex-formatted with `{:x}`. fila-cli relies on this being byte-identical,
-//! so it lives here and nowhere else. (`DefaultHasher` is not stable across
-//! Rust versions; pre-existing, tracked as a follow-up.)
+//! The global store name is the first 16 hex chars of
+//! `fila_hash::path_id("fila:store:v1:", repo)` — a BLAKE3 digest of the
+//! canonical repo path, stable across Rust versions. fila-cli relies on this
+//! being byte-identical, so it lives here and nowhere else.
 
-use std::collections::hash_map::DefaultHasher;
-use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 pub const LOCAL_DB_NAME: &str = ".fila.db";
 pub const PROJECTS_FILE: &str = "projects.json";
+
+/// Domain tag for global store directory names.
+pub const STORE_HASH_DOMAIN: &str = "fila:store:v1:";
+
+/// Length of the hex store directory name (first 16 chars of the 64-char
+/// digest, keeping directory names compact).
+pub const STORE_HASH_LEN: usize = 16;
 
 /// State root: `$FILAMENT_HOME` if set and non-empty, else `~/.config/fila`.
 pub fn config_dir() -> PathBuf {
@@ -59,9 +64,8 @@ pub fn local_db_path(repo: &Path) -> PathBuf {
 /// `repo` is canonicalized before hashing; a non-canonical or non-existent
 /// path is hashed as given (matches historical call-site behavior).
 pub fn global_db_path(repo: &Path) -> PathBuf {
-    let mut hasher = DefaultHasher::new();
-    canonical(repo).hash(&mut hasher);
-    global_stores_root().join(format!("{:x}", hasher.finish()))
+    let id = &fila_hash::path_id(STORE_HASH_DOMAIN, repo)[..STORE_HASH_LEN];
+    global_stores_root().join(id)
 }
 
 /// True if `p` is a global store, i.e. its parent is `<config_dir>/stores`.
@@ -153,15 +157,22 @@ mod tests {
     }
 
     #[test]
-    fn global_db_path_hash_matches_dgrep_scheme() {
+    fn global_db_path_uses_fila_hash_store_scheme() {
         let tmp = tempfile::tempdir().unwrap();
         let repo = tmp.path().canonicalize().unwrap();
         let _guard = EnvGuard::set(&[("FILAMENT_HOME", tmp.path())]);
 
-        // Inline reproduction of dgrep's historical hash computation.
-        let mut hasher = DefaultHasher::new();
-        repo.hash(&mut hasher);
-        let expected = tmp.path().join("stores").join(format!("{:x}", hasher.finish()));
+        // Known vector for the store domain (verified against blake3 1.8.7);
+        // the directory name is the first 16 hex chars.
+        assert_eq!(
+            &fila_hash::hash_bytes(STORE_HASH_DOMAIN, b"/repos/demo")[..STORE_HASH_LEN],
+            "44f0542efcc69ad3"
+        );
+
+        let expected = tmp
+            .path()
+            .join("stores")
+            .join(&fila_hash::path_id(STORE_HASH_DOMAIN, &repo)[..STORE_HASH_LEN]);
 
         assert_eq!(global_db_path(&repo), expected);
     }

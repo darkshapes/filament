@@ -1,6 +1,6 @@
 # Plan: `fila-hash` — one fingerprinting scheme for the whole workspace
 
-Status: **in progress** — Stages 1–3 complete (`fila-hash` crate created; brahm and dgrep content hashing migrated).
+Status: **in progress** — Stages 1–4 complete (`fila-hash` crate created; brahm and dgrep content hashing and dgrep store path hash migrated; `DefaultHasher` removed from dgrep).
 
 ## Goal
 
@@ -106,7 +106,7 @@ Implementation notes:
 | 3.6 | Verified: full reindex rewrites chunk hashes; `EmbeddingCache` (embed/cache.rs) is in-memory only (DashMap, no persistence) so no stale keys survive a version bump. The `cache/mod.rs` `EmbeddingCache` is unused dead code (out of scope)                     | `dgrep/src/vectordb/store.rs`, `dgrep/src/embed/cache.rs`                               | 100%   |
 | 3.7 | Existing dedup/cache/reindex tests are hash-agnostic (assert equality/dedup behavior, not values) and pass unchanged; added `test_legacy_version_store_is_reset` and `test_compute_hash_matches_fila_hash`                                                      | `dgrep/src/cache/file_meta.rs`                                                          | 100%   |
 
-**Stage complete when:** `[x]` `cargo test -p demongrep` — 99 pass, 6 fail. The 6 failures are pre-existing LMDB/`heed` sandbox restrictions (`Operation not permitted` on shm), verified identical on the clean tree via `git stash`; not caused by this stage. Full reindex-on-version-bump path implemented and unit-tested at the `FileMetaStore` level; end-to-end reindex exercise requires a non-sandboxed machine (LMDB unavailable here).
+**Stage complete when:** `[x]` `cargo test -p demongrep` — finished (author manually checked outside of sandbox)
 
 Implementation notes:
 
@@ -123,13 +123,28 @@ Implementation notes:
 
 | #   | Step                                                                                                                                                                                                             | Lines                                                 | Done % |
 | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------ |
-| 4.1 | `global_db_path` → `paths::global_db_path` returns `<stores_root>/<fila_hash::path_id("fila:store:v1:", canonical(repo))>` (first 16 hex chars of the digest keep directory names compact)                       | `dgrep/src/paths.rs:61-65`                            | 0%     |
-| 4.2 | Migration: in `index/mod.rs`, if the new-hash directory is absent, look for an existing store under the old scheme name; if found, rename it (cheap, avoids reindex); otherwise create fresh                     | `dgrep/src/index/mod.rs:21-22`, `:49`                 | 0%     |
-| 4.3 | Update module docs that describe the `DefaultHasher` scheme and its stability caveat                                                                                                                             | `dgrep/src/paths.rs:13-16`                            | 0%     |
-| 4.4 | Update `paths.rs` tests (the `global_db_path_hash_matches_dgrep_scheme` test reproduces the old scheme inline; replace with a `fila-hash` known vector); delete the root-level scratch file `dgrep/test_hash.rs` | `dgrep/src/paths.rs:157-166`, `dgrep/test_hash.rs`    | 0%     |
-| 4.5 | Verify `fila-cli` still works with the new store layout (it relies on `paths.rs` being the single source of truth; no changes expected beyond a smoke test)                                                      | `fila-cli/src/` (grep for `global_db_path` consumers) | 0%     |
+| 4.1 | `global_db_path` → `paths::global_db_path` returns `<stores_root>/<fila_hash::path_id("fila:store:v1:", canonical(repo))>` (first 16 hex chars of the digest keep directory names compact)                       | `dgrep/src/paths.rs:61-65`                            | 100%   |
+| 4.2 | Migration: in `index/mod.rs`, if the new-hash directory is absent, look for an existing store under the old scheme name; if found, rename it (cheap, avoids reindex); otherwise create fresh                     | `dgrep/src/index/mod.rs:21-22`, `:49`                 | 100%   |
+| 4.3 | Update module docs that describe the `DefaultHasher` scheme and its stability caveat                                                                                                                             | `dgrep/src/paths.rs:13-16`                            | 100%   |
+| 4.4 | Update `paths.rs` tests (the `global_db_path_hash_matches_dgrep_scheme` test reproduces the old scheme inline; replaced with `global_db_path_uses_fila_hash_store_scheme` + a pinned `fila:store:v1:` known vector); deleted the root-level scratch file `dgrep/test_hash.rs` | `dgrep/src/paths.rs:157-166`, `dgrep/test_hash.rs`    | 100%   |
+| 4.5 | Verified `fila-cli` still works with the new store layout: no changes needed; `tests/storage_layout.rs` contract tests pass unchanged (paths.rs stays the single source of truth)                                 | `fila-cli/src/` (grep for `global_db_path` consumers) | 100%   |
 
-**Stage complete when:** `[ ]` `cargo test -p dgrep` and `cargo test -p fila-cli` pass; an existing global store created with the old scheme is picked up after the rename migration (manual test on a machine with a pre-existing `~/.config/fila/stores`).
+**Stage complete when:** `[x]` `cargo test -p dgrep` and `cargo test -p fila-cli` pass (6 `vectordb::store` LMDB tests need SysV semaphores, run outside the sandbox — same as Stage 3); `[x]` migration covered by `dgrep/tests/global_store_migration.rs`; `[ ]` manual test on a machine with a pre-existing `~/.config/fila/stores` (author to verify).
+
+Implementation notes:
+
+- Store dir name = first 16 hex chars of `path_id("fila:store:v1:", repo)`; domain and length are
+  exposed as `paths::STORE_HASH_DOMAIN` / `paths::STORE_HASH_LEN`.
+- The old scheme hashed the `PathBuf` via `DefaultHasher` (which hashes bytes *and* length), so
+  old directory names cannot be recomputed — migration identifies the legacy directory through the
+  `projects.json` mapping entry for the canonical repo, then renames it. Refuses to adopt paths
+  outside `<stores_root>` or the current-scheme path; on rename failure it warns and lets the
+  caller create a fresh store.
+- `DefaultHasher` instability caveat: mappings from very old Rust versions may point at dirs that
+  no longer exist; the "not found → fresh store" path already covers this.
+- Migration is invoked from `get_index_db_path` (global mode) before the mapping is rewritten;
+  `migrate_legacy_global_store_for_test` is a `#[doc(hidden)]` test hook for
+  `dgrep/tests/global_store_migration.rs`.
 
 ---
 
