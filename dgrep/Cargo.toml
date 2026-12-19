@@ -32,9 +32,6 @@ thiserror = "1.0"
 fastembed = "5.0"
 ort = { version = "2.0.0-rc.13", features = ["download-binaries", "copy-dylibs"] }
 
-# Vector DB (temporarily commented due to dep conflicts)
-# lancedb = "0.5"
-
 # Text processing & Parsing
 tree-sitter = "0.25"
 tree-sitter-rust = "0.24"

@@ -3,7 +3,7 @@ name = "fila-hash"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.80"
-description = "Domain-separated BLAKE3 fingerprinting for the filament workspace"
+description = "Domain-separated BLAKE3 fingerprinting for filament"
 license = "MIT"
 
 [dependencies]

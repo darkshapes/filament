@@ -6,7 +6,7 @@
 
 # filament
 
-`filament` makes code easier to search. Quickly reveal dependencies and find relevant code directly from the command line. For autonomous work, eliminate wasteful `grep`/`read`/`sed` probing. By building a graph and semantic vector store of a codebase, `filament` improves overall efficiency, performance and accuracy. It does not a require network connection, does not provide telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
+`filament` makes code easier to search. Quickly reveal dependencies and find relevant code directly from the command line. For autonomous work, eliminate wasteful `grep`/`read`/`sed` probing. By building a hybrid graph and semantic vector store of a codebase, `filament` improves overall retrieval efficiency, performance and accuracy. It does not a require network connection, does not provide telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
 
 ## Setup
 
@@ -47,12 +47,12 @@ fila model download reranker-jina-turbo # default
 
 **Only the `fila model download` command connects online.** Commands will fail if models are not downloaded.
 
-Though its faster and more reliable to use `fila model`, the models can also be found here:
+Though its faster and more reliable to use `fila model`, the model repositories can also be found here:
 
 - [Xenova/all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2)
 - [jinaai/jina-reranker-v1-turbo-en](https://huggingface.co/jinaai/jina-reranker-v1-turbo-en)
 
-See [Storage](README.md#storage) for location details
+See [Storage](README.md#storage) for expected location
 
 ## Usage
 
@@ -78,22 +78,26 @@ Options:
 
 ## Components
 
+File structure:
+
 ```text
 filament/
 ├── agents/
 ├── brahm/      # `DDharm007/brahm` graph analysis components
 ├── dgrep/      # `yxanul/demongrep` with mcp and model option complexity removed
 ├── fila-cli/   # `fila` command launching
+├── fila-hash/  # domain-separated BLAKE3 hash fingerprinting scheme
 ├── fila-core/  # filament crate shared integration (forthcoming)
 ├── README.md   # <--  you are here
 ```
 
+External dependencies:
+
 - Rust 2021, min ver `1.80`
 - `tree-sitter 0.25`
 - `petgraph 0.8.3`
-- `fila-hash` — the single domain-separated BLAKE3 fingerprinting scheme for all crates
 - `clap 4.5` (`derive`), `serde` / `serde_json` / `toml`
-- `arroy` for approximate nearest neighbor search
+- `arroy` approximate nearest neighbor search
 - `LMDB` for ACID transactions and persistence
 
 ## Storage
