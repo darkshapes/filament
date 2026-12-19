@@ -71,16 +71,21 @@ impl FileMetaStore {
             // whole store (including the LMDB side, which keys off these
             // records) must be discarded. Wipe the directory and start fresh.
             if store.version < Self::CURRENT_VERSION {
-                println!("⟁  Metadata format v{} -> v{}, full re-index required",
-                    store.version, Self::CURRENT_VERSION);
+                println!(
+                    "⟁  Metadata format v{} -> v{}, full re-index required",
+                    store.version,
+                    Self::CURRENT_VERSION
+                );
                 let _ = fs::remove_dir_all(db_path);
                 return Ok(Self::new(model_name.to_string(), dimensions));
             }
 
             // Check if model changed - if so, invalidate everything
             if store.model_name != model_name || store.dimensions != dimensions {
-                println!("⟁  Model changed ({} -> {}), full re-index required",
-                    store.model_name, model_name);
+                println!(
+                    "⟁  Model changed ({} -> {}), full re-index required",
+                    store.model_name, model_name
+                );
                 store = Self::new(model_name.to_string(), dimensions);
             }
 
@@ -148,13 +153,16 @@ impl FileMetaStore {
         let mtime = Self::get_mtime(path)?;
         let size = fs::metadata(path)?.len();
 
-        self.files.insert(path_str, FileMeta {
-            hash,
-            mtime,
-            size,
-            chunk_count: chunk_ids.len(),
-            chunk_ids,
-        });
+        self.files.insert(
+            path_str,
+            FileMeta {
+                hash,
+                mtime,
+                size,
+                chunk_count: chunk_ids.len(),
+                chunk_ids,
+            },
+        );
 
         Ok(())
     }
@@ -203,7 +211,7 @@ impl FileMetaStore {
             SystemTime::now()
                 .duration_since(SystemTime::UNIX_EPOCH)
                 .unwrap()
-                .as_secs()
+                .as_secs(),
         );
     }
 }

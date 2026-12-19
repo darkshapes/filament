@@ -6,7 +6,7 @@ The software analyzes a production repository with BLAKE3 attestation of read-on
 
 ```mermaid
 flowchart LR
-    U["User Repository (Read-Only Source)"] -->|"brahm scan <path>"| S1["Stage 01: Scanner & BLAKE3 Baseline"]
+    U["User Repository (Read-Only Source)"] -->|"fila-cli report <path>"| S1["Stage 01: Scanner & BLAKE3 Baseline"]
     S1 -->|"Repository Report + Baseline Seal"| S2["Stage 02: Tree-sitter AST, Symbols & Architecture"]
     S2 -->|"Architecture + Symbol + Dependency Reports"| Out["Audit Artifacts (JSON / Markdown / Terminal)"]
 ```
@@ -16,30 +16,10 @@ flowchart LR
 | **Stage 01** | Repository Analyzer | Recursive filesystem scanner, 25+ language detection, framework/manifest checks, sensitive file protection (`.env`, `.pem`, `id_rsa`), BLAKE3 hashing, JSON/MD/terminal reports.                                                                                                       |
 | **Stage 02** | Code Intelligence   | Tree-sitter `0.25` AST parsing (Rust, TypeScript/JavaScript, Python, Go, Java, C/C++), BLAKE3 symbol indexing, dependency/cycle detection, REST routes (`Express` incl. middleware, Next.js, FastAPI/Flask, Axum, Actix, Gin, Spring), SQL DDL schemas, `petgraph` DAG + blast radius. |
 
-## Setup
-
-```sh
-git clone https://github.com/exdysa/DDharm007-brahm.git
-cd DDharm007-brahm
-
-cargo fmt --check
-cargo clippy --all-targets --all-features -- -D warnings
-cargo test
-cargo build --release
-```
-
-Optionally, use Docker:
-
-```sh
-docker build -t brahm https://github.com/exdysa/DDharm007-brahm.git
-docker run --rm -v "$(pwd):/work" brahm scan /work --format all
-```
-
-Standalone compiles to the `target/release/` subfolder.
-
 ## Usage
 
--- to be decided --
+`brahm` is a library crate; the user-facing CLI is `fila-cli` in the filament
+workspace (`cargo run -p fila-cli -- report <path>`).
 
 ## Component Libraries
 

@@ -104,9 +104,15 @@ pub fn isolate() -> Hermetic {
 /// No baseline (the directory did not exist before the run) means there is nothing
 /// to compare; a test *creating* it would instead fail the FILAMENT_HOME assertions.
 fn assert_real_home_untouched() {
-    let Some((dir, entries)) = BASELINE.get().and_then(|b| b.as_ref()) else { return };
+    let Some((dir, entries)) = BASELINE.get().and_then(|b| b.as_ref()) else {
+        return;
+    };
     let current = snapshot_dir(dir);
-    assert_eq!(current.as_ref(), Some(entries), "real ~/.demongrep was modified by tests");
+    assert_eq!(
+        current.as_ref(),
+        Some(entries),
+        "real ~/.demongrep was modified by tests"
+    );
 }
 
 /// Recursive (path, mtime) listing; `None` if the directory does not exist.
@@ -117,14 +123,19 @@ fn snapshot_dir(root: &Path) -> Option<Snapshot> {
     let mut entries = Vec::new();
     let mut stack = vec![root.to_path_buf()];
     while let Some(dir) = stack.pop() {
-        let Ok(read) = std::fs::read_dir(&dir) else { continue };
+        let Ok(read) = std::fs::read_dir(&dir) else {
+            continue;
+        };
         for entry in read.flatten() {
             let path = entry.path();
             let mtime = entry.metadata().ok().and_then(|m| m.modified().ok());
             if path.is_dir() {
                 stack.push(path.clone());
             }
-            entries.push((path.strip_prefix(root).unwrap_or(&path).to_path_buf(), mtime));
+            entries.push((
+                path.strip_prefix(root).unwrap_or(&path).to_path_buf(),
+                mtime,
+            ));
         }
     }
     entries.sort();

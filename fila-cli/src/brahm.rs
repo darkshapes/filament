@@ -95,9 +95,14 @@ pub async fn analyze(req: &ScanRequest) -> Result<AnalysisProducts> {
         anyhow::bail!("path '{}' does not exist", req.repository.display());
     }
     if !req.repository.is_dir() {
-        anyhow::bail!("'{}' is not a directory; repository analysis requires one", req.repository.display());
+        anyhow::bail!(
+            "'{}' is not a directory; repository analysis requires one",
+            req.repository.display()
+        );
     }
-    let repository = req.repository.canonicalize()
+    let repository = req
+        .repository
+        .canonicalize()
         .with_context(|| format!("could not resolve '{}'", req.repository.display()))?;
 
     let mut config = match &req.config {
@@ -125,7 +130,12 @@ pub async fn analyze(req: &ScanRequest) -> Result<AnalysisProducts> {
         None
     };
 
-    Ok(AnalysisProducts { config, repository, report, architecture })
+    Ok(AnalysisProducts {
+        config,
+        repository,
+        report,
+        architecture,
+    })
 }
 
 /// Where a report artifact should go: stdout or a directory on disk.
@@ -146,9 +156,17 @@ pub async fn dump(products: &AnalysisProducts, target: ReportTarget<'_>) -> Resu
             }
         }
         ReportTarget::Directory(dir) => {
-            dispatch_reports(&products.report, brahm::cli::OutputFormat::All, Some(dir))?;
+            dispatch_reports(
+                &products.report,
+                brahm::reporting::OutputFormat::All,
+                Some(dir),
+            )?;
             if let Some(bundle) = &products.architecture {
-                dispatch_architecture_reports(bundle, brahm::cli::OutputFormat::All, Some(dir))?;
+                dispatch_architecture_reports(
+                    bundle,
+                    brahm::reporting::OutputFormat::All,
+                    Some(dir),
+                )?;
             }
         }
     }
@@ -165,7 +183,10 @@ pub async fn dump_report_json(products: &AnalysisProducts, file: Option<&Path>) 
 }
 
 /// Serialize the Stage 01 report as Markdown (to stdout or `file`, `None` = stdout).
-pub async fn dump_report_markdown(products: &AnalysisProducts, file: Option<&Path>) -> Result<String> {
+pub async fn dump_report_markdown(
+    products: &AnalysisProducts,
+    file: Option<&Path>,
+) -> Result<String> {
     let md = generate_markdown_report(&products.report, file)?;
     if file.is_none() {
         println!("{md}");
@@ -189,11 +210,19 @@ pub fn summarize(products: &AnalysisProducts) -> AnalysisSummary {
                 total_bytes: l.total_bytes,
             })
             .collect(),
-        frameworks: products.report.frameworks.iter().map(|f| f.name.clone()).collect(),
-        architecture: products.architecture.as_ref().map(|bundle| ArchitectureSummary {
-            symbols: bundle.symbol_index.len(),
-            graph_nodes: bundle.graph_export.summary.total_nodes,
-            graph_edges: bundle.graph_export.summary.total_edges,
-        }),
+        frameworks: products
+            .report
+            .frameworks
+            .iter()
+            .map(|f| f.name.clone())
+            .collect(),
+        architecture: products
+            .architecture
+            .as_ref()
+            .map(|bundle| ArchitectureSummary {
+                symbols: bundle.symbol_index.len(),
+                graph_nodes: bundle.graph_export.summary.total_nodes,
+                graph_edges: bundle.graph_export.summary.total_edges,
+            }),
     }
 }

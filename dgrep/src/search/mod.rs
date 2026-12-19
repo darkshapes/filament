@@ -47,8 +47,6 @@ struct JsonTiming {
     rerank_ms: Option<u64>,
 }
 
-
-
 /// Read model metadata from database
 fn read_metadata(db_path: &Path) -> Option<(String, usize)> {
     let metadata_path = db_path.join("metadata.json");
@@ -95,9 +93,10 @@ pub async fn search(
 
     if db_paths.is_empty() {
         println!("{}", "⛌ No database found!".red());
-        println!("   Run {} or {} first",
-            "demongrep index".bright_cyan(),
-            "demongrep index --global".bright_cyan()
+        println!(
+            "   Run {} or {} first",
+            "fila index".bright_cyan(),
+            "fila index --global".bright_cyan()
         );
         return Ok(());
     }
@@ -106,7 +105,11 @@ pub async fn search(
     if !json && db_paths.len() > 1 {
         println!("{}", " Searching in multiple databases...".dimmed());
         for db_path in &db_paths {
-            let db_type = if crate::paths::is_local_db_path(db_path) { "Local" } else { "Global" };
+            let db_type = if crate::paths::is_local_db_path(db_path) {
+                "Local"
+            } else {
+                "Global"
+            };
             println!("   {} {}", db_type, db_path.display().to_string().dimmed());
         }
         println!();
@@ -139,7 +142,7 @@ pub async fn search(
                     "{} {} {}",
                     "⟁  Index at".yellow(),
                     db_path.display(),
-                    "was built without model-specific prefixes. Re-index with `demongrep index --force` for better accuracy.".yellow()
+                    "was built without model-specific prefixes. Re-index with `fila index --force` for better accuracy.".yellow()
                 );
             }
         }
@@ -157,11 +160,14 @@ pub async fn search(
 
     // Search in each database
     for db_path in db_paths {
-
         // Perform sync if requested
         if sync {
             if !json {
-                let db_type: &str = if crate::paths::is_local_db_path(&db_path) { "Local" } else { "Global" };
+                let db_type: &str = if crate::paths::is_local_db_path(&db_path) {
+                    "Local"
+                } else {
+                    "Global"
+                };
                 println!("{}", format!("⧖ Syncing {} database...", db_type).yellow());
             }
             sync_database(&db_path, model_type)?;
@@ -187,7 +193,10 @@ pub async fn search(
                 }
                 Err(_) => {
                     if !json {
-                        eprintln!("{}", "⟁  FTS index not found, using vector-only search".yellow());
+                        eprintln!(
+                            "{}",
+                            "⟁  FTS index not found, using vector-only search".yellow()
+                        );
                     }
                     vector_only(&vector_results)
                 }
@@ -198,7 +207,11 @@ pub async fn search(
         let chunk_id_to_result: std::collections::HashMap<u32, &crate::vectordb::SearchResult> =
             vector_results.iter().map(|r| (r.id, r)).collect();
 
-        let take_count = if rerank { rerank_top.min(fused_results.len()) } else { max_results };
+        let take_count = if rerank {
+            rerank_top.min(fused_results.len())
+        } else {
+            max_results
+        };
 
         for fused in fused_results.iter().take(take_count) {
             if let Some(result) = chunk_id_to_result.get(&fused.chunk_id) {
@@ -217,7 +230,8 @@ pub async fn search(
     }
 
     // Deduplicate results by (path, start_line, end_line) and keep highest score
-    let mut seen: std::collections::HashMap<(String, usize, usize), usize> = std::collections::HashMap::new();
+    let mut seen: std::collections::HashMap<(String, usize, usize), usize> =
+        std::collections::HashMap::new();
     let mut results: Vec<crate::vectordb::SearchResult> = Vec::new();
 
     for result in all_results {
@@ -246,7 +260,8 @@ pub async fn search(
                 let rrf_scores: Vec<f32> = results.iter().map(|r| r.score).collect();
                 match reranker.rerank_and_blend(query, &documents, &rrf_scores) {
                     Ok(reranked) => {
-                        let mut reordered: Vec<crate::vectordb::SearchResult> = Vec::with_capacity(results.len());
+                        let mut reordered: Vec<crate::vectordb::SearchResult> =
+                            Vec::with_capacity(results.len());
                         for (idx, score) in reranked {
                             let mut result = results[idx].clone();
                             result.score = score;
@@ -304,10 +319,19 @@ pub async fn search(
 
         let timing = if scores {
             Some(JsonTiming {
-                total_ms: (total_load_duration + model_load_duration + total_embed_duration + total_search_duration + rerank_duration).as_millis() as u64,
+                total_ms: (total_load_duration
+                    + model_load_duration
+                    + total_embed_duration
+                    + total_search_duration
+                    + rerank_duration)
+                    .as_millis() as u64,
                 embed_ms: total_embed_duration.as_millis() as u64,
                 search_ms: total_search_duration.as_millis() as u64,
-                rerank_ms: if rerank { Some(rerank_duration.as_millis() as u64) } else { None },
+                rerank_ms: if rerank {
+                    Some(rerank_duration.as_millis() as u64)
+                } else {
+                    None
+                },
             })
         } else {
             None
@@ -351,7 +375,14 @@ pub async fn search(
         if rerank {
             println!("   Reranking:     {:?}", rerank_duration);
         }
-        println!("   Total:         {:?}", total_load_duration + model_load_duration + total_embed_duration + total_search_duration + rerank_duration);
+        println!(
+            "   Total:         {:?}",
+            total_load_duration
+                + model_load_duration
+                + total_embed_duration
+                + total_search_duration
+                + rerank_duration
+        );
         println!();
     }
 
@@ -361,13 +392,17 @@ pub async fn search(
         println!("Try:");
         println!("  - Using different keywords");
         println!("  - Making your query more general");
-        println!("  - Running {} if the codebase changed", "demongrep index".bright_cyan());
+        println!(
+            "  - Running {} if the codebase changed",
+            "fila index".bright_cyan()
+        );
         return Ok(());
     }
 
     // Group results by file if per_file > 0
     if per_file > 0 && per_file < max_results {
-        let mut by_file: std::collections::HashMap<String, Vec<_>> = std::collections::HashMap::new();
+        let mut by_file: std::collections::HashMap<String, Vec<_>> =
+            std::collections::HashMap::new();
 
         for result in results {
             by_file.entry(result.path.clone()).or_default().push(result);
@@ -375,7 +410,9 @@ pub async fn search(
 
         let mut files: Vec<_> = by_file.into_iter().collect();
         files.sort_by(|a, b| {
-            b.1.iter().map(|r| r.score).fold(0.0f32, f32::max)
+            b.1.iter()
+                .map(|r| r.score)
+                .fold(0.0f32, f32::max)
                 .partial_cmp(&a.1.iter().map(|r| r.score).fold(0.0f32, f32::max))
                 .unwrap()
         });
@@ -403,7 +440,8 @@ fn sync_database(db_path: &Path, model_type: ModelType) -> Result<()> {
     let project_path = db_path.parent().unwrap_or(std::path::Path::new("."));
 
     // Load file metadata store
-    let mut file_meta = FileMetaStore::load_or_create(db_path, model_type.short_name(), model_type.dimensions())?;
+    let mut file_meta =
+        FileMetaStore::load_or_create(db_path, model_type.short_name(), model_type.dimensions())?;
 
     // Walk the file system
     let walker = FileWalker::new(project_path.to_path_buf());
@@ -490,9 +528,7 @@ fn print_result(
     // Show location and kind
     let location = format!(
         "   Lines {}-{} • {}",
-        result.start_line,
-        result.end_line,
-        result.kind
+        result.start_line, result.end_line, result.kind
     );
     println!("{}", location.dimmed());
 
@@ -512,11 +548,14 @@ fn print_result(
         };
 
         let score_text = format!("   Score: {:.3}", result.score);
-        println!("{}", match score_color {
-            "green" => score_text.green(),
-            "yellow" => score_text.yellow(),
-            _ => score_text.red(),
-        });
+        println!(
+            "{}",
+            match score_color {
+                "green" => score_text.green(),
+                "yellow" => score_text.yellow(),
+                _ => score_text.red(),
+            }
+        );
     }
 
     // Show context if available
@@ -551,12 +590,7 @@ fn print_result(
         }
     } else {
         // Show a snippet
-        let snippet: String = result
-            .content
-            .lines()
-            .take(3)
-            .collect::<Vec<_>>()
-            .join(" ");
+        let snippet: String = result.content.lines().take(3).collect::<Vec<_>>().join(" ");
 
         let snippet = if snippet.len() > 100 {
             format!("{}...", &snippet[..100])

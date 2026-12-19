@@ -82,8 +82,7 @@ pub fn symbol_at<'a>(index: &'a SymbolIndex, path: &str, line: usize) -> Option<
         let better = match best {
             None => true,
             Some(b) => {
-                (sym.span.end_line - sym.span.start_line)
-                    < (b.span.end_line - b.span.start_line)
+                (sym.span.end_line - sym.span.start_line) < (b.span.end_line - b.span.start_line)
             }
         };
         if better {
@@ -262,7 +261,10 @@ impl JoinedIndex {
             let key = normalize_rel_path(&sym.file_path.to_string_lossy());
             symbols_by_file.entry(key).or_default().push(sym.clone());
             if let Some(parent) = &sym.parent_id {
-                siblings_by_parent.entry(parent.clone()).or_default().push(sym.clone());
+                siblings_by_parent
+                    .entry(parent.clone())
+                    .or_default()
+                    .push(sym.clone());
             }
         }
         Ok(Self {
@@ -334,7 +336,12 @@ impl JoinedIndex {
     }
 
     /// Callers (`incoming = true`) or callees of a symbol via `Calls` edges.
-    fn call_neighbors(&self, node_id: &str, incoming: bool, relation: &'static str) -> Vec<Neighbor> {
+    fn call_neighbors(
+        &self,
+        node_id: &str,
+        incoming: bool,
+        relation: &'static str,
+    ) -> Vec<Neighbor> {
         let edges = if incoming {
             self.bundle.graph.incoming_edges(node_id)
         } else {
@@ -420,7 +427,10 @@ impl JoinedIndex {
     /// Declared line of a graph node, resolved back through the symbol index.
     fn node_line(&self, node: &GraphNode) -> Option<usize> {
         let sym_id = node.id.strip_prefix("sym:")?;
-        self.bundle.symbol_index.get_by_id(sym_id).map(|s| s.span.start_line)
+        self.bundle
+            .symbol_index
+            .get_by_id(sym_id)
+            .map(|s| s.span.start_line)
     }
 }
 
@@ -516,7 +526,10 @@ pub async fn trace_from_results(
             seeds.push((
                 "search",
                 node_id,
-                format!("{}:{}-{}", location.path, location.start_line, location.end_line),
+                format!(
+                    "{}:{}-{}",
+                    location.path, location.start_line, location.end_line
+                ),
             ));
         }
     }

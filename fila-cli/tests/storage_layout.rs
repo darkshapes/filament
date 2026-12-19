@@ -23,10 +23,7 @@ fn global_and_local_locations_follow_filament_home() {
     assert_eq!(global.parent().unwrap(), home.join("stores"));
     assert!(demongrep::paths::is_global_db_path(&global));
 
-    assert_eq!(
-        demongrep::paths::mapping_file(),
-        home.join("projects.json")
-    );
+    assert_eq!(demongrep::paths::mapping_file(), home.join("projects.json"));
 }
 
 /// The store a repo maps to is stable and classified as global; distinct repos
@@ -41,8 +38,16 @@ fn global_store_path_is_stable_and_unique_per_repo() {
     let b = repo_b.path().canonicalize().unwrap();
 
     let ga = demongrep::paths::global_db_path(&a);
-    assert_eq!(ga, demongrep::paths::global_db_path(&a), "path must be stable");
-    assert_ne!(ga, demongrep::paths::global_db_path(&b), "distinct repos need distinct stores");
+    assert_eq!(
+        ga,
+        demongrep::paths::global_db_path(&a),
+        "path must be stable"
+    );
+    assert_ne!(
+        ga,
+        demongrep::paths::global_db_path(&b),
+        "distinct repos need distinct stores"
+    );
 }
 
 /// Search discovers the store under the configured root (`FILAMENT_HOME` here)

@@ -15,34 +15,27 @@ include = ["src/**/*.rs", "examples/**/*.rs", "Cargo.toml", "Cargo.lock", "READM
 name = "demongrep"
 path = "src/lib.rs"
 
-[[bin]]
-name = "demongrep"
-path = "src/main.rs"
-required-features = ["bin"]
-
 [dependencies]
-# CLI & I/O
-# Only the `bin` target uses this; optional so the lib build never pulls it in
-clap = { version = "4.5", features = ["derive", "cargo"], optional = true }
+# I/O
 tokio = { version = "1.40", features = ["full"] }
 anyhow = "1.0"
-thiserror = "1.0"
+thiserror = { workspace = true }
 
 # ML & Embeddings
 fastembed = "5.0"
 ort = { version = "2.0.0-rc.13", features = ["download-binaries", "copy-dylibs"] }
 
 # Text processing & Parsing
-tree-sitter = "0.25"
-tree-sitter-rust = "0.24"
-tree-sitter-python = "0.25"
-tree-sitter-javascript = "0.25"
-tree-sitter-typescript = "0.23"
+tree-sitter = { workspace = true }
+tree-sitter-rust = { workspace = true }
+tree-sitter-python = { workspace = true }
+tree-sitter-javascript = { workspace = true }
+tree-sitter-typescript = { workspace = true }
 tree-sitter-c-sharp = "0.23"
-tree-sitter-go = "0.25"
-tree-sitter-java = "0.23"
-tree-sitter-c = "0.24"
-tree-sitter-cpp = "0.23"
+tree-sitter-go = { workspace = true }
+tree-sitter-java = { workspace = true }
+tree-sitter-c = { workspace = true }
+tree-sitter-cpp = { workspace = true }
 tree-sitter-ruby = "0.23"
 tree-sitter-php = "0.24"
 tree-sitter-bash = "0.25"
@@ -51,7 +44,7 @@ tree-sitter-bash = "0.25"
 ignore = "0.4"
 notify = { version = "6.1", default-features = false, features = ["macos_fsevent"], optional = true }
 notify-debouncer-full = { version = "0.3", optional = true }
-walkdir = "2.5"
+walkdir = { workspace = true }
 
 # Caching
 moka = { version = "0.12", features = ["sync"] }
@@ -67,15 +60,13 @@ tower-http = { version = "0.6", features = ["cors", "trace"], optional = true }
 # Utilities
 rayon = "1.10"
 dashmap = "6.1"
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
-tracing = "0.1"
-# Only the `bin` target uses this; optional so the lib build never pulls it in
-tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+tracing = { workspace = true }
 # Filament workspace sibling (../fila-hash), shared with brahm/fila-cli.
 fila-hash = { path = "../fila-hash", version = "0.1.0" }
 uuid = { version = "1.11", features = ["v4", "serde"] }
-chrono = { version = "0.4", features = ["serde"] }
+chrono = { workspace = true }
 colored = "2.1"
 indicatif = "0.17"
 dirs = "5.0"
@@ -91,7 +82,7 @@ schemars = { version = "1.1.0", features = ["derive"], optional = true }
 
 [dev-dependencies]
 criterion = { version = "0.5", features = ["html_reports"] }
-tempfile = "3.13"
+tempfile = { workspace = true }
 pretty_assertions = "1.4"
 
 # Benchmarks will be added later
@@ -104,9 +95,6 @@ pretty_assertions = "1.4"
 # harness = false
 [features]
 default = []
-# `bin` gates the [[bin]] target; clap is optional so the lib build never
-# pulls it in.
-bin = ["dep:clap", "dep:tracing-subscriber"]
 server = ["dep:axum", "dep:tower", "dep:tower-http", "dep:notify", "dep:notify-debouncer-full"]
 mcp = ["dep:rmcp", "dep:schemars"]
 full = ["server", "mcp"]

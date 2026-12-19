@@ -1,8 +1,8 @@
 //! Milestone 06 Reporting System Integration Tests
 
 use brahm::analysis::run_repository_analysis;
-use brahm::cli::OutputFormat;
 use brahm::config::BrahmConfig;
+use brahm::reporting::OutputFormat;
 use brahm::reporting::{
     dispatch_reports, generate_json_report, generate_markdown_report, print_terminal_report,
 };

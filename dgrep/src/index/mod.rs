@@ -4,12 +4,12 @@ use indicatif::{ProgressBar, ProgressStyle};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use crate::paths;
 use crate::chunker::SemanticChunker;
 use crate::database::DatabaseManager;
 use crate::embed::{EmbeddingService, ModelType};
 use crate::file::FileWalker;
 use crate::fts::FtsStore;
+use crate::paths;
 use crate::vectordb::{VectorStore, SCHEMA_VERSION};
 
 /// Get the database path for indexing
@@ -83,7 +83,12 @@ fn migrate_legacy_global_store(canonical_repo: &Path, new_path: &Path) {
         ),
         Err(e) => eprintln!(
             "{}",
-            format!("⟁  Warning: could not migrate legacy store {}: {}", legacy.display(), e).yellow()
+            format!(
+                "⟁  Warning: could not migrate legacy store {}: {}",
+                legacy.display(),
+                e
+            )
+            .yellow()
         ),
     }
 }
@@ -125,7 +130,7 @@ fn save_project_mapping(project_path: &Path, db_path: &Path) -> Result<()> {
     // Add new mapping
     mappings.insert(
         project_path.to_string_lossy().to_string(),
-        db_path.to_string_lossy().to_string()
+        db_path.to_string_lossy().to_string(),
     );
 
     // Write back
@@ -150,12 +155,12 @@ fn find_project_databases(project_name: &str) -> Result<Vec<PathBuf>> {
     // Search for matching project (by name or full path)
     for (project_path, db_path_str) in mappings {
         // Match by full path or by directory name
-        let matches = project_path.contains(project_name) ||
-                     PathBuf::from(&project_path)
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .map(|n| n.contains(project_name))
-                        .unwrap_or(false);
+        let matches = project_path.contains(project_name)
+            || PathBuf::from(&project_path)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n.contains(project_name))
+                .unwrap_or(false);
 
         if matches {
             let db_path = PathBuf::from(&db_path_str);
@@ -218,13 +223,13 @@ fn remove_from_project_mapping(project_name: &str) -> Result<()> {
 
     // Remove matching projects
     mappings.retain(|project_path, _| {
-        let matches = project_path.contains(project_name) ||
-                     PathBuf::from(project_path)
-                        .file_name()
-                        .and_then(|n| n.to_str())
-                        .map(|n| n.contains(project_name))
-                        .unwrap_or(false);
-        !matches  // Keep if NOT matching
+        let matches = project_path.contains(project_name)
+            || PathBuf::from(project_path)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .map(|n| n.contains(project_name))
+                .unwrap_or(false);
+        !matches // Keep if NOT matching
     });
 
     // Write back
@@ -234,7 +239,13 @@ fn remove_from_project_mapping(project_name: &str) -> Result<()> {
 }
 
 /// Index a repository
-pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: bool, model: Option<ModelType>) -> Result<()> {
+pub async fn index(
+    path: Option<PathBuf>,
+    dry_run: bool,
+    _force: bool,
+    global: bool,
+    model: Option<ModelType>,
+) -> Result<()> {
     let project_path = path.clone().unwrap_or_else(|| PathBuf::from("."));
     let canonical_path = project_path.canonicalize()?;
 
@@ -250,16 +261,27 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
         println!("\n{}", "⟁  Both local and global databases exist!".yellow());
         println!("   Local:  {}", local_db_path.display());
         println!("   Global: {}", global_db_path.display());
-        println!("\n{}", "Please run 'demongrep clear' first to choose which one to keep".bright_yellow());
-        return Err(anyhow::anyhow!("Cannot have both local and global databases"));
+        println!(
+            "\n{}",
+            "Please run 'demongrep clear' first to choose which one to keep".bright_yellow()
+        );
+        return Err(anyhow::anyhow!(
+            "Cannot have both local and global databases"
+        ));
     }
 
     // If user requests global but local exists, error
     if global && local_exists {
         println!("\n{}", "⟁  Local database already exists!".yellow());
         println!("   Local: {}", local_db_path.display());
-        println!("\n{}", "Cannot create global database when local exists.".yellow());
-        println!("   Run {} first to remove local database", "demongrep clear".bright_cyan());
+        println!(
+            "\n{}",
+            "Cannot create global database when local exists.".yellow()
+        );
+        println!(
+            "   Run {} first to remove local database",
+            "demongrep clear".bright_cyan()
+        );
         return Err(anyhow::anyhow!("Local database already exists"));
     }
 
@@ -267,9 +289,18 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     if !global && global_exists {
         println!("\n{}", "⟁  Global database already exists!".yellow());
         println!("   Global: {}", global_db_path.display());
-        println!("\n{}", "Cannot create local database when global exists.".yellow());
-        println!("   • Use {} to update the global database, or", "demongrep index --global".bright_cyan());
-        println!("   • Run {} first to remove global database", "demongrep clear --global".bright_cyan());
+        println!(
+            "\n{}",
+            "Cannot create local database when global exists.".yellow()
+        );
+        println!(
+            "   • Use {} to update the global database, or",
+            "fila index --global".bright_cyan()
+        );
+        println!(
+            "   • Run {} first to remove global database",
+            "demongrep clear --global".bright_cyan()
+        );
         return Err(anyhow::anyhow!("Global database already exists"));
     }
 
@@ -284,7 +315,11 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     } else {
         println!(" Mode: Local (project-specific)");
     }
-    println!(" Model: {} ({} dims)", model_type.name(), model_type.dimensions());
+    println!(
+        " Model: {} ({} dims)",
+        model_type.name(),
+        model_type.dimensions()
+    );
 
     if dry_run {
         println!("\n{}", " DRY RUN MODE".bright_yellow());
@@ -308,7 +343,11 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     let (files, stats) = walker.walk()?;
     let discovery_duration = start.elapsed();
 
-    println!("✔ Found {} indexable files in {:?}", files.len(), discovery_duration);
+    println!(
+        "✔ Found {} indexable files in {:?}",
+        files.len(),
+        discovery_duration
+    );
     println!("   Total files scanned: {}", stats.total_files);
     println!("   Binary/skipped: {}", stats.skipped_binary);
     println!("   Total size: {:.2} MB", stats.total_size_mb());
@@ -329,10 +368,18 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     // Check database metadata for model changes
     if is_incremental {
         let db_meta = store.get_db_metadata(model_type.name(), model_type.dimensions())?;
-        if db_meta.model_name != model_type.name() || db_meta.dimensions != model_type.dimensions() {
+        if db_meta.model_name != model_type.name() || db_meta.dimensions != model_type.dimensions()
+        {
             println!("\n{}", "⟁  Model changed! Full re-index required.".yellow());
-            println!("   Old: {} ({} dims)", db_meta.model_name, db_meta.dimensions);
-            println!("   New: {} ({} dims)", model_type.name(), model_type.dimensions());
+            println!(
+                "   Old: {} ({} dims)",
+                db_meta.model_name, db_meta.dimensions
+            );
+            println!(
+                "   New: {} ({} dims)",
+                model_type.name(),
+                model_type.dimensions()
+            );
             println!("\n   Run {} first", "demongrep clear".bright_cyan());
             return Err(anyhow::anyhow!("Model mismatch - clear database first"));
         }
@@ -340,8 +387,14 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
             // Legacy hash scheme (pre-`fila-hash`): stored digests are
             // incompatible, so discard the whole store and re-index from
             // scratch rather than guessing which records are stale.
-            println!("\n{}", format!("⟁  Database schema v{} -> v{}, full re-index required.",
-                db_meta.version, SCHEMA_VERSION).yellow());
+            println!(
+                "\n{}",
+                format!(
+                    "⟁  Database schema v{} -> v{}, full re-index required.",
+                    db_meta.version, SCHEMA_VERSION
+                )
+                .yellow()
+            );
             drop(store);
             std::fs::remove_dir_all(&db_path)?;
             store = VectorStore::new(&db_path, model_type.dimensions())?;
@@ -386,7 +439,10 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
         println!("      Deleted: {}", files_to_delete.len());
 
         if files_to_index.is_empty() && files_to_delete.is_empty() {
-            println!("\n{}", "✔ Database is up to date! No changes detected.".green());
+            println!(
+                "\n{}",
+                "✔ Database is up to date! No changes detected.".green()
+            );
             return Ok(());
         }
     } else {
@@ -412,7 +468,10 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
 
     let mut skipped_files = 0;
     for (file, _old_chunk_ids) in &files_to_index {
-        pb.set_message(format!("{}", file.path.file_name().unwrap().to_string_lossy()));
+        pb.set_message(format!(
+            "{}",
+            file.path.file_name().unwrap().to_string_lossy()
+        ));
 
         // Skip files that aren't valid UTF-8
         let source_code = match std::fs::read_to_string(&file.path) {
@@ -437,7 +496,11 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     pb.finish_with_message("Done!");
     let chunking_duration = start.elapsed();
 
-    println!("✔ Created {} chunks in {:?}", all_chunks.len(), chunking_duration);
+    println!(
+        "✔ Created {} chunks in {:?}",
+        all_chunks.len(),
+        chunking_duration
+    );
 
     // Phase 3: Embedding Generation
     println!("\n{}", "Phase 3: Embedding Generation".bright_cyan());
@@ -447,15 +510,29 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     println!("⧖ Initializing embedding model...");
 
     let mut embedding_service = EmbeddingService::with_model(model_type)?;
-    println!("✔ Model loaded: {} ({} dims)", embedding_service.model_name(), embedding_service.dimensions());
+    println!(
+        "✔ Model loaded: {} ({} dims)",
+        embedding_service.model_name(),
+        embedding_service.dimensions()
+    );
 
     let embedded_chunks = if all_chunks.is_empty() {
         vec![]
     } else {
-        println!("\n⧖ Generating embeddings for {} chunks...", all_chunks.len());
+        println!(
+            "\n⧖ Generating embeddings for {} chunks...",
+            all_chunks.len()
+        );
         let chunks = embedding_service.embed_chunks(all_chunks)?;
-        println!("✔ Generated {} embeddings in {:?}", chunks.len(), start.elapsed());
-        println!("   Average: {:?} per chunk", start.elapsed() / chunks.len() as u32);
+        println!(
+            "✔ Generated {} embeddings in {:?}",
+            chunks.len(),
+            start.elapsed()
+        );
+        println!(
+            "   Average: {:?} per chunk",
+            start.elapsed() / chunks.len() as u32
+        );
 
         // Show cache stats
         let cache_stats = embedding_service.cache_stats();
@@ -547,7 +624,10 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     fts_store.commit()?;
 
     let fts_stats = fts_store.stats()?;
-    println!("✔ FTS index updated ({} documents)", fts_stats.num_documents);
+    println!(
+        "✔ FTS index updated ({} documents)",
+        fts_stats.num_documents
+    );
 
     let storage_duration = start.elapsed();
 
@@ -580,7 +660,7 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     store.save_db_metadata(
         embedding_service.model_name(),
         embedding_service.dimensions(),
-        !is_incremental // mark_full_index only on first index
+        !is_incremental, // mark_full_index only on first index
     )?;
 
     println!("✔ File metadata saved");
@@ -606,7 +686,7 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     });
     std::fs::write(
         db_path.join("metadata.json"),
-        serde_json::to_string_pretty(&metadata)?
+        serde_json::to_string_pretty(&metadata)?,
     )?;
     println!("✔ Metadata saved");
 
@@ -616,7 +696,14 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
     println!("{}", "=".repeat(60));
     println!("   Total chunks: {}", db_stats.total_chunks);
     println!("   Total files: {}", db_stats.total_files);
-    println!("   Indexed: {}", if db_stats.indexed { "✔ Yes" } else { "⛌ No" });
+    println!(
+        "   Indexed: {}",
+        if db_stats.indexed {
+            "✔ Yes"
+        } else {
+            "⛌ No"
+        }
+    );
     println!("   Dimensions: {}", db_stats.dimensions);
 
     // Calculate database size
@@ -625,20 +712,30 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
         let entry = entry?;
         total_size += entry.metadata()?.len();
     }
-    println!("   Database size: {:.2} MB", total_size as f64 / (1024.0 * 1024.0));
+    println!(
+        "   Database size: {:.2} MB",
+        total_size as f64 / (1024.0 * 1024.0)
+    );
 
     // Total time
-    let total_duration = discovery_duration + chunking_duration + embedding_duration + storage_duration;
+    let total_duration =
+        discovery_duration + chunking_duration + embedding_duration + storage_duration;
     println!("\n{}", "  Timing Breakdown".bright_green());
     println!("{}", "-".repeat(60));
     println!("   File discovery:      {:?}", discovery_duration);
     println!("   Semantic chunking:   {:?}", chunking_duration);
     println!("   Embedding generation:{:?}", embedding_duration);
     println!("   Vector storage:      {:?}", storage_duration);
-    println!("   {}", format!("Total:               {:?}", total_duration).bold());
+    println!(
+        "   {}",
+        format!("Total:               {:?}", total_duration).bold()
+    );
 
     println!("\n{}", " Indexing complete!".bright_green().bold());
-    println!("   Run {} to search your codebase", "demongrep search <query>".bright_cyan());
+    println!(
+        "   Run {} to search your codebase",
+        "fila search <query>".bright_cyan()
+    );
 
     Ok(())
 }
@@ -657,7 +754,11 @@ pub async fn list() -> Result<()> {
     } else {
         println!("\n{}", "Current Directory:".bright_green());
         for db_path in &db_paths {
-            let db_type = if crate::paths::is_local_db_path(db_path) { "Local" } else { "Global" };
+            let db_type = if crate::paths::is_local_db_path(db_path) {
+                "Local"
+            } else {
+                "Global"
+            };
             println!("\n   {} Database:", db_type);
             print_repo_stats(&current_dir, db_path)?;
         }
@@ -667,7 +768,9 @@ pub async fn list() -> Result<()> {
     let mapping_file = paths::mapping_file();
     if mapping_file.exists() {
         if let Ok(content) = std::fs::read_to_string(&mapping_file) {
-            if let Ok(mappings) = serde_json::from_str::<std::collections::HashMap<String, String>>(&content) {
+            if let Ok(mappings) =
+                serde_json::from_str::<std::collections::HashMap<String, String>>(&content)
+            {
                 if !mappings.is_empty() {
                     println!("\n{}", "All Global Databases:".bright_green());
                     for (project, db) in mappings {
@@ -691,9 +794,10 @@ pub async fn stats(path: Option<PathBuf>) -> Result<()> {
         Ok(manager) => manager,
         Err(_) => {
             println!("{}", "⛌ No database found!".red());
-            println!("   Run {} or {} first",
-                "demongrep index".bright_cyan(),
-                "demongrep index --global".bright_cyan()
+            println!(
+                "   Run {} or {} first",
+                "fila index".bright_cyan(),
+                "fila index --global".bright_cyan()
             );
             return Ok(());
         }
@@ -712,17 +816,30 @@ pub async fn stats(path: Option<PathBuf>) -> Result<()> {
     println!("\n{}", "Overall:".bright_green());
     println!("   Total chunks: {}", combined.total_chunks);
     println!("   Total files: {}", combined.total_files);
-    println!("   Indexed: {}", if combined.indexed { "✔ Yes" } else { "⛌ No" });
+    println!(
+        "   Indexed: {}",
+        if combined.indexed {
+            "✔ Yes"
+        } else {
+            "⛌ No"
+        }
+    );
     println!("   Dimensions: {}", combined.dimensions);
 
     // Show breakdown if both databases exist
     if db_manager.database_count() > 1 {
         println!("\n{}", "Breakdown:".bright_green());
         if combined.local_chunks > 0 {
-            println!("    Local:  {} chunks from {} files", combined.local_chunks, combined.local_files);
+            println!(
+                "    Local:  {} chunks from {} files",
+                combined.local_chunks, combined.local_files
+            );
         }
         if combined.global_chunks > 0 {
-            println!("    Global: {} chunks from {} files", combined.global_chunks, combined.global_files);
+            println!(
+                "    Global: {} chunks from {} files",
+                combined.global_chunks, combined.global_files
+            );
         }
     }
 
@@ -736,9 +853,15 @@ pub async fn stats(path: Option<PathBuf>) -> Result<()> {
     }
 
     println!("\n{}", "Storage:".bright_green());
-    println!("   Total database size: {:.2} MB", total_size as f64 / (1024.0 * 1024.0));
+    println!(
+        "   Total database size: {:.2} MB",
+        total_size as f64 / (1024.0 * 1024.0)
+    );
     if combined.total_chunks > 0 {
-        println!("   Average per chunk: {:.2} KB", (total_size as f64 / combined.total_chunks as f64) / 1024.0);
+        println!(
+            "   Average per chunk: {:.2} KB",
+            (total_size as f64 / combined.total_chunks as f64) / 1024.0
+        );
     }
 
     Ok(())
@@ -758,7 +881,10 @@ pub async fn clear(path: Option<PathBuf>, yes: bool, project: Option<String>) ->
         println!("{}", "⛌ No database found!".red());
         if let Some(proj) = &project {
             println!("   Project '{}' not found in global registry", proj);
-            println!("   Run {} to see all indexed projects", "demongrep list".bright_cyan());
+            println!(
+                "   Run {} to see all indexed projects",
+                "demongrep list".bright_cyan()
+            );
         }
         return Ok(());
     }
@@ -767,12 +893,19 @@ pub async fn clear(path: Option<PathBuf>, yes: bool, project: Option<String>) ->
     println!("{}", "=".repeat(60));
 
     for db_path in &db_paths {
-        let db_type = if crate::paths::is_local_db_path(db_path) { "Local" } else { "Global" };
+        let db_type = if crate::paths::is_local_db_path(db_path) {
+            "Local"
+        } else {
+            "Global"
+        };
         println!(" {} Database: {}", db_type, db_path.display());
     }
 
     if !yes {
-        println!("\n{}", "⟁  This will delete all indexed data from these databases!".yellow());
+        println!(
+            "\n{}",
+            "⟁  This will delete all indexed data from these databases!".yellow()
+        );
         print!("Are you sure? (y/N): ");
         use std::io::{self, Write};
         io::stdout().flush()?;
@@ -790,7 +923,11 @@ pub async fn clear(path: Option<PathBuf>, yes: bool, project: Option<String>) ->
     let mut deleted_global_dbs = Vec::new();
 
     for db_path in db_paths {
-        let db_type = if crate::paths::is_local_db_path(&db_path) { "Local" } else { "Global" };
+        let db_type = if crate::paths::is_local_db_path(&db_path) {
+            "Local"
+        } else {
+            "Global"
+        };
         println!("\n⧖ Removing {} database...", db_type);
 
         // Track global databases for projects.json cleanup
@@ -805,7 +942,10 @@ pub async fn clear(path: Option<PathBuf>, yes: bool, project: Option<String>) ->
     // Clean up projects.json for any deleted global databases
     if !deleted_global_dbs.is_empty() {
         if let Err(e) = cleanup_project_mappings(&deleted_global_dbs) {
-            eprintln!("{}", format!("⟁  Warning: Could not clean up projects.json: {}", e).yellow());
+            eprintln!(
+                "{}",
+                format!("⟁  Warning: Could not clean up projects.json: {}", e).yellow()
+            );
         } else {
             println!("\n✔ Cleaned up global registry");
         }
@@ -823,16 +963,17 @@ pub async fn clear(path: Option<PathBuf>, yes: bool, project: Option<String>) ->
 fn print_repo_stats(_repo_path: &Path, db_path: &Path) -> Result<()> {
     // Try to load stats
     match VectorStore::new(db_path, 384) {
-        Ok(store) => {
-            match store.stats() {
-                Ok(stats) => {
-                    println!("      {} chunks in {} files", stats.total_chunks, stats.total_files);
-                }
-                Err(_) => {
-                    println!("      {}", "Could not load stats".dimmed());
-                }
+        Ok(store) => match store.stats() {
+            Ok(stats) => {
+                println!(
+                    "      {} chunks in {} files",
+                    stats.total_chunks, stats.total_files
+                );
             }
-        }
+            Err(_) => {
+                println!("      {}", "Could not load stats".dimmed());
+            }
+        },
         Err(_) => {
             println!("      {}", "Could not open database".dimmed());
         }

@@ -9,11 +9,19 @@ pub mod markdown;
 pub mod terminal;
 
 use crate::architecture::ArchitectureAnalysisBundle;
-use crate::cli::OutputFormat;
 use crate::errors::Result;
 use crate::models::RepositoryReport;
 use std::path::{Path, PathBuf};
 use tracing::info;
+
+/// Output report format options
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OutputFormat {
+    Terminal,
+    Json,
+    Markdown,
+    All,
+}
 
 /// Renders report to terminal output.
 pub fn print_terminal_report(report: &RepositoryReport) {

@@ -36,7 +36,10 @@ impl ModelChoice<'_> {
         match self.requested {
             None => Ok(None),
             Some(name) => ModelType::parse(name).map(Some).ok_or_else(|| {
-                anyhow!("unknown model '{}'; run `fila search --help` for available models", name)
+                anyhow!(
+                    "unknown model '{}'; run `fila search --help` for available models",
+                    name
+                )
             }),
         }
     }
@@ -220,7 +223,11 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
     let stale: Vec<u32> = files_to_index
         .iter()
         .flat_map(|(_, ids)| ids.iter().copied())
-        .chain(files_to_delete.iter().flat_map(|(_, ids)| ids.iter().copied()))
+        .chain(
+            files_to_delete
+                .iter()
+                .flat_map(|(_, ids)| ids.iter().copied()),
+        )
         .collect();
     if !stale.is_empty() {
         store.delete_chunks(&stale)?;
@@ -258,12 +265,19 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
             .push(*chunk_id);
     }
     for (file, _) in &files_to_index {
-        store.update_file_metadata(&file.path, file_chunks.get(&file.path).cloned().unwrap_or_default())?;
+        store.update_file_metadata(
+            &file.path,
+            file_chunks.get(&file.path).cloned().unwrap_or_default(),
+        )?;
     }
     for (path, _) in &files_to_delete {
         store.remove_file_metadata(path)?;
     }
-    store.save_db_metadata(embedding_service.model_name(), embedding_service.dimensions(), !is_incremental)?;
+    store.save_db_metadata(
+        embedding_service.model_name(),
+        embedding_service.dimensions(),
+        !is_incremental,
+    )?;
 
     // metadata.json for external tooling; carry the prefix version forward on
     // incremental runs (missing = 0, i.e. built before prefixes existed).
@@ -313,7 +327,10 @@ fn create_global_store(canonical_repo: &Path) -> Result<PathBuf> {
         .ok()
         .and_then(|c| serde_json::from_str(&c).ok())
         .unwrap_or_default();
-    mappings.insert(canonical_repo.to_string_lossy().to_string(), db_path.to_string_lossy().to_string());
+    mappings.insert(
+        canonical_repo.to_string_lossy().to_string(),
+        db_path.to_string_lossy().to_string(),
+    );
     fs::write(&mapping_file, serde_json::to_string_pretty(&mappings)?)?;
 
     Ok(db_path)
@@ -384,7 +401,10 @@ pub struct SearchProducts {
 }
 
 fn no_database(path: &Path) -> anyhow::Error {
-    anyhow!("no dgrep database found for '{}'; run `fila index` first", path.display())
+    anyhow!(
+        "no dgrep database found for '{}'; run `fila index` first",
+        path.display()
+    )
 }
 
 /// Run a semantic search and return the ranked results.
@@ -415,7 +435,11 @@ pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchPro
         }
 
         let store = VectorStore::new(db_path, dimensions)?;
-        let retrieval_limit = if req.vector_only { req.max_results } else { 200 };
+        let retrieval_limit = if req.vector_only {
+            req.max_results
+        } else {
+            200
+        };
         let vector_results = store.search(&query_embedding, retrieval_limit)?;
 
         let fused: Vec<FusedResult> = if req.vector_only {
@@ -427,7 +451,10 @@ pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchPro
                     rrf_fusion(&vector_results, &fts_results, req.rrf_k)
                 }
                 Err(_) => {
-                    tracing::warn!("no FTS index at {}; falling back to vector-only", db_path.display());
+                    tracing::warn!(
+                        "no FTS index at {}; falling back to vector-only",
+                        db_path.display()
+                    );
                     vector_only(&vector_results)
                 }
             }
@@ -435,7 +462,11 @@ pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchPro
 
         let chunk_id_to_result: HashMap<u32, &SearchResult> =
             vector_results.iter().map(|r| (r.id, r)).collect();
-        let take = if req.rerank { req.rerank_top.min(fused.len()) } else { req.max_results };
+        let take = if req.rerank {
+            req.rerank_top.min(fused.len())
+        } else {
+            req.max_results
+        };
         for f in fused.iter().take(take) {
             let mut result = match chunk_id_to_result.get(&f.chunk_id) {
                 Some(r) => (*r).clone(),
@@ -470,11 +501,18 @@ pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchPro
         rerank_ms: req.rerank.then_some(rerank_duration.as_millis() as u64),
     });
 
-    Ok(SearchProducts { query: req.query.clone(), results, timings })
+    Ok(SearchProducts {
+        query: req.query.clone(),
+        results,
+        timings,
+    })
 }
 
 /// Model + dimensions for an existing index: override wins, then metadata, then default.
-fn resolve_index_model(db_path: &Path, override_model: Option<ModelType>) -> Result<(ModelType, usize)> {
+fn resolve_index_model(
+    db_path: &Path,
+    override_model: Option<ModelType>,
+) -> Result<(ModelType, usize)> {
     if let Some(model) = override_model {
         return Ok((model, model.dimensions()));
     }

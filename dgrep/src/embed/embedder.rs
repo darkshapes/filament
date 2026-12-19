@@ -97,9 +97,7 @@ impl ModelType {
             | Self::NomicEmbedTextV15Q
             | Self::JinaEmbeddingsV2BaseCode => 768,
             // 1024 dimensions
-            Self::BGELargeENV15
-            | Self::MxbaiEmbedLargeV1
-            | Self::ModernBertEmbedLarge => 1024,
+            Self::BGELargeENV15 | Self::MxbaiEmbedLargeV1 | Self::ModernBertEmbedLarge => 1024,
         }
     }
 
@@ -139,7 +137,9 @@ impl ModelType {
             | Self::BGESmallENV15Q
             | Self::BGEBaseENV15
             | Self::BGELargeENV15
-            | Self::MxbaiEmbedLargeV1 => "Represent this sentence for searching relevant passages: ",
+            | Self::MxbaiEmbedLargeV1 => {
+                "Represent this sentence for searching relevant passages: "
+            }
             _ => "",
         }
     }
@@ -273,9 +273,9 @@ impl FastEmbedder {
             InitOptions::new(model_type.to_fastembed_model())
                 .with_cache_dir(crate::paths::model_cache_dir())
                 .with_show_download_progress(true)
-                .with_execution_providers(vec![cpu_ep])
+                .with_execution_providers(vec![cpu_ep]),
         )
-            .map_err(|e| anyhow!("Failed to initialize embedding model: {}", e))?;
+        .map_err(|e| anyhow!("Failed to initialize embedding model: {}", e))?;
 
         info_print!("✔ Model loaded successfully!");
 
@@ -294,16 +294,20 @@ impl FastEmbedder {
             // Benchmarked on 12-core/24-thread CPU - batch size has minimal impact
             // when CPU is saturated, but larger batches slightly more efficient
             match self.model_type.dimensions() {
-                d if d <= 384 => 256,  // Small models: larger batches OK
-                d if d <= 768 => 128,  // Medium models
-                _ => 64,               // Large models: smaller to avoid OOM
+                d if d <= 384 => 256, // Small models: larger batches OK
+                d if d <= 768 => 128, // Medium models
+                _ => 64,              // Large models: smaller to avoid OOM
             }
         };
         self.embed_batch_chunked(texts, batch_size)
     }
 
     /// Embed a batch of texts with configurable mini-batch size
-    pub fn embed_batch_chunked(&mut self, texts: Vec<String>, batch_size: usize) -> Result<Vec<Vec<f32>>> {
+    pub fn embed_batch_chunked(
+        &mut self,
+        texts: Vec<String>,
+        batch_size: usize,
+    ) -> Result<Vec<Vec<f32>>> {
         if texts.is_empty() {
             return Ok(Vec::new());
         }
@@ -368,12 +372,21 @@ mod tests {
         assert_eq!(ModelType::JinaEmbeddingsV2BaseCode.query_prefix(), "");
 
         // Nomic: both sides prefixed
-        assert_eq!(ModelType::NomicEmbedTextV15.query_prefix(), "search_query: ");
-        assert_eq!(ModelType::NomicEmbedTextV15.document_prefix(), "search_document: ");
+        assert_eq!(
+            ModelType::NomicEmbedTextV15.query_prefix(),
+            "search_query: "
+        );
+        assert_eq!(
+            ModelType::NomicEmbedTextV15.document_prefix(),
+            "search_document: "
+        );
 
         // E5: query/passage
         assert_eq!(ModelType::MultilingualE5Small.query_prefix(), "query: ");
-        assert_eq!(ModelType::MultilingualE5Small.document_prefix(), "passage: ");
+        assert_eq!(
+            ModelType::MultilingualE5Small.document_prefix(),
+            "passage: "
+        );
 
         // BGE: query instruction only, documents unchanged
         assert!(!ModelType::BGESmallENV15.query_prefix().is_empty());
@@ -403,8 +416,14 @@ mod tests {
     #[test]
     fn test_model_type_names() {
         assert_eq!(ModelType::BGESmallENV15.name(), "BAAI/bge-small-en-v1.5");
-        assert_eq!(ModelType::AllMiniLML6V2.name(), "sentence-transformers/all-MiniLM-L6-v2");
-        assert_eq!(ModelType::JinaEmbeddingsV2BaseCode.name(), "jinaai/jina-embeddings-v2-base-code");
+        assert_eq!(
+            ModelType::AllMiniLML6V2.name(),
+            "sentence-transformers/all-MiniLM-L6-v2"
+        );
+        assert_eq!(
+            ModelType::JinaEmbeddingsV2BaseCode.name(),
+            "jinaai/jina-embeddings-v2-base-code"
+        );
     }
 
     #[test]
@@ -422,9 +441,18 @@ mod tests {
 
     #[test]
     fn test_from_str() {
-        assert_eq!(ModelType::parse("bge-small"), Some(ModelType::BGESmallENV15));
-        assert_eq!(ModelType::parse("jina-code"), Some(ModelType::JinaEmbeddingsV2BaseCode));
-        assert_eq!(ModelType::parse("minilm-l6-q"), Some(ModelType::AllMiniLML6V2Q));
+        assert_eq!(
+            ModelType::parse("bge-small"),
+            Some(ModelType::BGESmallENV15)
+        );
+        assert_eq!(
+            ModelType::parse("jina-code"),
+            Some(ModelType::JinaEmbeddingsV2BaseCode)
+        );
+        assert_eq!(
+            ModelType::parse("minilm-l6-q"),
+            Some(ModelType::AllMiniLML6V2Q)
+        );
         assert_eq!(ModelType::parse("unknown"), None);
     }
 

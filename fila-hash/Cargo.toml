@@ -10,7 +10,7 @@ license = "MIT"
 blake3 = "1.5"
 
 [dev-dependencies]
-tempfile = "3.14"
+tempfile = { workspace = true }
 # Cross-crate consistency test (5.1): the two workspace consumers whose
 # `fila:file:v1:` fingerprints must agree. Dev-only, so no dependency cycle.
 brahm = { path = "../brahm" }

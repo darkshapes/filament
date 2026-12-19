@@ -298,7 +298,11 @@ mod tests {
             .iter()
             .map(|f| f.path.file_name().unwrap().to_str().unwrap())
             .collect();
-        assert_eq!(names, vec!["keep.rs"], "both .filaignore and legacy .demongrepignore must be honored");
+        assert_eq!(
+            names,
+            vec!["keep.rs"],
+            "both .filaignore and legacy .demongrepignore must be honored"
+        );
     }
 
     #[test]

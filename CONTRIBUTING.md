@@ -50,18 +50,19 @@ Let's have pride in what we make together!
 
 > [!IMPORTANT]
 >
-> It is safe to assume current usage of this software is zero. Resultingly, Breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
+> It is safe to assume current usage of this software is zero. Resultingly, breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
 
 high
 
-- ~~brahm binary and dgrep binary should not publish alongside `fila`~~ (done, gated behind `bin`)
+- ~~brahm binary and dgrep binary should not publish alongside `fila`~~ (done, removed — `fila` is the only binary)
 - ~~consolidate all file fingerprint hash to BLAKE3 standard used in `brahm` through new `fila-hash` crate~~ (done)
-- merge shared deps into fila-core where possible
-- trim brahm- reports, fixtures, docker, clap? cli?
-- trim dgrep- benchmarks, ex, mcp, server, `RUST_LOG` ? clap? cli? (Deduplicate reindex (`FileMetaStore::check_file` vs `VectorStore::check_file_needs_reindex`))
+- Merge shared deps into fila-core where possible
+- Move select configuration options to fila.toml
+- trim brahm- reports, fixtures, docker?
+- trim dgrep- benchmarks, ex, mcp, server, `RUST_LOG`? (Deduplicate reindex (`FileMetaStore::check_file` vs `VectorStore::check_file_needs_reindex`))
 - agent SKILL.md file instruct `fila` command usage
+- align tree-sitter suppport between brahm and dgrep
 - collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
-- Move configuration/environment options to ~/.config/fila/filament.toml
 - Finish renaming`demongrep` to `dgrep`
 - switch fastembed to rustic-ai/uni-xervo/ for gpu support and modern models
 - review anvil methodology for ideas
@@ -84,12 +85,8 @@ cargo build --workspace --release && \mess
 ln target/release/fila ~/.local/bin/fila
 ```
 
-`fila` is the only executable that ships. The `brahm` and `demongrep` binaries
-are gated behind their `bin` features (off by default), so the workspace build
-emits only `fila`. To build a standalone dev binary:
-
-cargo build -p brahm --features brahm/bin --release
-cargo build -p demongrep --features demongrep/bin --release
+`fila` is the only executable in the workspace; `brahm` and `demongrep` are
+library crates.
 
 Does enriched indexing (2.4) invalidate existing dgrep indexes? (Likely yes — needs an
 index version bump; confirm `PREFIX_VERSION`-style mechanism in `dgrep/src/embed`.)
@@ -111,4 +108,4 @@ Some retrieval models are trained with task prefixes and lose accuracy without t
 | BGE (`bge-*`), MxBai (`mxbai-large`)                                              | `Represent this sentence for searching relevant passages: ` | _(none)_            |
 | MiniLM, Jina Code                                                                 | _(none)_                                                    | _(none)_            |
 
-If you built a Nomic, E5 or ModernBERT index before prefixes were added, `demongrep search` will warn you. Run `demongrep index --force` to rebuild it.
+If you built a Nomic, E5 or ModernBERT index before prefixes were added, `fila search` will warn you. Run `fila index` to rebuild it.

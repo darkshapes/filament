@@ -27,18 +27,18 @@ hf-hub = "0.5.0"
 # Public errors are anyhow-based (1.5): both backends convert into one error path.
 anyhow = "1.0"
 
-clap = { version = "4.5", features = ["derive"] }
-chrono = "0.4"
+clap = { workspace = true }
+chrono = { workspace = true }
 dirs = "5.0"
-serde = { version = "1.0", features = ["derive"] }
+serde = { workspace = true }
 # preserve_order keeps `schema_version` as the first key of every JSON document.
-serde_json = { version = "1.0", features = ["preserve_order"] }
+serde_json = { workspace = true, features = ["preserve_order"] }
 tokio = { version = "1.40", features = ["rt-multi-thread", "macros"] }
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
+tracing = { workspace = true }
+tracing-subscriber = { workspace = true, features = ["fmt"] }
 
 [dev-dependencies]
-tempfile = "3.14"
+tempfile = { workspace = true }
 
 [features]
 # dgrep index/search tests need the ONNX runtime and model weights; the dev

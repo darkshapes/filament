@@ -78,8 +78,11 @@ impl ModelKind {
 
     /// Every model `fila model` manages, in display order.
     pub fn all() -> Vec<Self> {
-        let mut kinds: Vec<Self> =
-            demongrep::embed::ModelType::all().iter().copied().map(Self::Embed).collect();
+        let mut kinds: Vec<Self> = demongrep::embed::ModelType::all()
+            .iter()
+            .copied()
+            .map(Self::Embed)
+            .collect();
         kinds.push(Self::Reranker(RerankerModel::JINARerankerV1TurboEn));
         kinds
     }
@@ -158,7 +161,11 @@ pub fn list() -> Result<Vec<ModelEntry>> {
         .into_iter()
         .map(|kind| {
             let bytes = dir_size(&repo_cache_dir(&cache_dir, kind.repo()));
-            ModelEntry { kind, cached: bytes > 0, bytes }
+            ModelEntry {
+                kind,
+                cached: bytes > 0,
+                bytes,
+            }
         })
         .collect())
 }
@@ -226,10 +233,15 @@ fn model_info(kind: &ModelKind) -> Result<ModelFiles> {
 }
 
 fn tokenizer_files() -> Vec<String> {
-    ["tokenizer.json", "config.json", "special_tokens_map.json", "tokenizer_config.json"]
-        .iter()
-        .map(|s| s.to_string())
-        .collect()
+    [
+        "tokenizer.json",
+        "config.json",
+        "special_tokens_map.json",
+        "tokenizer_config.json",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect()
 }
 
 impl ModelFiles {
@@ -276,7 +288,9 @@ pub fn ensure_cached(kind: ModelKind) -> Result<()> {
 /// Recursive on-disk size; `0` when the path does not exist.
 fn dir_size(path: &Path) -> u64 {
     fn walk(path: &Path, total: &mut u64) {
-        let Ok(entries) = std::fs::read_dir(path) else { return };
+        let Ok(entries) = std::fs::read_dir(path) else {
+            return;
+        };
         for entry in entries.flatten() {
             match entry.metadata() {
                 Ok(meta) if meta.is_dir() => walk(&entry.path(), total),
@@ -330,7 +344,10 @@ mod tests {
     #[test]
     fn repo_cache_dir_matches_hf_hub_layout() {
         let dir = repo_cache_dir(Path::new("/cache"), "Xenova/all-MiniLM-L6-v2");
-        assert_eq!(dir, PathBuf::from("/cache/models--Xenova--all-MiniLM-L6-v2"));
+        assert_eq!(
+            dir,
+            PathBuf::from("/cache/models--Xenova--all-MiniLM-L6-v2")
+        );
     }
 
     #[test]
@@ -348,7 +365,11 @@ mod tests {
     fn from_name_round_trips_every_kind() {
         for kind in ModelKind::all() {
             let name = kind.name();
-            assert_eq!(ModelKind::from_name(name), Some(kind), "round trip failed for {name}");
+            assert_eq!(
+                ModelKind::from_name(name),
+                Some(kind),
+                "round trip failed for {name}"
+            );
         }
         assert_eq!(ModelKind::from_name("nope"), None);
     }
@@ -365,7 +386,10 @@ mod tests {
         let name = kind.name();
         let err = ensure_cached(kind).expect_err("empty cache must fail the preflight");
         let msg = format!("{err:#}");
-        assert!(msg.contains("fila model download"), "error must name the fix: {msg}");
+        assert!(
+            msg.contains("fila model download"),
+            "error must name the fix: {msg}"
+        );
         assert!(msg.contains(name), "error must name the model: {msg}");
         assert!(!cache.exists(), "preflight must never create the cache dir");
     }

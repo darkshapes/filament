@@ -17,14 +17,13 @@ use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-use crate::database::DatabaseManager;  // NEW: Use DatabaseManager
+use crate::database::DatabaseManager; // NEW: Use DatabaseManager
 use crate::embed::EmbeddingService;
-
 
 /// Demongrep MCP service with dual-database support via DatabaseManager
 pub struct DemongrepService {
     tool_router: ToolRouter<DemongrepService>,
-    db_manager: DatabaseManager,  // NEW: Replaced db_paths with DatabaseManager
+    db_manager: DatabaseManager, // NEW: Replaced db_paths with DatabaseManager
     // Lazily initialized on first search
     embedding_service: Mutex<Option<EmbeddingService>>,
 }
@@ -109,7 +108,9 @@ impl DemongrepService {
         Ok(guard)
     }
 
-    #[tool(description = "Search the codebase using semantic similarity. Searches both local and global databases. Returns code chunks that are semantically similar to the query.")]
+    #[tool(
+        description = "Search the codebase using semantic similarity. Searches both local and global databases. Returns code chunks that are semantically similar to the query."
+    )]
     async fn semantic_search(
         &self,
         Parameters(request): Parameters<SemanticSearchRequest>,
@@ -160,7 +161,9 @@ impl DemongrepService {
             .into_iter()
             .map(|r| {
                 // Determine which database this came from based on path
-                let database = self.db_manager.databases()
+                let database = self
+                    .db_manager
+                    .databases()
                     .iter()
                     .find(|db| r.path.starts_with(db.path.to_str().unwrap_or("")))
                     .map(|db| match db.db_type {
@@ -187,7 +190,9 @@ impl DemongrepService {
         Ok(CallToolResult::success(vec![Content::text(json)]))
     }
 
-    #[tool(description = "Get all indexed chunks from a specific file. Searches across all databases. Useful for understanding the structure of a file.")]
+    #[tool(
+        description = "Get all indexed chunks from a specific file. Searches across all databases. Useful for understanding the structure of a file."
+    )]
     async fn get_file_chunks(
         &self,
         Parameters(request): Parameters<GetFileChunksRequest>,
@@ -248,7 +253,9 @@ impl DemongrepService {
         Ok(CallToolResult::success(vec![Content::text(json)]))
     }
 
-    #[tool(description = "Get the status of the semantic search index including model info and statistics from all databases.")]
+    #[tool(
+        description = "Get the status of the semantic search index including model info and statistics from all databases."
+    )]
     async fn index_status(&self) -> Result<CallToolResult, McpError> {
         // Use DatabaseManager for stats - MUCH SIMPLER!
         let stats = match self.db_manager.combined_stats() {
@@ -271,7 +278,12 @@ impl DemongrepService {
             global_files: stats.global_files,
             model: self.db_manager.model_type().short_name().to_string(),
             dimensions: stats.dimensions,
-            databases: self.db_manager.database_paths().iter().map(|p| p.display().to_string()).collect(),
+            databases: self
+                .db_manager
+                .database_paths()
+                .iter()
+                .map(|p| p.display().to_string())
+                .collect(),
             databases_available: self.db_manager.database_count(),
         };
 
@@ -315,7 +327,7 @@ pub async fn run_mcp_server(path: Option<PathBuf>) -> Result<()> {
         Ok(manager) => manager,
         Err(_) => {
             eprintln!("Error: No databases found!");
-            eprintln!("Run 'demongrep index' or 'demongrep index --global' first.");
+            eprintln!("Run 'fila index' or 'fila index --global' first.");
             return Err(anyhow::anyhow!("No databases found"));
         }
     };
@@ -323,7 +335,8 @@ pub async fn run_mcp_server(path: Option<PathBuf>) -> Result<()> {
     eprintln!("Starting demongrep MCP server...");
     eprintln!("Databases loaded:");
     for database in db_manager.databases() {
-        eprintln!("  {} {}",
+        eprintln!(
+            "  {} {}",
             match database.db_type {
                 crate::database::DatabaseType::Local => " Local: ",
                 crate::database::DatabaseType::Global => " Global:",

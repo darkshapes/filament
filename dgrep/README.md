@@ -1,6 +1,6 @@
 # demongrep
 
-`demongrep` is a comprehensive local-first semantic search for code featuring AST-aware chunking, hybrid vector search (vector similarity/bm25/rrf fusion), reranking, adjacent code capture, and high performance. This crate separates the reranking model and the MCP server from the rest of the package.
+`demongrep` is a comprehensive local-first semantic search for code featuring AST-aware chunking, hybrid vector search (vector similarity/bm25/rrf fusion), reranking, adjacent code capture, and high performance. It is a library crate; the user-facing CLI is `fila` (`fila-cli`) in the filament workspace.
 
 ## Setup
 
@@ -17,16 +17,14 @@ sudo dnf install -y gcc protobuf-compiler openssl-devel pkg-config rustup
 brew install protobuf openssl pkgconf rustup
 ```
 
-Build from source
+Build from source (from the filament workspace root):
 
 ```bash
-git clone https://github.com/exdysa/yxanul-demongrep.git
-cd yxanul-demongrep
+git clone https://github.com/exdysa/filament.git
+cd filament
 
-cargo build --release --locked
+cargo build --release --locked -p fila
 ```
-
-Standalone compiles to `target/release` subfolder
 
 ## Language Chunking Support
 
@@ -95,6 +93,6 @@ cargo test
 Debug environment
 
 ```bash
-RUST_LOG=demongrep=debug demongrep search "query"
-RUST_LOG=demongrep::embed=trace demongrep index
+RUST_LOG=demongrep=debug fila search "query"
+RUST_LOG=demongrep::embed=trace fila index
 ```

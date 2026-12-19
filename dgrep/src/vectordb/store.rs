@@ -216,7 +216,8 @@ impl VectorStore {
         // Mark as not indexed (need to rebuild index after inserts)
         self.indexed = false;
 
-        println!("✔ Inserted {} chunks (IDs: {}-{})",
+        println!(
+            "✔ Inserted {} chunks (IDs: {}-{})",
             chunks.len(),
             self.next_id - chunks.len() as u32,
             self.next_id - 1
@@ -589,7 +590,9 @@ impl VectorStore {
         let path_str = path.to_string_lossy().to_string();
 
         let mut wtxn = self.env.write_txn()?;
-        let chunk_ids = self.file_metadata.get(&wtxn, &path_str)?
+        let chunk_ids = self
+            .file_metadata
+            .get(&wtxn, &path_str)?
             .map(|meta| meta.chunk_ids.clone());
 
         self.file_metadata.delete(&mut wtxn, &path_str)?;
@@ -633,14 +636,19 @@ impl VectorStore {
     }
 
     /// Save database metadata
-    pub fn save_db_metadata(&mut self, model_name: &str, dimensions: usize, mark_full_index: bool) -> Result<()> {
+    pub fn save_db_metadata(
+        &mut self,
+        model_name: &str,
+        dimensions: usize,
+        mark_full_index: bool,
+    ) -> Result<()> {
         let mut meta = DbMetadata::current(model_name, dimensions);
 
         if mark_full_index {
             meta.last_full_index = Some(
                 SystemTime::now()
                     .duration_since(SystemTime::UNIX_EPOCH)?
-                    .as_secs()
+                    .as_secs(),
             );
         }
 

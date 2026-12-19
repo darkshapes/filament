@@ -5,8 +5,8 @@
 use std::fs;
 use std::path::Path;
 
-use demongrep::paths;
 use demongrep::index::get_search_db_paths;
+use demongrep::paths;
 
 use std::sync::Mutex;
 
@@ -56,7 +56,10 @@ fn legacy_store_is_adopted_at_current_path() {
         // Adoption is triggered by the index flow; exercise the same contract
         // search relies on: the current path must exist once migration ran.
         demongrep::index::migrate_legacy_global_store_for_test(&repo);
-        assert!(current.exists(), "legacy store must be renamed to the current path");
+        assert!(
+            current.exists(),
+            "legacy store must be renamed to the current path"
+        );
         assert!(!legacy.exists(), "old directory name must be gone");
         assert_eq!(
             fs::read_to_string(current.join("marker.txt")).unwrap(),

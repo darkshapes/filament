@@ -2,9 +2,9 @@
 
 use brahm::analysis::run_repository_analysis;
 use brahm::architecture::ArchitectureEngine;
-use brahm::cli::OutputFormat;
 use brahm::config::BrahmConfig;
 use brahm::reporting::dispatch_architecture_reports;
+use brahm::reporting::OutputFormat;
 use brahm::structure::types::HttpMethod;
 use std::fs;
 use std::path::Path;

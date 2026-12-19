@@ -13,7 +13,10 @@ use std::path::PathBuf;
 use fila_cli::brahm::{AnalysisSummary, LanguageSummary};
 use fila_cli::demongrep::{IndexProducts, SearchProducts, SearchTimings, StatsProducts};
 use fila_cli::render;
-use fila_cli::unify::{ExpandedHit, HitContext, HitResultJson, ImpactedNode, Neighbor, SymbolRef, TraceProducts, TraceSeed};
+use fila_cli::unify::{
+    ExpandedHit, HitContext, HitResultJson, ImpactedNode, Neighbor, SymbolRef, TraceProducts,
+    TraceSeed,
+};
 
 /// The pinned schema version; documents disagreeing with this fail every test below.
 const SCHEMA_VERSION: u64 = 1;
@@ -49,7 +52,10 @@ fn assert_doc_keys(doc: &serde_json::Value, expected: &[&str]) {
     );
     let mut actual = doc.object_key_set();
     let version = actual.remove(0);
-    assert_eq!(version, "schema_version", "schema_version must be the first key");
+    assert_eq!(
+        version, "schema_version",
+        "schema_version must be the first key"
+    );
     assert_eq!(actual, expected, "unexpected top-level key set");
 }
 
@@ -230,7 +236,20 @@ fn search_document_pins_key_sets() {
     assert_doc_keys(&doc, &["query", "results", "timing"]);
 
     for r in doc["results"].as_array().unwrap() {
-        assert_keys(r, &["path", "start_line", "end_line", "kind", "content", "score", "signature", "context_prev", "context_next"]);
+        assert_keys(
+            r,
+            &[
+                "path",
+                "start_line",
+                "end_line",
+                "kind",
+                "content",
+                "score",
+                "signature",
+                "context_prev",
+                "context_next",
+            ],
+        );
     }
     assert_keys(&doc["timing"], &["total_ms", "embed_ms", "search_ms"]);
 }
@@ -253,7 +272,10 @@ fn search_document_omits_absent_optionals() {
     assert!(doc["timing"].is_null(), "timing is null when not requested");
 
     let r = &doc["results"][0];
-    assert_keys(r, &["path", "start_line", "end_line", "kind", "content", "score"]);
+    assert_keys(
+        r,
+        &["path", "start_line", "end_line", "kind", "content", "score"],
+    );
     assert!(r.get("signature").is_none());
     assert!(r.get("context_prev").is_none());
     assert!(r.get("context_next").is_none());
@@ -289,15 +311,59 @@ fn expanded_search_document_pins_key_sets() {
 
     let hits = doc["results"].as_array().unwrap();
     // Hit fields are flattened, context is optional and null without graph coverage.
-    assert_keys(&hits[0], &["path", "start_line", "end_line", "kind", "content", "score", "signature", "context"]);
-    assert_keys(&hits[1], &["path", "start_line", "end_line", "kind", "content", "score", "context"]);
+    assert_keys(
+        &hits[0],
+        &[
+            "path",
+            "start_line",
+            "end_line",
+            "kind",
+            "content",
+            "score",
+            "signature",
+            "context",
+        ],
+    );
+    assert_keys(
+        &hits[1],
+        &[
+            "path",
+            "start_line",
+            "end_line",
+            "kind",
+            "content",
+            "score",
+            "context",
+        ],
+    );
     assert!(hits[1]["context"].is_null());
 
     let ctx = &hits[0]["context"];
-    assert_keys(ctx, &["location", "symbol", "callees", "callers", "siblings", "parent", "file"]);
+    assert_keys(
+        ctx,
+        &[
+            "location", "symbol", "callees", "callers", "siblings", "parent", "file",
+        ],
+    );
     assert_keys(&ctx["location"], &["path", "start_line", "end_line"]);
-    assert_keys(&ctx["symbol"], &["id", "name", "qualified_name", "kind", "path", "start_line", "end_line", "signature", "blast_radius"]);
-    assert_keys(&ctx["callers"][0], &["name", "relation", "path", "line", "kind", "node_id"]);
+    assert_keys(
+        &ctx["symbol"],
+        &[
+            "id",
+            "name",
+            "qualified_name",
+            "kind",
+            "path",
+            "start_line",
+            "end_line",
+            "signature",
+            "blast_radius",
+        ],
+    );
+    assert_keys(
+        &ctx["callers"][0],
+        &["name", "relation", "path", "line", "kind", "node_id"],
+    );
     assert!(ctx["parent"].is_null());
     assert!(ctx["file"].is_null());
 }
@@ -310,20 +376,23 @@ fn expanded_search_document_pins_key_sets() {
 fn index_document_pins_key_sets() {
     let _iso = hermetic::isolate();
     let doc = render::index_json_value(&index_products()).unwrap();
-    assert_doc_keys(&doc, &[
-        "database_path",
-        "model",
-        "dimensions",
-        "dry_run",
-        "files_discovered",
-        "files_indexed",
-        "files_unchanged",
-        "files_deleted",
-        "chunks_created",
-        "chunks_in_store",
-        "fts_documents",
-        "store_bytes",
-    ]);
+    assert_doc_keys(
+        &doc,
+        &[
+            "database_path",
+            "model",
+            "dimensions",
+            "dry_run",
+            "files_discovered",
+            "files_indexed",
+            "files_unchanged",
+            "files_deleted",
+            "chunks_created",
+            "chunks_in_store",
+            "fts_documents",
+            "store_bytes",
+        ],
+    );
 }
 
 #[test]
@@ -334,21 +403,24 @@ fn index_document_includes_chunks_enriched_when_set() {
         ..index_products()
     };
     let doc = render::index_json_value(&products).unwrap();
-    assert_doc_keys(&doc, &[
-        "database_path",
-        "model",
-        "dimensions",
-        "dry_run",
-        "files_discovered",
-        "files_indexed",
-        "files_unchanged",
-        "files_deleted",
-        "chunks_created",
-        "chunks_in_store",
-        "fts_documents",
-        "store_bytes",
-        "chunks_enriched",
-    ]);
+    assert_doc_keys(
+        &doc,
+        &[
+            "database_path",
+            "model",
+            "dimensions",
+            "dry_run",
+            "files_discovered",
+            "files_indexed",
+            "files_unchanged",
+            "files_deleted",
+            "chunks_created",
+            "chunks_in_store",
+            "fts_documents",
+            "store_bytes",
+            "chunks_enriched",
+        ],
+    );
     assert_eq!(doc["chunks_enriched"], 4);
 }
 
@@ -361,11 +433,26 @@ fn report_document_pins_key_sets_without_index() {
     let _iso = hermetic::isolate();
     let doc = render::report_json_value(&summary(), None).unwrap();
     assert_doc_keys(&doc, &["summary", "index"]);
-    assert!(doc["index"].is_null(), "index is null when no DB exists for the repo");
+    assert!(
+        doc["index"].is_null(),
+        "index is null when no DB exists for the repo"
+    );
 
     let s = &doc["summary"];
-    assert_keys(s, &["repository", "total_files", "total_bytes", "languages", "frameworks"]);
-    assert_keys(&s["languages"][0], &["language", "file_count", "total_bytes"]);
+    assert_keys(
+        s,
+        &[
+            "repository",
+            "total_files",
+            "total_bytes",
+            "languages",
+            "frameworks",
+        ],
+    );
+    assert_keys(
+        &s["languages"][0],
+        &["language", "file_count", "total_bytes"],
+    );
 }
 
 #[test]
@@ -375,7 +462,17 @@ fn report_document_pins_key_sets_with_index() {
     assert_doc_keys(&doc, &["summary", "index"]);
 
     let idx = &doc["index"];
-    assert_keys(idx, &["database_path", "chunks", "files", "indexed", "dimensions", "bytes"]);
+    assert_keys(
+        idx,
+        &[
+            "database_path",
+            "chunks",
+            "files",
+            "indexed",
+            "dimensions",
+            "bytes",
+        ],
+    );
 }
 
 #[test]
@@ -390,7 +487,10 @@ fn report_summary_carries_architecture_when_present() {
         ..summary()
     };
     let doc = render::report_json_value(&s, None).unwrap();
-    assert_keys(&doc["summary"]["architecture"], &["symbols", "graph_nodes", "graph_edges"]);
+    assert_keys(
+        &doc["summary"]["architecture"],
+        &["symbols", "graph_nodes", "graph_edges"],
+    );
 }
 
 #[test]
@@ -400,7 +500,13 @@ fn report_summary_omits_absent_architecture() {
     let doc = render::report_json_value(&summary(), None).unwrap();
     assert_keys(
         &doc["summary"],
-        &["repository", "total_files", "total_bytes", "languages", "frameworks"],
+        &[
+            "repository",
+            "total_files",
+            "total_bytes",
+            "languages",
+            "frameworks",
+        ],
     );
 }
 
@@ -414,7 +520,18 @@ fn trace_document_pins_key_sets() {
     let doc = render::trace_json_value(&trace_products()).unwrap();
     assert_doc_keys(&doc, &["query", "seeds", "impacted", "dependencies"]);
 
-    assert_keys(&doc["seeds"][0], &["origin", "label", "node_id", "name", "kind", "direct_dependents", "total_impacted"]);
+    assert_keys(
+        &doc["seeds"][0],
+        &[
+            "origin",
+            "label",
+            "node_id",
+            "name",
+            "kind",
+            "direct_dependents",
+            "total_impacted",
+        ],
+    );
     let node_keys = &["node_id", "name", "kind", "path", "depth"];
     assert_keys(&doc["seeds"][0]["direct_dependents"][0], node_keys);
     assert_keys(&doc["impacted"][0], node_keys);
@@ -427,7 +544,10 @@ fn trace_document_pins_key_sets() {
 
 fn assert_single_line_document(doc: &serde_json::Value) {
     let serialized = doc.to_string();
-    assert!(!serialized.contains('\n'), "document must serialize to a single line");
+    assert!(
+        !serialized.contains('\n'),
+        "document must serialize to a single line"
+    );
 }
 
 #[test]
@@ -436,10 +556,20 @@ fn every_document_is_one_line_one_document() {
     assert_single_line_document(&render::search_json_value(&search_products()));
     assert_single_line_document(&render::index_json_value(&index_products()).unwrap());
     assert_single_line_document(&render::report_json_value(&summary(), None).unwrap());
-    assert_single_line_document(&render::expanded_search_json_value("q", &expanded_hits()).unwrap());
+    assert_single_line_document(
+        &render::expanded_search_json_value("q", &expanded_hits()).unwrap(),
+    );
     assert_single_line_document(&render::trace_json_value(&trace_products()).unwrap());
-    assert_single_line_document(&render::model_list_json_value(std::path::Path::new("/cache"), false, &[]));
-    assert_single_line_document(&render::model_download_json_value("m", std::path::Path::new("/cache"), 10));
+    assert_single_line_document(&render::model_list_json_value(
+        std::path::Path::new("/cache"),
+        false,
+        &[],
+    ));
+    assert_single_line_document(&render::model_download_json_value(
+        "m",
+        std::path::Path::new("/cache"),
+        10,
+    ));
 }
 
 // ---------------------------------------------------------------------------
@@ -455,7 +585,15 @@ fn model_list_document_pins_key_sets() {
 
     // All 17 managed models (16 embedding + the reranker), per-object key set pinned.
     assert_eq!(doc["models"].as_array().unwrap().len(), 17);
-    let model_keys = &["name", "repo", "kind", "dimensions", "quantized", "cached", "bytes"];
+    let model_keys = &[
+        "name",
+        "repo",
+        "kind",
+        "dimensions",
+        "quantized",
+        "cached",
+        "bytes",
+    ];
     for model in doc["models"].as_array().unwrap() {
         assert_keys(model, model_keys);
         assert!(model["kind"] == "embedding" || model["kind"] == "reranker");

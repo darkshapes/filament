@@ -11,7 +11,6 @@
 pub mod analysis;
 pub mod architecture;
 pub mod classification;
-pub mod cli;
 pub mod config;
 pub mod dependencies;
 pub mod detection;

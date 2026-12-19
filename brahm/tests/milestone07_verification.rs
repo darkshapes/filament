@@ -4,11 +4,11 @@
 //! and asserts strict read-only security guarantees.
 
 use brahm::analysis::run_repository_analysis;
-use brahm::cli::OutputFormat;
 use brahm::config::BrahmConfig;
 use brahm::detection::is_sensitive_credential_file;
 use brahm::models::{ConfidenceLevel, FileClassification, FileType};
 use brahm::reporting::dispatch_reports;
+use brahm::reporting::OutputFormat;
 use std::fs;
 use std::path::Path;
 use tempfile::tempdir;

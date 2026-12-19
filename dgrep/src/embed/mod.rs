@@ -1,10 +1,10 @@
-mod embedder;
 mod batch;
 mod cache;
+mod embedder;
 
-pub use embedder::{FastEmbedder, ModelType, PREFIX_VERSION};
 pub use batch::{BatchEmbedder, EmbeddedChunk};
-pub use cache::{CachedBatchEmbedder, CacheStats};
+pub use cache::{CacheStats, CachedBatchEmbedder};
+pub use embedder::{FastEmbedder, ModelType, PREFIX_VERSION};
 
 use anyhow::Result;
 use std::sync::{Arc, Mutex};
@@ -35,7 +35,10 @@ impl EmbeddingService {
     }
 
     /// Embed a batch of chunks with caching
-    pub fn embed_chunks(&mut self, chunks: Vec<crate::chunker::Chunk>) -> Result<Vec<EmbeddedChunk>> {
+    pub fn embed_chunks(
+        &mut self,
+        chunks: Vec<crate::chunker::Chunk>,
+    ) -> Result<Vec<EmbeddedChunk>> {
         self.cached_embedder.embed_chunks(chunks)
     }
 

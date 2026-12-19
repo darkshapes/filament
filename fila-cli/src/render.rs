@@ -77,11 +77,17 @@ pub fn search_json_value(products: &SearchProducts) -> Value {
                 products
                     .results
                     .iter()
-                    .map(|r| serde_json::to_value(SearchResultJson::from(r)).expect("SearchResultJson is plain data"))
+                    .map(|r| {
+                        serde_json::to_value(SearchResultJson::from(r))
+                            .expect("SearchResultJson is plain data")
+                    })
                     .collect(),
             ),
         ),
-        ("timing", serde_json::to_value(products.timings.as_ref()).unwrap_or(Value::Null)),
+        (
+            "timing",
+            serde_json::to_value(products.timings.as_ref()).unwrap_or(Value::Null),
+        ),
     ])
 }
 
@@ -91,7 +97,12 @@ pub fn search_json(products: &SearchProducts) -> Result<()> {
 }
 
 /// Render search results for a human reader.
-pub fn search_text(products: &SearchProducts, content: bool, compact: bool, show_scores: bool) -> Result<()> {
+pub fn search_text(
+    products: &SearchProducts,
+    content: bool,
+    compact: bool,
+    show_scores: bool,
+) -> Result<()> {
     let mut out = String::new();
 
     if compact {
@@ -114,7 +125,10 @@ pub fn search_text(products: &SearchProducts, content: bool, compact: bool, show
 
     if let Some(t) = &products.timings {
         out.push_str("Timing:\n");
-        out.push_str(&format!("   Total: {} ms | Embed: {} ms | Search: {} ms\n", t.total_ms, t.embed_ms, t.search_ms));
+        out.push_str(&format!(
+            "   Total: {} ms | Embed: {} ms | Search: {} ms\n",
+            t.total_ms, t.embed_ms, t.search_ms
+        ));
         if let Some(rerank) = t.rerank_ms {
             out.push_str(&format!("   Reranking: {rerank} ms\n"));
         }
@@ -131,7 +145,10 @@ pub fn search_text(products: &SearchProducts, content: bool, compact: bool, show
         out.push_str(&"─".repeat(60));
         out.push('\n');
         out.push_str(&format!("{}\n", r.path));
-        out.push_str(&format!("   Lines {}-{} • {}\n", r.start_line, r.end_line, r.kind));
+        out.push_str(&format!(
+            "   Lines {}-{} • {}\n",
+            r.start_line, r.end_line, r.kind
+        ));
         if let Some(sig) = &r.signature {
             out.push_str(&format!("   {sig}\n"));
         }
@@ -148,7 +165,11 @@ pub fn search_text(products: &SearchProducts, content: bool, compact: bool, show
             }
         } else {
             let snippet: String = r.content.lines().take(3).collect::<Vec<_>>().join(" ");
-            let snippet = if snippet.len() > 100 { format!("{}...", &snippet[..100]) } else { snippet };
+            let snippet = if snippet.len() > 100 {
+                format!("{}...", &snippet[..100])
+            } else {
+                snippet
+            };
             out.push_str(&format!("   {snippet}\n"));
         }
         out.push('\n');
@@ -187,19 +208,31 @@ pub fn index_text(products: &IndexProducts) -> Result<()> {
     out.push_str(&"=".repeat(60));
     out.push('\n');
     out.push_str(&format!("Database: {}\n", products.database_path.display()));
-    out.push_str(&format!("Model:    {} ({} dims)\n", products.model, products.dimensions));
+    out.push_str(&format!(
+        "Model:    {} ({} dims)\n",
+        products.model, products.dimensions
+    ));
     if products.dry_run {
         out.push_str("Mode:     dry run (nothing written)\n");
-        out.push_str(&format!("Files that would be indexed: {}\n", products.files_discovered));
+        out.push_str(&format!(
+            "Files that would be indexed: {}\n",
+            products.files_discovered
+        ));
     } else {
-        out.push_str(&format!("Files discovered: {}\n", products.files_discovered));
+        out.push_str(&format!(
+            "Files discovered: {}\n",
+            products.files_discovered
+        ));
         out.push_str(&format!("Files indexed:    {}\n", products.files_indexed));
         out.push_str(&format!("Files unchanged:  {}\n", products.files_unchanged));
         out.push_str(&format!("Files deleted:    {}\n", products.files_deleted));
         out.push_str(&format!("Chunks created:   {}\n", products.chunks_created));
         out.push_str(&format!("Chunks in store:  {}\n", products.chunks_in_store));
         out.push_str(&format!("FTS documents:    {}\n", products.fts_documents));
-        out.push_str(&format!("Store size:       {:.2} MB\n", products.store_bytes as f64 / (1024.0 * 1024.0)));
+        out.push_str(&format!(
+            "Store size:       {:.2} MB\n",
+            products.store_bytes as f64 / (1024.0 * 1024.0)
+        ));
     }
     io::stdout().write_all(out.as_bytes())?;
     Ok(())
@@ -211,18 +244,30 @@ pub fn index_stats_text(products: &StatsProducts) -> Result<()> {
     out.push_str("Index Statistics\n");
     out.push_str(&"=".repeat(60));
     out.push('\n');
-    out.push_str(&format!("Database:   {}\n", products.database_path.display()));
+    out.push_str(&format!(
+        "Database:   {}\n",
+        products.database_path.display()
+    ));
     out.push_str(&format!("Chunks:     {}\n", products.chunks));
     out.push_str(&format!("Files:      {}\n", products.files));
-    out.push_str(&format!("Indexed:    {}\n", if products.indexed { "yes" } else { "no" }));
+    out.push_str(&format!(
+        "Indexed:    {}\n",
+        if products.indexed { "yes" } else { "no" }
+    ));
     out.push_str(&format!("Dimensions: {}\n", products.dimensions));
-    out.push_str(&format!("Size:       {:.2} MB\n", products.bytes as f64 / (1024.0 * 1024.0)));
+    out.push_str(&format!(
+        "Size:       {:.2} MB\n",
+        products.bytes as f64 / (1024.0 * 1024.0)
+    ));
     io::stdout().write_all(out.as_bytes())?;
     Ok(())
 }
 
 /// Build the report JSON document (pure; no stdout).
-pub fn report_json_value(summary: &crate::brahm::AnalysisSummary, index: Option<&StatsProducts>) -> Result<Value> {
+pub fn report_json_value(
+    summary: &crate::brahm::AnalysisSummary,
+    index: Option<&StatsProducts>,
+) -> Result<Value> {
     Ok(versioned([
         ("summary", serde_json::to_value(summary)?),
         ("index", serde_json::to_value(index)?),
@@ -230,7 +275,10 @@ pub fn report_json_value(summary: &crate::brahm::AnalysisSummary, index: Option<
 }
 
 /// Render the unified report summary (brahm analysis + demongrep index stats) as one JSON document.
-pub fn report_json(summary: &crate::brahm::AnalysisSummary, index: Option<&StatsProducts>) -> Result<()> {
+pub fn report_json(
+    summary: &crate::brahm::AnalysisSummary,
+    index: Option<&StatsProducts>,
+) -> Result<()> {
     write_json(&report_json_value(summary, index)?)
 }
 
@@ -313,7 +361,11 @@ pub fn trace_json_value(products: &TraceProducts) -> Result<Value> {
 // ---------------------------------------------------------------------------
 
 /// Build the model-list JSON document (pure; no stdout).
-pub fn model_list_json_value(cache_dir: &std::path::Path, offline: bool, entries: &[ModelEntry]) -> Value {
+pub fn model_list_json_value(
+    cache_dir: &std::path::Path,
+    offline: bool,
+    entries: &[ModelEntry],
+) -> Value {
     let models: Vec<Value> = entries
         .iter()
         .map(|e| {
@@ -336,7 +388,11 @@ pub fn model_list_json_value(cache_dir: &std::path::Path, offline: bool, entries
 }
 
 /// Render the model list as one JSON document on stdout.
-pub fn model_list_json(cache_dir: &std::path::Path, offline: bool, entries: &[ModelEntry]) -> Result<()> {
+pub fn model_list_json(
+    cache_dir: &std::path::Path,
+    offline: bool,
+    entries: &[ModelEntry],
+) -> Result<()> {
     write_json(&model_list_json_value(cache_dir, offline, entries))
 }
 
@@ -359,8 +415,15 @@ pub fn model_list_text(cache_dir: &std::path::Path, entries: &[ModelEntry]) -> R
                 ModelKind::Embed(_) => "embedding",
                 ModelKind::Reranker(_) => "reranker",
             },
-            e.kind.dimensions().map(|d| d.to_string()).unwrap_or_else(|| "-".into()),
-            if matches!(e.kind, ModelKind::Embed(m) if m.is_quantized()) { "yes" } else { "no" },
+            e.kind
+                .dimensions()
+                .map(|d| d.to_string())
+                .unwrap_or_else(|| "-".into()),
+            if matches!(e.kind, ModelKind::Embed(m) if m.is_quantized()) {
+                "yes"
+            } else {
+                "no"
+            },
             if e.cached { "yes" } else { "no" },
             e.kind.repo(),
         ));
@@ -422,11 +485,19 @@ pub fn trace_text(products: &TraceProducts) -> Result<()> {
     for seed in &products.seeds {
         out.push_str(&format!(
             "  [{}] {} ({}) — {} direct dependent(s), {} impacted total\n",
-            seed.origin, seed.name, seed.kind, seed.direct_dependents.len(), seed.total_impacted
+            seed.origin,
+            seed.name,
+            seed.kind,
+            seed.direct_dependents.len(),
+            seed.total_impacted
         ));
         out.push_str(&format!("       {}\n", seed.label));
         for dep in seed.direct_dependents.iter().take(5) {
-            out.push_str(&format!("       ← {} ({})\n", dep.name, dep.path.as_deref().unwrap_or("?")));
+            out.push_str(&format!(
+                "       ← {} ({})\n",
+                dep.name,
+                dep.path.as_deref().unwrap_or("?")
+            ));
         }
     }
     out.push('\n');
@@ -438,7 +509,10 @@ pub fn trace_text(products: &TraceProducts) -> Result<()> {
             node.depth,
             node.name,
             node.kind,
-            node.path.as_ref().map(|p| format!(" [{p}]")).unwrap_or_default()
+            node.path
+                .as_ref()
+                .map(|p| format!(" [{p}]"))
+                .unwrap_or_default()
         ));
     }
     if products.impacted.len() > 20 {
@@ -446,18 +520,27 @@ pub fn trace_text(products: &TraceProducts) -> Result<()> {
     }
     out.push('\n');
 
-    out.push_str(&format!("Dependencies ({} nodes):\n", products.dependencies.len()));
+    out.push_str(&format!(
+        "Dependencies ({} nodes):\n",
+        products.dependencies.len()
+    ));
     for node in products.dependencies.iter().take(20) {
         out.push_str(&format!(
             "  d{} {} ({}){}\n",
             node.depth,
             node.name,
             node.kind,
-            node.path.as_ref().map(|p| format!(" [{p}]")).unwrap_or_default()
+            node.path
+                .as_ref()
+                .map(|p| format!(" [{p}]"))
+                .unwrap_or_default()
         ));
     }
     if products.dependencies.len() > 20 {
-        out.push_str(&format!("  ... {} more\n", products.dependencies.len() - 20));
+        out.push_str(&format!(
+            "  ... {} more\n",
+            products.dependencies.len() - 20
+        ));
     }
 
     io::stdout().write_all(out.as_bytes())?;

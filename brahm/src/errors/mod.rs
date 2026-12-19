@@ -46,7 +46,6 @@ pub enum BrahmError {
 
     #[error("Repository integration error: {0}")]
     Integration(String),
-
 }
 
 /// Standard Result alias for BRAHM operations.

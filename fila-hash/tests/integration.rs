@@ -12,8 +12,7 @@ const CHUNK_DOMAIN: &str = "fila:chunk:v1:";
 /// The wire format is `blake3(domain || content)`. Verified against an
 /// independent probe binary using the same blake3 crate version; any
 /// conforming implementation must produce this value.
-const KNOWN_VECTOR_ABC: &str =
-    "a1d41298f0e0f288bd20fe292805722fd2275633e4f49663df41a5c369451848";
+const KNOWN_VECTOR_ABC: &str = "a1d41298f0e0f288bd20fe292805722fd2275633e4f49663df41a5c369451848";
 
 fn write_multi_chunk_file(dir: &Path) -> std::path::PathBuf {
     let path = dir.join("multi.bin");

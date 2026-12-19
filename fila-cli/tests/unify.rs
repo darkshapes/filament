@@ -58,12 +58,16 @@ async fn maps_chunk_lines_onto_symbols_in_rust_fixture() {
 
     // worker/src/processor.rs: `pub fn process_batch()` is on 1-based line 2.
     // dgrep would report it as 0-based start 1, end 4 (exclusive).
-    let sym = joined.symbol_at("worker/src/processor.rs", 2).expect("process_batch span");
+    let sym = joined
+        .symbol_at("worker/src/processor.rs", 2)
+        .expect("process_batch span");
     assert_eq!(sym.name, "process_batch");
     assert_eq!(sym.kind, brahm::symbols::SymbolKind::Function);
 
     // worker/src/main.rs: `pub fn main()` on 1-based line 3.
-    let sym = joined.symbol_at("worker/src/main.rs", 3).expect("main span");
+    let sym = joined
+        .symbol_at("worker/src/main.rs", 3)
+        .expect("main span");
     assert_eq!(sym.name, "main");
 }
 
@@ -73,7 +77,9 @@ async fn maps_chunk_lines_onto_symbols_in_python_fixture() {
     let joined = joined("fixture_d_mixed").await;
 
     // api/app.py: `def health_check():` on 1-based line 7.
-    let sym = joined.symbol_at("api/app.py", 7).expect("health_check span");
+    let sym = joined
+        .symbol_at("api/app.py", 7)
+        .expect("health_check span");
     assert_eq!(sym.name, "health_check");
 
     // api/models.py: `class AuditLog(Base):` on 1-based line 6.
@@ -92,7 +98,9 @@ async fn hit_location_conversion_is_1_based_inclusive() {
 
     // The joined symbol for that range must be health_check (line 7).
     let joined = joined("fixture_d_mixed").await;
-    let sym = joined.symbol_at(&loc.path, loc.start_line).expect("hit maps to a symbol");
+    let sym = joined
+        .symbol_at(&loc.path, loc.start_line)
+        .expect("hit maps to a symbol");
     assert_eq!(sym.name, "health_check");
 }
 
@@ -102,7 +110,9 @@ async fn path_normalization_survives_both_sides() {
     let joined = joined("fixture_d_mixed").await;
     // Same file spelled three ways must resolve identically.
     for path in ["api/app.py", "./api/app.py", "api\\app.py"] {
-        let sym = joined.symbol_at(path, 7).unwrap_or_else(|| panic!("no symbol for {path}"));
+        let sym = joined
+            .symbol_at(path, 7)
+            .unwrap_or_else(|| panic!("no symbol for {path}"));
         assert_eq!(sym.name, "health_check");
     }
 }
@@ -124,7 +134,9 @@ async fn innermost_symbol_wins_for_nested_spans() {
     // api/models.py: `class AuditLog` (line 6) contains attribute assignments;
     // a line inside the class body that is also within the class span resolves
     // to the class (no smaller nested symbol exists in this fixture).
-    let sym = joined.symbol_at("api/models.py", 7).expect("inside AuditLog");
+    let sym = joined
+        .symbol_at("api/models.py", 7)
+        .expect("inside AuditLog");
     assert_eq!(sym.name, "AuditLog");
 }
 
@@ -139,7 +151,9 @@ async fn expand_hit_attaches_symbol_and_file_context() {
     let r = hit("api/app.py", 6, 8); // health_check
     let expanded = joined.expand_hit(&r);
 
-    let ctx = expanded.context.expect("health_check should have graph context");
+    let ctx = expanded
+        .context
+        .expect("health_check should have graph context");
     assert_eq!(ctx.symbol.name, "health_check");
     assert_eq!(ctx.location.start_line, 7);
     // The file node exists and carries the hit's path.
@@ -230,9 +244,12 @@ async fn trace_depth_limits_traversal() {
     let repo = fixture_dir("fixture_d_mixed");
     let results = vec![hit("worker/src/processor.rs", 1, 4)];
 
-    let shallow =
-        unify::trace_from_results(&repo, "q", &results, Some(0), false).await.unwrap();
-    let deep = unify::trace_from_results(&repo, "q", &results, None, false).await.unwrap();
+    let shallow = unify::trace_from_results(&repo, "q", &results, Some(0), false)
+        .await
+        .unwrap();
+    let deep = unify::trace_from_results(&repo, "q", &results, None, false)
+        .await
+        .unwrap();
 
     // depth 0 still reports the seed; the closure may be larger when unbounded.
     assert_eq!(shallow.seeds.len(), 1);
@@ -245,8 +262,9 @@ async fn trace_without_seeds_is_empty_not_an_error() {
     let repo = fixture_dir("fixture_d_mixed");
     let results = vec![hit("broken/syntax_error.rs", 0, 2)]; // unparsed file
 
-    let products =
-        unify::trace_from_results(&repo, "q", &results, None, false).await.unwrap();
+    let products = unify::trace_from_results(&repo, "q", &results, None, false)
+        .await
+        .unwrap();
     assert!(products.seeds.is_empty());
     assert!(products.impacted.is_empty());
 }
@@ -313,7 +331,10 @@ async fn enrichment_is_idempotent_per_field() {
     let once: Vec<Vec<String>> = chunks.iter().map(|c| c.context.clone()).collect();
     unify::enrich_chunks(&mut chunks, &joined);
     let twice: Vec<Vec<String>> = chunks.iter().map(|c| c.context.clone()).collect();
-    assert_eq!(once, twice, "second enrichment must not duplicate breadcrumbs");
+    assert_eq!(
+        once, twice,
+        "second enrichment must not duplicate breadcrumbs"
+    );
 }
 // ---------------------------------------------------------------------------
 // JSON contract shape (Stage 3.1 will freeze this; pin the essentials now)
@@ -346,8 +367,9 @@ async fn trace_products_serialize() {
     let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_d_mixed");
     let results = vec![hit("worker/src/processor.rs", 1, 4)];
-    let products =
-        unify::trace_from_results(&repo, "batch", &results, None, false).await.unwrap();
+    let products = unify::trace_from_results(&repo, "batch", &results, None, false)
+        .await
+        .unwrap();
 
     let value = serde_json::to_value(&products).unwrap();
     assert_eq!(value["query"], "batch");

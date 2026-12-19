@@ -70,7 +70,8 @@ pub fn global_db_path(repo: &Path) -> PathBuf {
 
 /// True if `p` is a global store, i.e. its parent is `<config_dir>/stores`.
 pub fn is_global_db_path(p: &Path) -> bool {
-    p.parent().is_some_and(|parent| parent == global_stores_root())
+    p.parent()
+        .is_some_and(|parent| parent == global_stores_root())
 }
 
 /// True if `p` is a local per-repo index DB (filename `.fila.db`).
@@ -143,7 +144,10 @@ mod tests {
 
         drop(_guard);
         let _guard2 = EnvGuard::set(&[("FILAMENT_MODEL_CACHE", Path::new(""))]);
-        assert_eq!(model_cache_dir(), home_dir().join(".cache").join("huggingface").join("hub"));
+        assert_eq!(
+            model_cache_dir(),
+            home_dir().join(".cache").join("huggingface").join("hub")
+        );
     }
 
     #[test]
@@ -226,9 +230,11 @@ mod tests {
 
         // ...and nothing was written to the deprecated pre-unification location.
         if let Some(home) = dirs::home_dir() {
-            assert!(!home.join(".demongrep").join("stores").join(
-                db.file_name().unwrap()
-            ).exists());
+            assert!(!home
+                .join(".demongrep")
+                .join("stores")
+                .join(db.file_name().unwrap())
+                .exists());
         }
     }
 }

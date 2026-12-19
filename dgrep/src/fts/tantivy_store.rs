@@ -8,8 +8,8 @@ use tantivy::{
     collector::TopDocs,
     directory::MmapDirectory,
     query::QueryParser,
-    schema::{Field, Schema, STORED, STRING, TEXT, NumericOptions, Value},
-    Index, IndexReader, IndexWriter, IndexSettings, TantivyDocument, Term,
+    schema::{Field, NumericOptions, Schema, Value, STORED, STRING, TEXT},
+    Index, IndexReader, IndexSettings, IndexWriter, TantivyDocument, Term,
 };
 
 /// Result from FTS search
@@ -105,21 +105,25 @@ impl FtsStore {
         let index = Index::open_in_dir(&fts_path)?;
         let schema = index.schema();
 
-        let chunk_id_field = schema.get_field("chunk_id")
+        let chunk_id_field = schema
+            .get_field("chunk_id")
             .map_err(|_| anyhow!("Missing chunk_id field"))?;
-        let content_field = schema.get_field("content")
+        let content_field = schema
+            .get_field("content")
             .map_err(|_| anyhow!("Missing content field"))?;
-        let path_field = schema.get_field("path")
+        let path_field = schema
+            .get_field("path")
             .map_err(|_| anyhow!("Missing path field"))?;
-        let signature_field = schema.get_field("signature")
+        let signature_field = schema
+            .get_field("signature")
             .map_err(|_| anyhow!("Missing signature field"))?;
-        let kind_field = schema.get_field("kind")
+        let kind_field = schema
+            .get_field("kind")
             .map_err(|_| anyhow!("Missing kind field"))?;
-        let string_literals_field = schema.get_field("string_literals")
-            .unwrap_or_else(|_| {
-                // For backward compatibility with old indexes
-                schema.get_field("content").unwrap()
-            });
+        let string_literals_field = schema.get_field("string_literals").unwrap_or_else(|_| {
+            // For backward compatibility with old indexes
+            schema.get_field("content").unwrap()
+        });
 
         let reader = index.reader()?;
 
@@ -226,9 +230,13 @@ impl FtsStore {
         // Parse query against content, signature, and string_literals fields
         let mut query_parser = QueryParser::for_index(
             &self.index,
-            vec![self.content_field, self.signature_field, self.string_literals_field],
+            vec![
+                self.content_field,
+                self.signature_field,
+                self.string_literals_field,
+            ],
         );
-        
+
         // Set conjunction mode (AND) by default for multi-term queries
         // This makes "embedding model" require BOTH terms to be present
         query_parser.set_conjunction_by_default();
@@ -238,8 +246,12 @@ impl FtsStore {
             Ok(q) => q,
             Err(_) => {
                 // Try escaping special characters
-                let escaped = query
-                    .replace([':', '(', ')', '[', ']', '{', '}', '^', '"', '~', '*', '?', '\\', '/'], " ");
+                let escaped = query.replace(
+                    [
+                        ':', '(', ')', '[', ']', '{', '}', '^', '"', '~', '*', '?', '\\', '/',
+                    ],
+                    " ",
+                );
                 query_parser.parse_query(&escaped)?
             }
         };
@@ -305,9 +317,30 @@ mod tests {
         let mut store = FtsStore::new(&db_path)?;
 
         // Add some chunks
-        store.add_chunk(1, "fn hello_world() { println!(\"Hello!\"); }", "src/main.rs", Some("hello_world"), "function", &["Hello!".to_string()])?;
-        store.add_chunk(2, "struct UserConfig { name: String, age: u32 }", "src/config.rs", Some("UserConfig"), "struct", &[])?;
-        store.add_chunk(3, "fn process_data(data: Vec<u8>) -> Result<()>", "src/processor.rs", Some("process_data"), "function", &[])?;
+        store.add_chunk(
+            1,
+            "fn hello_world() { println!(\"Hello!\"); }",
+            "src/main.rs",
+            Some("hello_world"),
+            "function",
+            &["Hello!".to_string()],
+        )?;
+        store.add_chunk(
+            2,
+            "struct UserConfig { name: String, age: u32 }",
+            "src/config.rs",
+            Some("UserConfig"),
+            "struct",
+            &[],
+        )?;
+        store.add_chunk(
+            3,
+            "fn process_data(data: Vec<u8>) -> Result<()>",
+            "src/processor.rs",
+            Some("process_data"),
+            "function",
+            &[],
+        )?;
 
         store.commit()?;
 
@@ -365,18 +398,18 @@ mod tests {
 
         // Add chunks with string literals
         store.add_chunk(
-            1, 
-            "requestHeaders = [(\"API-VERSION\", \"2\")]", 
-            "src/api.rs", 
-            None, 
+            1,
+            "requestHeaders = [(\"API-VERSION\", \"2\")]",
+            "src/api.rs",
+            None,
             "block",
             &["API-VERSION".to_string(), "2".to_string()],
         )?;
         store.add_chunk(
-            2, 
-            "const version = \"1.0\";", 
-            "src/version.rs", 
-            None, 
+            2,
+            "const version = \"1.0\";",
+            "src/version.rs",
+            None,
             "block",
             &["1.0".to_string()],
         )?;
@@ -384,7 +417,10 @@ mod tests {
 
         // Search for "api-version 2" should find the first chunk
         let results = store.search("api-version 2", 10)?;
-        assert!(!results.is_empty(), "Should find chunk with API-VERSION and 2");
+        assert!(
+            !results.is_empty(),
+            "Should find chunk with API-VERSION and 2"
+        );
 
         Ok(())
     }

@@ -16,11 +16,7 @@ use fila_cli::render;
 use fila_cli::unify;
 
 #[derive(Parser, Debug)]
-#[command(
-    name = "fila",
-    version,
-    about = "filament ultralight code analysis"
-)]
+#[command(name = "fila", version, about = "filament ultralight code analysis")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -254,7 +250,12 @@ fn init_logging(verbose: bool, quiet: bool, format: OutputFormat) {
         EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("warn"))
     };
     let _ = tracing_subscriber::registry()
-        .with(fmt::layer().with_writer(std::io::stderr).with_target(false).compact())
+        .with(
+            fmt::layer()
+                .with_writer(std::io::stderr)
+                .with_target(false)
+                .compact(),
+        )
         .with(filter)
         .try_init();
 }
@@ -300,7 +301,10 @@ async fn run(cli: Cli) -> Result<()> {
 }
 
 async fn run_search(args: &SearchArgs) -> Result<()> {
-    let model = ModelChoice { requested: args.model.as_deref() }.resolve()?;
+    let model = ModelChoice {
+        requested: args.model.as_deref(),
+    }
+    .resolve()?;
     set_offline_flag();
     let req = SearchRequest {
         query: args.query.clone(),
@@ -318,7 +322,10 @@ async fn run_search(args: &SearchArgs) -> Result<()> {
 
     let products = demongrep::search(&req, args.scores).await?;
     if args.expand {
-        let repo = args.path.clone().unwrap_or_else(|| std::path::PathBuf::from("."));
+        let repo = args
+            .path
+            .clone()
+            .unwrap_or_else(|| std::path::PathBuf::from("."));
         let joined = unify::JoinedIndex::load(&repo).await?;
         let expanded = joined.expand_all(&products.results);
         match args.format {
@@ -336,7 +343,10 @@ async fn run_search(args: &SearchArgs) -> Result<()> {
 }
 
 async fn run_index(args: &IndexArgs) -> Result<()> {
-    let model = ModelChoice { requested: args.model.as_deref() }.resolve()?;
+    let model = ModelChoice {
+        requested: args.model.as_deref(),
+    }
+    .resolve()?;
     set_offline_flag();
     let req = IndexRequest {
         path: args.path.clone(),
@@ -354,10 +364,19 @@ async fn run_index(args: &IndexArgs) -> Result<()> {
 }
 
 async fn run_trace(args: &TraceArgs) -> Result<()> {
-    let repo = args.path.clone().unwrap_or_else(|| std::path::PathBuf::from("."));
+    let repo = args
+        .path
+        .clone()
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
     set_offline_flag();
-    let products =
-        unify::trace(&repo, &args.query, args.max_results, args.depth, args.entry_points).await?;
+    let products = unify::trace(
+        &repo,
+        &args.query,
+        args.max_results,
+        args.depth,
+        args.entry_points,
+    )
+    .await?;
     match args.format {
         OutputFormat::Json => render::trace_json(&products),
         OutputFormat::Text => render::trace_text(&products),
@@ -375,7 +394,9 @@ fn run_model(args: &ModelArgs) -> Result<()> {
                     std::env::var_os("HF_HUB_OFFLINE").is_some(),
                     &entries,
                 ),
-                OutputFormat::Text => render::model_list_text(&model::effective_cache_dir(), &entries),
+                OutputFormat::Text => {
+                    render::model_list_text(&model::effective_cache_dir(), &entries)
+                }
             }
         }
         ModelAction::Download { name } => {
@@ -418,7 +439,10 @@ async fn index_stats(repo: &Path) -> Option<StatsProducts> {
 
 async fn run_report(args: &ReportArgs) -> Result<()> {
     let req = ScanRequest {
-        repository: args.repository.clone().unwrap_or_else(|| PathBuf::from(".")),
+        repository: args
+            .repository
+            .clone()
+            .unwrap_or_else(|| PathBuf::from(".")),
         config: args.config.clone(),
         exclude: args.exclude.clone(),
         no_hash: args.no_hash,
@@ -427,7 +451,11 @@ async fn run_report(args: &ReportArgs) -> Result<()> {
     };
 
     let products = brahm::analyze(&req).await?;
-    let index = if args.no_index { None } else { index_stats(&products.repository).await };
+    let index = if args.no_index {
+        None
+    } else {
+        index_stats(&products.repository).await
+    };
 
     match args.format {
         OutputFormat::Json => {
@@ -445,7 +473,9 @@ async fn run_report(args: &ReportArgs) -> Result<()> {
                 brahm::dump(&products, brahm::ReportTarget::Stdout).await?;
                 match &index {
                     Some(products) => render::index_stats_text(products)?,
-                    None => println!("Index statistics: none (no demongrep index for this repository)"),
+                    None => {
+                        println!("Index statistics: none (no demongrep index for this repository)")
+                    }
                 }
             }
             Ok(())

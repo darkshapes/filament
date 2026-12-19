@@ -54,9 +54,14 @@ async fn analyze_arch_populates_bundle() {
         ..fila_cli::brahm::ScanRequest::new(repo)
     };
 
-    let products = fila_cli::brahm::analyze(&req).await.expect("analyze --arch should succeed");
+    let products = fila_cli::brahm::analyze(&req)
+        .await
+        .expect("analyze --arch should succeed");
 
-    let bundle = products.architecture.as_ref().expect("architecture bundle should be present");
+    let bundle = products
+        .architecture
+        .as_ref()
+        .expect("architecture bundle should be present");
     assert!(!bundle.parsed_files.is_empty());
 
     let summary = fila_cli::brahm::summarize(&products);
@@ -71,7 +76,9 @@ async fn analyze_rejects_missing_path() {
     let _iso = hermetic::isolate();
     let req = fila_cli::brahm::ScanRequest::new("/definitely/not/a/real/path-9x2");
     let result = fila_cli::brahm::analyze(&req).await;
-    let err = result.err().expect("analyze should fail for a missing path");
+    let err = result
+        .err()
+        .expect("analyze should fail for a missing path");
     assert!(err.to_string().contains("does not exist"));
 }
 
@@ -84,9 +91,12 @@ async fn dump_writes_reports_only_when_asked() {
         .unwrap();
 
     let out = tempdir().unwrap();
-    fila_cli::brahm::dump(&products, fila_cli::brahm::ReportTarget::Directory(out.path()))
-        .await
-        .unwrap();
+    fila_cli::brahm::dump(
+        &products,
+        fila_cli::brahm::ReportTarget::Directory(out.path()),
+    )
+    .await
+    .unwrap();
 
     assert!(out.path().join("BRAHM_REPOSITORY_REPORT.json").exists());
     assert!(out.path().join("BRAHM_REPOSITORY_REPORT.md").exists());
@@ -110,13 +120,20 @@ fn offline_guard_fails_fast_on_empty_cache() {
 
     // Preflight (what index/search/trace run before loading any model) must fail.
     let kind = fila_cli::model::ModelKind::Embed(demongrep::embed::ModelType::default());
-    let err = fila_cli::model::ensure_cached(kind).expect_err("empty cache must fail the preflight");
+    let err =
+        fila_cli::model::ensure_cached(kind).expect_err("empty cache must fail the preflight");
     let msg = format!("{err:#}");
-    assert!(msg.contains("fila model download"), "error must name the fix: {msg}");
+    assert!(
+        msg.contains("fila model download"),
+        "error must name the fix: {msg}"
+    );
 
     // Listing also downloads nothing and creates no cache dir.
     fila_cli::model::list().unwrap();
-    assert!(!cache.exists(), "list/preflight must not create or populate the cache");
+    assert!(
+        !cache.exists(),
+        "list/preflight must not create or populate the cache"
+    );
 }
 
 #[cfg(feature = "ml")]
@@ -164,8 +181,8 @@ mod ml {
             ..fila_cli::demongrep::SearchRequest::new("authenticate a user")
         };
         let products = fila_cli::demongrep::search(&req, false)
-        .await
-        .expect("search should succeed");
+            .await
+            .expect("search should succeed");
         assert!(!products.results.is_empty());
         assert!(products.results[0].path.contains("auth.py"));
     }

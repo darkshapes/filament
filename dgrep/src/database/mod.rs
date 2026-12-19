@@ -87,8 +87,8 @@ impl DatabaseManager {
         }
 
         // Read metadata from first database
-        let (model_type, dimensions) = Self::read_metadata(&db_paths[0])
-            .unwrap_or_else(|| (ModelType::default(), 384));
+        let (model_type, dimensions) =
+            Self::read_metadata(&db_paths[0]).unwrap_or_else(|| (ModelType::default(), 384));
 
         // Load all databases
         let mut databases = Vec::new();
@@ -145,22 +145,30 @@ impl DatabaseManager {
 
     /// Check if a local database exists
     pub fn has_local(&self) -> bool {
-        self.databases.iter().any(|db| db.db_type == DatabaseType::Local)
+        self.databases
+            .iter()
+            .any(|db| db.db_type == DatabaseType::Local)
     }
 
     /// Check if a global database exists
     pub fn has_global(&self) -> bool {
-        self.databases.iter().any(|db| db.db_type == DatabaseType::Global)
+        self.databases
+            .iter()
+            .any(|db| db.db_type == DatabaseType::Global)
     }
 
     /// Get local database if it exists
     pub fn local_database(&self) -> Option<&Database> {
-        self.databases.iter().find(|db| db.db_type == DatabaseType::Local)
+        self.databases
+            .iter()
+            .find(|db| db.db_type == DatabaseType::Local)
     }
 
     /// Get local database mutably if it exists
     pub fn local_database_mut(&mut self) -> Option<&mut Database> {
-        self.databases.iter_mut().find(|db| db.db_type == DatabaseType::Local)
+        self.databases
+            .iter_mut()
+            .find(|db| db.db_type == DatabaseType::Local)
     }
 
     /// Get all databases
@@ -193,7 +201,11 @@ impl DatabaseManager {
         }
 
         // Sort by score descending
-        all_results.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+        all_results.sort_by(|a, b| {
+            b.score
+                .partial_cmp(&a.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
 
         // Limit total results
         all_results.truncate(limit);
@@ -309,12 +321,13 @@ impl DatabaseManagerBuilder {
         }
 
         // Determine model and dimensions
-        let (model_type, dimensions) = if let (Some(mt), Some(dims)) = (self.model_type, self.dimensions) {
-            (mt, dims)
-        } else {
-            DatabaseManager::read_metadata(&self.db_paths[0])
-                .unwrap_or_else(|| (ModelType::default(), 384))
-        };
+        let (model_type, dimensions) =
+            if let (Some(mt), Some(dims)) = (self.model_type, self.dimensions) {
+                (mt, dims)
+            } else {
+                DatabaseManager::read_metadata(&self.db_paths[0])
+                    .unwrap_or_else(|| (ModelType::default(), 384))
+            };
 
         // Load all databases
         let mut databases = Vec::new();

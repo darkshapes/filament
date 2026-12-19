@@ -2,10 +2,49 @@
 //!
 //! Handles `brahm.toml` loading, validation, and serialization.
 
+use crate::errors::{BrahmError, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
-use crate::errors::{BrahmError, Result};
+use tracing::{info, warn};
+
+/// Generates a default `brahm.toml` configuration at `target`.
+///
+/// `target` may be a directory (config is written as `brahm.toml` inside it,
+/// creating the directory if needed) or a path to a `.toml` file. Fails if the
+/// file already exists unless `force` is set. Returns the written file path.
+pub fn init_default(target: &Path, force: bool) -> Result<PathBuf> {
+    let target_file: PathBuf = if target.is_dir() {
+        target.join("brahm.toml")
+    } else if target.extension().is_some_and(|ext| ext == "toml") {
+        target.to_path_buf()
+    } else {
+        if !target.exists() {
+            fs::create_dir_all(target)?;
+        }
+        target.join("brahm.toml")
+    };
+
+    if target_file.exists() && !force {
+        warn!(
+            "Configuration file already exists at '{}'. Pass force = true to overwrite.",
+            target_file.display()
+        );
+        return Err(BrahmError::Config(format!(
+            "Configuration file '{}' already exists. Aborting to prevent accidental data loss. Use force to overwrite.",
+            target_file.display()
+        )));
+    }
+
+    let default_config = BrahmConfig::default();
+    default_config.save_to_path(&target_file)?;
+
+    info!(
+        "Successfully initialized BRAHM configuration at '{}'.",
+        target_file.display()
+    );
+    Ok(target_file)
+}
 
 /// Root configuration for BRAHM.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -211,6 +250,30 @@ impl BrahmConfig {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tempfile::tempdir;
+
+    #[test]
+    fn test_init_default_creates_file() {
+        let dir = tempdir().unwrap();
+        let created = init_default(dir.path(), false).expect("Init should succeed");
+        assert!(created.is_file());
+        assert!(created.ends_with("brahm.toml"));
+
+        // Second init without force must fail safely
+        assert!(init_default(dir.path(), false).is_err());
+
+        // Second init with force must succeed
+        assert!(init_default(dir.path(), true).is_ok());
+    }
+
+    #[test]
+    fn test_init_default_toml_target() {
+        let dir = tempdir().unwrap();
+        let target = dir.path().join("custom.toml");
+        let created = init_default(&target, false).expect("Init should succeed");
+        assert_eq!(created, target);
+        assert!(target.is_file());
+    }
 
     #[test]
     fn test_default_config_validity() {

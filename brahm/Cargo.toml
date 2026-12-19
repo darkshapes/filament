@@ -10,44 +10,34 @@ readme = "README.md"
 repository = "https://github.com/exdysa/DDharm007-brahm"
 
 [dependencies]
-clap = { version = "4.5", features = ["derive", "cargo"] }
-serde = { version = "1.0", features = ["derive"] }
-serde_json = "1.0"
+serde = { workspace = true }
+serde_json = { workspace = true }
 toml = "0.8"
-walkdir = "2.5"
+walkdir = { workspace = true }
 globset = "0.4"
 # Filament workspace sibling (../fila-hash), shared with dgrep/fila-cli.
 fila-hash = { path = "../fila-hash", version = "0.1.0" }
-thiserror = "2.0"
+thiserror = { workspace = true }
 
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"], optional = true }
-chrono = { version = "0.4", features = ["serde"] }
+tracing = { workspace = true }
+chrono = { workspace = true }
 humansize = "2.1"
 
 # Stage 02 Dependencies (AST parsing, symbols, graph)
-tree-sitter = "0.25"
+tree-sitter = { workspace = true }
 tree-sitter-language = "0.1"
-tree-sitter-rust = "0.24"
-tree-sitter-javascript = "0.25"
-tree-sitter-typescript = "0.23"
-tree-sitter-python = "0.25"
-tree-sitter-go = "0.25"
-tree-sitter-java = "0.23"
-tree-sitter-c = "0.24"
-tree-sitter-cpp = "0.23"
+tree-sitter-rust = { workspace = true }
+tree-sitter-javascript = { workspace = true }
+tree-sitter-typescript = { workspace = true }
+tree-sitter-python = { workspace = true }
+tree-sitter-go = { workspace = true }
+tree-sitter-java = { workspace = true }
+tree-sitter-c = { workspace = true }
+tree-sitter-cpp = { workspace = true }
 petgraph = { version = "0.8.3", features = ["serde-1"] }
 
 [dev-dependencies]
-tempfile = "3.14"
-
-[features]
-bin = ["dep:tracing-subscriber"]
-
-[[bin]]
-name = "brahm"
-path = "src/main.rs"
-required-features = ["bin"]
+tempfile = { workspace = true }
 
 [lib]
 name = "brahm"

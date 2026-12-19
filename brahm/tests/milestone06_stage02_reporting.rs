@@ -2,11 +2,10 @@
 
 use brahm::analysis::run_repository_analysis;
 use brahm::architecture::{ArchitectureEngine, ArchitectureReport, SymbolIndexExport};
-use brahm::cli::{Cli, Commands, OutputFormat};
 use brahm::config::BrahmConfig;
 use brahm::graph::GraphExport;
 use brahm::reporting::dispatch_architecture_reports;
-use clap::Parser;
+use brahm::reporting::OutputFormat;
 use std::fs;
 use std::path::Path;
 use tempfile::tempdir;
@@ -147,28 +146,4 @@ fn test_04_architecture_markdown_sections_and_facts_vs_inferences() {
     assert!(md.contains("## 7. Dependency Topology & Cycles"));
     assert!(md.contains("## 8. Architectural Hotspots"));
     assert!(md.contains("## 9. External Ecosystem Packages"));
-}
-
-#[test]
-fn test_05_cli_arch_flag_and_subcommand_parsing() {
-    let cli_flag = Cli::try_parse_from(["brahm", "scan", "./repo", "--arch"]).unwrap();
-    if let Commands::Scan(args) = cli_flag.command {
-        assert!(args.arch);
-    } else {
-        panic!("Expected Scan command");
-    }
-
-    let cli_deep_alias = Cli::try_parse_from(["brahm", "scan", "./repo", "--deep"]).unwrap();
-    if let Commands::Scan(args) = cli_deep_alias.command {
-        assert!(args.arch);
-    } else {
-        panic!("Expected Scan command");
-    }
-
-    let cli_subcmd = Cli::try_parse_from(["brahm", "arch", "./repo"]).unwrap();
-    if let Commands::Arch(args) = cli_subcmd.command {
-        assert_eq!(args.repository.to_str().unwrap(), "./repo");
-    } else {
-        panic!("Expected Arch command");
-    }
 }
