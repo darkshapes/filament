@@ -510,6 +510,22 @@ fn report_summary_omits_absent_architecture() {
     );
 }
 
+#[test]
+fn callers_document_pins_key_sets() {
+    let definition = fila_cli::unify::CallerDefinition {
+        qualified_name: "Header".into(),
+        path: "src/Header.jsx".into(),
+        line: 3,
+        callers: vec![neighbor()],
+    };
+    let doc = render::callers_json_value("Header", &[definition]).unwrap();
+    assert_single_line_document(&doc);
+    assert_doc_keys(&doc, &["name", "definitions"]);
+    let def = &doc["definitions"][0];
+    assert_keys(def, &["qualified_name", "path", "line", "callers"]);
+    assert_keys(&def["callers"][0], &["name", "relation", "path", "line", "kind", "node_id"]);
+}
+
 // ---------------------------------------------------------------------------
 // trace
 // ---------------------------------------------------------------------------
