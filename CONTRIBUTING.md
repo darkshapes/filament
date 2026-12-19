@@ -1,43 +1,47 @@
 ## Contributing
 
-Accept [Code of Conduct](./CODE_OF_CONDUCT.md).
-Ask questions and suggest improvements to the Code of Conduct.
-Do not participate if you do not accept the terms of the Code of Conduct.
+Thank you in advance!
 
-Fork, then clone your new repo.<br>
-Replace the **\< >** placeholders with your information:
+### Expectations
 
-```sh
-git clone https://tangled.org/<your-name.homeserver.xyz>/coven
-```
+Read [Code of Conduct](./CODE_OF_CONDUCT.md).
+We reserve the right to be in/flexible about our rules.
+Ask questions or suggest improvements to the Code in advance.
+Do not participate until you find the Code acceptable.
+Please be respectful!
 
-Set ORIGIN for changes to your fork as:
+### Instructions
 
-```sh
-git@tangled.org:did:plc:<your-plc-identifier-here>/coven
-```
+Fork, then clone your new repo.
 
 Validate inputs and external state early. Extract common logic, prefer simple solutions. Clear error messages.
 
-Include this header in every rust file
-
-// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0
-// <!-- // /*  d a r k s h a p e s */ -->
-
 Rust Tools:
 
-````
-cargo test
-cargo build
-cargo clippy
-cargo xwin clippy       // For linux to windows compatibility
-cargo update --precise` // make lockfile changes.
-## Testing
-
 ```sh
+cargo check
+cargo clippy
+
 # Run all tests
 cargo test --workspace
 
 # Or run specific library tests
-cd drift-proto && cargo test
-````
+cd fila-cli && cargo test
+```
+
+Use simple and concise language - Explain Like I'm 5 (ELI5) - as much as possible.
+
+### Code Assistance
+
+Be aware that PRs are likely to be rejected if they include:
+
+- Verbose automated code comments
+- Generic documentation language or cliches
+- Excessive code changes
+- Unnecessary code duplication
+- Overly coupled code/no separation of concerns
+- Dozens of .md files
+
+If you need guidance for these issues feel free to ask us for advice and reference material.
+
+Let's have pride in what we make together!

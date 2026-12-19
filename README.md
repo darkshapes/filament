@@ -104,6 +104,10 @@ Environment overrides:
 
 Repositories should gitignore `.fila.db/` and, optionally, commit a `.filaignore` with extra exclusion patterns.
 
+## Development
+
+see [CONTRIBUTING.md](CONTRIBUTING.md)
+
 ## Acknowledgements:
 
 - https://github.com/yxanul/demongrep
