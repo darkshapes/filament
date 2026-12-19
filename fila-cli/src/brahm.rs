@@ -10,18 +10,19 @@ use serde::Serialize;
 
 use brahm::analysis::run_repository_analysis;
 use brahm::architecture::{ArchitectureAnalysisBundle, ArchitectureEngine};
-use brahm::config::BrahmConfig;
 use brahm::models::RepositoryReport;
 use brahm::reporting::{
     dispatch_architecture_reports, dispatch_reports, generate_json_report,
     generate_markdown_report, print_terminal_report,
 };
 
+use crate::config::{BrahmConfig, FilaConfig};
+
 /// Inputs for [`analyze`]; mirrors `brahm`'s scan flags minus rendering concerns.
 pub struct ScanRequest {
     /// Target repository path.
     pub repository: PathBuf,
-    /// Explicit `brahm.toml` path; discovered from the repo when `None`.
+    /// Explicit `fila.toml` path; discovered from the repo when `None`.
     pub config: Option<PathBuf>,
     /// Extra directory/file names or glob patterns to exclude.
     pub exclude: Vec<String>,
@@ -49,7 +50,7 @@ impl ScanRequest {
 
 /// In-memory products of [`analyze`], available before any dump.
 pub struct AnalysisProducts {
-    /// Effective configuration (defaults + repo `brahm.toml` + CLI overrides).
+    /// Effective configuration (defaults + repo `fila.toml` + CLI overrides).
     pub config: BrahmConfig,
     /// Canonical repository root the products describe.
     pub repository: PathBuf,
@@ -105,11 +106,14 @@ pub async fn analyze(req: &ScanRequest) -> Result<AnalysisProducts> {
         .canonicalize()
         .with_context(|| format!("could not resolve '{}'", req.repository.display()))?;
 
-    let mut config = match &req.config {
-        Some(path) => BrahmConfig::load_from_path(path)
+    // An explicit --config must parse fully (full `fila.toml` schema); discovery
+    // tolerates a missing or invalid file and falls back to defaults.
+    let fila_config = match &req.config {
+        Some(path) => FilaConfig::load_from_path(path)
             .with_context(|| format!("could not load config '{}'", path.display()))?,
-        None => BrahmConfig::find_or_default(&repository).0,
+        None => FilaConfig::find_or_default(&repository).0,
     };
+    let mut config = fila_config.to_brahm();
     if req.no_hash {
         config.scanner.calculate_hashes = false;
     }

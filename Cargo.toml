@@ -2,8 +2,7 @@
 members = ["brahm", "dgrep", "fila-cli", "fila-hash"]
 resolver = "2"
 
-# Shared dependencies declared once; members reference with `workspace = true`
-# and keep member-local keys (optional, additive features) in their own manifest.
+# Members reference `workspace = true` with local keys (optional, additive features) in their own manifest.
 [workspace.dependencies]
 chrono = { version = "0.4", features = ["serde"] }
 clap = { version = "4.5", features = ["derive", "cargo"] }

@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.80"
 authors = ["Dharm Patel <168700406+DDharm007@users.noreply.github.com>"]
-description = "Deterministic Repository Analyzer & Code Intelligence Engine (Stages 01–02)"
+description = "Bare Repository Analyzer & Hierarchy Monitor (BRAHM reverse-engineering suite Stages 01-02)"
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/exdysa/DDharm007-brahm"
@@ -15,15 +15,14 @@ serde_json = { workspace = true }
 toml = "0.8"
 walkdir = { workspace = true }
 globset = "0.4"
-# Filament workspace sibling (../fila-hash), shared with dgrep/fila-cli.
-fila-hash = { path = "../fila-hash", version = "0.1.0" }
+
+fila-hash = { path = "../fila-hash", version = "0.1.0" } # shared with dgrep & fila-cli.
 thiserror = { workspace = true }
 
 tracing = { workspace = true }
 chrono = { workspace = true }
 humansize = "2.1"
 
-# Stage 02 Dependencies (AST parsing, symbols, graph)
 tree-sitter = { workspace = true }
 tree-sitter-language = "0.1"
 tree-sitter-rust = { workspace = true }

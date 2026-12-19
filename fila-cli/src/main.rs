@@ -164,7 +164,7 @@ struct ReportArgs {
     #[arg(short, long)]
     exclude: Vec<String>,
 
-    /// Path to a specific brahm.toml configuration
+    /// Path to a specific fila.toml configuration
     #[arg(short, long)]
     config: Option<PathBuf>,
 

@@ -67,16 +67,38 @@ from `fila.toml` (existing merge behavior, `fila-cli/src/brahm.rs:114`).
 
 | # | Step | % | Lines |
 |---|------|---|-------|
-| 1.1 | Rename the config filename constant(s); update discovery paths | 0% | `brahm/src/config/mod.rs:144-162` |
-| 1.2 | Update `.bak` fallback filename | 0% | `brahm/src/config/mod.rs:184` |
-| 1.3 | Update doc comments and `--config` help text referencing `brahm.toml` | 0% | `brahm/src/config/mod.rs:3`, `fila-cli/src/main.rs:171`, `fila-cli/src/brahm.rs:24,52` |
-| 1.4 | Update tests asserting the filename | 0% | `brahm/src/cli/handlers.rs` tests (moved in consolidation Stage 2.1), `brahm/src/config` tests |
-| 1.5 | Bump `schema_version` `"2.0"` → `"3.0"` (breaking change marker) | 0% | `brahm/src/config/mod.rs:28-30` |
+| 1.1 | Rename the config filename constant(s); update discovery paths | 100% | `brahm/src/config/mod.rs` (`init_default`, `find_or_default`) |
+| 1.2 | Update `.bak` fallback filename | 100% | `brahm/src/config/mod.rs` (`backup_and_save`) |
+| 1.3 | Update doc comments and `--config` help text referencing `brahm.toml` | 100% | `brahm/src/config/mod.rs`, `fila-cli/src/main.rs`, `fila-cli/src/brahm.rs` |
+| 1.4 | Update tests asserting the filename | 100% | `brahm/src/config` tests (`test_init_default_creates_file`) |
+| 1.5 | Bump `schema_version` `"2.0"` → `"3.0"` (breaking change marker) | 100% | `brahm/src/config/mod.rs` (`default_config_schema_version`) |
 
-- [ ] **Stage 1 complete**
+- [x] **Stage 1 complete**
 - Verifiable state: `cargo test --workspace` passes (except the 6 known
   sandbox failures); `grep -rn "brahm.toml" --include="*.rs"` returns nothing
   outside CHANGELOGs/reports; `cargo clippy --workspace --all-targets` clean.
+
+Stage 1 notes:
+
+- The filename was a string literal in four places (`init_default` ×2,
+  `find_or_default` ×2, `backup_and_save` fallback) rather than a named
+  constant; all four were renamed to `fila.toml`. A shared constant may be
+  worthwhile when Stage 2 generalizes the type.
+- Step 1.4's `brahm/src/cli/handlers.rs` tests no longer exist (moved to
+  `brahm::config::init_default` in consolidation Stage 2.1); the filename
+  assertion lives in `brahm/src/config/mod.rs` tests and was updated there.
+- No `schema_version` assertions existed in tests (the `"2.0"` hits in
+  `milestone06`/`milestone07` tests are report/architecture schema versions,
+  unrelated to config). `SCHEMA_VERSION` in `fila-cli/src/render.rs` is the
+  output-document version, not the config version — untouched.
+- Only remaining `brahm.toml` mentions in the repo are in this plan and
+  `brahm/reports/` (historical validation report) — both exempt per the
+  verifiable-state criteria. READMEs needed no changes.
+- Verified: `cargo fmt --check` clean; `cargo clippy --workspace --all-targets`
+  clean (except the pre-existing dgrep `global_store_migration`
+  `needless_borrow` warning); `cargo test --workspace` 256 passed / 6 failed —
+  the 6 are exactly the known dgrep `vectordb::store` LMDB sandbox failures;
+  `cargo test -p brahm -p fila-cli -p fila-hash` fully green.
 
 ## Stage 2 — Generalize the config type into a project config
 
@@ -85,15 +107,59 @@ scanner fields where they are; add dgrep sections.
 
 | # | Step | % | Lines |
 |---|------|---|-------|
-| 2.1 | Rename `BrahmConfig` → `FilaConfig` (or add a new `FilaConfig` in a neutral location — decide at implementation; brahm's `config` module is an awkward home for dgrep keys) | 0% | `brahm/src/config/mod.rs:14` |
-| 2.2 | Add `#[serde(default)]` sections: `[index]` (`model: Option<String>`, `enrich: bool`) and `[search]` (`max_results`, `rerank`, `rerank_top`, `rrf_k`, `vector_only`) — every field defaulted so absent sections are valid | 0% | new |
-| 2.3 | Keep `BrahmConfig` as a re-export or move scanner fields under `[scanner]` in the new type (existing layout already nests them) | 0% | `brahm/src/config/mod.rs:14-26` |
-| 2.4 | Validation: reject unknown keys (`deny_unknown_fields`) so typos in `fila.toml` fail loudly instead of silently using defaults | 0% | `brahm/src/config/mod.rs:129-142` |
-| 2.5 | Unit tests: parse a full `fila.toml` with all sections; parse a minimal file (scanner only); reject unknown key | 0% | new |
+| 2.1 | Rename `BrahmConfig` → `FilaConfig` (or add a new `FilaConfig` in a neutral location — decide at implementation; brahm's `config` module is an awkward home for dgrep keys) | 100% | new `fila-cli/src/config.rs` |
+| 2.2 | Add `#[serde(default)]` sections: `[index]` (`model: Option<String>`, `enrich: bool`) and `[search]` (`max_results`, `rerank`, `rerank_top`, `rrf_k`, `vector_only`) — every field defaulted so absent sections are valid | 100% | `fila-cli/src/config.rs` |
+| 2.3 | Keep `BrahmConfig` as a re-export or move scanner fields under `[scanner]` in the new type (existing layout already nests them) | 100% | `fila-cli/src/config.rs` re-exports `brahm::config` |
+| 2.4 | Validation: reject unknown keys (`deny_unknown_fields`) so typos in `fila.toml` fail loudly instead of silently using defaults | 100% | `fila-cli/src/config.rs`, `brahm/src/config/mod.rs` |
+| 2.5 | Unit tests: parse a full `fila.toml` with all sections; parse a minimal file (scanner only); reject unknown key | 100% | `fila-cli/src/config.rs` tests (14) |
 
-- [ ] **Stage 2 complete**
+- [x] **Stage 2 complete**
 - Verifiable state: `cargo test` passes; a hand-written `fila.toml` with
   `[index] model = "..."` round-trips through load → `config show` → save.
+
+Stage 2 notes:
+
+- **Direction decision (2.1):** the reverse of the sketch — a new
+  `FilaConfig` in neutral `fila-cli::config`, with `BrahmConfig` kept
+  unchanged in `brahm::config` as the scanner-section type. Moving the type
+  into brahm and re-exporting from fila-cli is impossible: fila-cli already
+  depends on brahm, so brahm cannot depend back (cargo rejects the cycle —
+  hit and confirmed). `FilaConfig::to_brahm()` bridges the two;
+  `FilaConfig` re-exports `BrahmConfig`/`ScannerConfig`/`ExclusionConfig`
+  from brahm for consumers.
+- **Duplication accepted:** `init_default`, `find_or_default`,
+  `save_to_path`, and `backup_and_save` exist on both types (different
+  schemas, different crates — no shared trait without a new crate).
+  Brahm's copies are documented as scanner-only scaffolding; the plan's
+  Stage 3 `config init` will use the `fila_cli::config` one.
+- **Defaults (2.2):** `[search]` defaults mirror today's CLI flag defaults
+  (`max_results` 25, `rrf_k` 20.0, `rerank_top` 50, rerank/vector_only
+  off); `[index]` defaults to `model = None` (built-in default) and
+  `enrich = false`.
+- **`deny_unknown_fields` (2.4):** applied to `FilaConfig`, `IndexConfig`,
+  `SearchConfig`, and retroactively to brahm's `BrahmConfig`/`ScannerConfig`/
+  `ExclusionConfig` so both parsers fail loudly on typos. `BrahmConfig`'s
+  `deny_unknown_fields` is technically a Stage-1-era concern (a `2.0`-era
+  file with extra keys now errors instead of loading) — consistent with the
+  no-fallback decision.
+- **`analyze` now loads the full schema:** an explicit `--config` path is
+  parsed as `FilaConfig` (so a complete `fila.toml` with `[index]`/`[search]`
+  sections is accepted, and typos fail loudly); discovery still tolerates a
+  missing/invalid file and falls back to defaults (pre-existing lenient
+  behavior). `AnalysisProducts.config` remains `BrahmConfig` (via
+  `to_brahm()`) — switching it is a Stage 3 concern for `config show`.
+- **`toml = "0.8"`** added to fila-cli's deps (same version brahm uses; the
+  workspace table has no `toml` entry, so the member-local declaration
+  matches the consolidation plan's rules).
+- Verified: `cargo fmt --check` and `cargo clippy --workspace --all-targets`
+  clean (except the pre-existing dgrep `global_store_migration` warning);
+  `cargo test --workspace` 271 passed / 6 failed (the known dgrep
+  `vectordb::store` LMDB sandbox failures); a hand-written `fila.toml` with
+  all three sections loads through `fila report --config` end-to-end, and a
+  typo'd key (`modle`) fails with a pointing error. The load → save
+  round-trip is covered by unit tests (`save_roundtrip`,
+  `init_default_writes_parsable_config`); the `config show` leg of the
+  verifiable state lands with Stage 3.
 
 ## Stage 3 — `fila config` command group in fila-cli
 

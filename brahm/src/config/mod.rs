@@ -1,6 +1,8 @@
-//! Configuration models and loader for BRAHM.
+//! BRAHM scanner configuration — the `[scanner]` section of `fila.toml`.
 //!
-//! Handles `brahm.toml` loading, validation, and serialization.
+//! The project-wide `fila.toml` schema (`FilaConfig`, adding `[index]` and
+//! `[search]` sections) lives in `fila-cli::config`; the types here are
+//! brahm's own inputs, consumed directly by the scanner pipeline.
 
 use crate::errors::{BrahmError, Result};
 use serde::{Deserialize, Serialize};
@@ -8,21 +10,24 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tracing::{info, warn};
 
-/// Generates a default `brahm.toml` configuration at `target`.
+/// Generates a default `fila.toml` configuration at `target`.
 ///
-/// `target` may be a directory (config is written as `brahm.toml` inside it,
+/// `target` may be a directory (config is written as `fila.toml` inside it,
 /// creating the directory if needed) or a path to a `.toml` file. Fails if the
 /// file already exists unless `force` is set. Returns the written file path.
+///
+/// Kept as brahm's scanner-only scaffolding; the project-wide equivalent is
+/// `fila_cli::config::init_default`, which writes all sections.
 pub fn init_default(target: &Path, force: bool) -> Result<PathBuf> {
     let target_file: PathBuf = if target.is_dir() {
-        target.join("brahm.toml")
+        target.join("fila.toml")
     } else if target.extension().is_some_and(|ext| ext == "toml") {
         target.to_path_buf()
     } else {
         if !target.exists() {
             fs::create_dir_all(target)?;
         }
-        target.join("brahm.toml")
+        target.join("fila.toml")
     };
 
     if target_file.exists() && !force {
@@ -46,8 +51,9 @@ pub fn init_default(target: &Path, force: bool) -> Result<PathBuf> {
     Ok(target_file)
 }
 
-/// Root configuration for BRAHM.
+/// BRAHM scanner configuration: the `[scanner]` section of `fila.toml`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct BrahmConfig {
     #[serde(default = "default_config_schema_version")]
     pub schema_version: String,
@@ -65,11 +71,12 @@ impl Default for BrahmConfig {
 }
 
 fn default_config_schema_version() -> String {
-    "2.0".to_string()
+    "3.0".to_string()
 }
 
 /// Scanner subsystem configuration.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct ScannerConfig {
     /// Whether to follow directory symlinks (default: false for security).
     #[serde(default = "default_follow_symlinks")]
@@ -113,6 +120,7 @@ impl Default for ScannerConfig {
 
 /// Exclusion rules for scanning.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct ExclusionConfig {
     /// Directory names or patterns to skip.
     #[serde(default = "default_excluded_directories")]
@@ -180,17 +188,17 @@ impl BrahmConfig {
         Ok(config)
     }
 
-    /// Locates `brahm.toml` in the repository or current directory, or returns default.
+    /// Locates `fila.toml` in the repository or current directory, or returns default.
     pub fn find_or_default<P: AsRef<Path>>(repo_path: P) -> (Self, Option<PathBuf>) {
         let repo = repo_path.as_ref();
-        let repo_config = repo.join("brahm.toml");
+        let repo_config = repo.join("fila.toml");
         if repo_config.is_file() {
             if let Ok(cfg) = Self::load_from_path(&repo_config) {
                 return (cfg, Some(repo_config));
             }
         }
 
-        let cwd_config = PathBuf::from("brahm.toml");
+        let cwd_config = PathBuf::from("fila.toml");
         if cwd_config.is_file() {
             if let Ok(cfg) = Self::load_from_path(&cwd_config) {
                 return (cfg, Some(cwd_config));
@@ -220,7 +228,7 @@ impl BrahmConfig {
             let filename = p
                 .file_name()
                 .and_then(|n| n.to_str())
-                .unwrap_or("brahm.toml");
+                .unwrap_or("fila.toml");
             bak.set_file_name(format!("{}.bak", filename));
             fs::copy(p, &bak)?;
             Some(bak)
@@ -233,12 +241,20 @@ impl BrahmConfig {
 
     /// Validates configuration values.
     pub fn validate(&self) -> Result<()> {
-        if self.scanner.max_file_size_mb == 0 {
+        self.scanner.validate()?;
+        Ok(())
+    }
+}
+
+impl ScannerConfig {
+    /// Validates scanner values.
+    pub fn validate(&self) -> Result<()> {
+        if self.max_file_size_mb == 0 {
             return Err(BrahmError::Config(
                 "max_file_size_mb must be greater than 0".to_string(),
             ));
         }
-        if self.scanner.max_file_size_mb > 10_000 {
+        if self.max_file_size_mb > 10_000 {
             return Err(BrahmError::Config(
                 "max_file_size_mb cannot exceed 10,000 MB (10 GB)".to_string(),
             ));
@@ -257,7 +273,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let created = init_default(dir.path(), false).expect("Init should succeed");
         assert!(created.is_file());
-        assert!(created.ends_with("brahm.toml"));
+        assert!(created.ends_with("fila.toml"));
 
         // Second init without force must fail safely
         assert!(init_default(dir.path(), false).is_err());
@@ -302,5 +318,15 @@ mod tests {
         let mut config = BrahmConfig::default();
         config.scanner.max_file_size_mb = 0;
         assert!(config.validate().is_err());
+    }
+
+    #[test]
+    fn test_deny_unknown_fields() {
+        assert!(toml::from_str::<BrahmConfig>("bogus = 1\n").is_err());
+        assert!(toml::from_str::<BrahmConfig>("[scanner]\nbogus = 1\n").is_err());
+        assert!(
+            toml::from_str::<BrahmConfig>("[scanner.exclusions]\nbogus = 1\n").is_err(),
+            "unknown keys must be rejected at every nesting level"
+        );
     }
 }

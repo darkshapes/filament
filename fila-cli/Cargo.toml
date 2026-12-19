@@ -18,13 +18,9 @@ path = "src/main.rs"
 brahm = { path = "../brahm" }
 demongrep = { path = "../dgrep" }
 
-# Direct model-layer deps for `fila model` (download + cache preflight). Both are
-# already in the lockfile via dgrep; dgrep's default features include fastembed's
-# `hf-hub`, so this resolves to the same crates.
 fastembed = "5.0"
 hf-hub = "0.5.0"
 
-# Public errors are anyhow-based (1.5): both backends convert into one error path.
 anyhow = "1.0"
 
 clap = { workspace = true }
@@ -33,6 +29,7 @@ dirs = "5.0"
 serde = { workspace = true }
 # preserve_order keeps `schema_version` as the first key of every JSON document.
 serde_json = { workspace = true, features = ["preserve_order"] }
+toml = "0.8"
 tokio = { version = "1.40", features = ["rt-multi-thread", "macros"] }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true, features = ["fmt"] }
@@ -41,6 +38,5 @@ tracing-subscriber = { workspace = true, features = ["fmt"] }
 tempfile = { workspace = true }
 
 [features]
-# dgrep index/search tests need the ONNX runtime and model weights; the dev
-# sandbox denies the syscall heed/LMDB needs, so they run only on demand.
+# dgrep index/search tests need ONNX runtime and model weights. run only on demand.
 ml = []

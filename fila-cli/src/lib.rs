@@ -9,6 +9,7 @@
 //! that single error path.
 
 pub mod brahm;
+pub mod config;
 pub mod demongrep;
 pub mod model;
 pub mod render;

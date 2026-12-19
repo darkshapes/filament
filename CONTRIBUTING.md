@@ -56,7 +56,7 @@ high
 
 - ~~brahm binary and dgrep binary should not publish alongside `fila`~~ (done, removed — `fila` is the only binary)
 - ~~consolidate all file fingerprint hash to BLAKE3 standard used in `brahm` through new `fila-hash` crate~~ (done)
-- Merge shared deps into fila-core where possible
+- ~~Merge shared deps into fila-core where possible~~ (done)
 - Move select configuration options to fila.toml
 - trim brahm- reports, fixtures, docker?
 - trim dgrep- benchmarks, ex, mcp, server, `RUST_LOG`? (Deduplicate reindex (`FileMetaStore::check_file` vs `VectorStore::check_file_needs_reindex`))

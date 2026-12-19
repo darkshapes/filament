@@ -63,8 +63,7 @@ dashmap = "6.1"
 serde = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }
-# Filament workspace sibling (../fila-hash), shared with brahm/fila-cli.
-fila-hash = { path = "../fila-hash", version = "0.1.0" }
+fila-hash = { path = "../fila-hash", version = "0.1.0" } # shared with brahm & fila-cli.
 uuid = { version = "1.11", features = ["v4", "serde"] }
 chrono = { workspace = true }
 colored = "2.1"
@@ -85,14 +84,6 @@ criterion = { version = "0.5", features = ["html_reports"] }
 tempfile = { workspace = true }
 pretty_assertions = "1.4"
 
-# Benchmarks will be added later
-# [[bench]]
-# name = "embedding_bench"
-# harness = false
-#
-# [[bench]]
-# name = "chunking_bench"
-# harness = false
 [features]
 default = []
 server = ["dep:axum", "dep:tower", "dep:tower-http", "dep:notify", "dep:notify-debouncer-full"]
