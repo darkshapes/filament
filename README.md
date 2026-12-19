@@ -33,7 +33,7 @@ cargo build --release
 
 `fila` standalone app will be in `/target/release` folder
 
-To find direct callers, run `fila callers <name>` in a repository. This scans source files without a model or index.
+To find callers, run `fila callers <name>` in a repository. This scans source files without a model or index.
 
 For semantic search, indexing and tracing, download the embedding model (~24MB):
 
@@ -65,7 +65,7 @@ Usage: fila [OPTIONS] <COMMAND>
 
 Commands:
   search   Search an indexed codebase using natural language
-  callers  Find direct callers of a function or method by name
+  callers  Find callers by name, including calls in callbacks
   index    Build or update the semantic index for a repository
   report   Repository report: structure, architecture graph, and index statistics
   trace    Trace blast radius / dependencies using natural-language search
@@ -79,14 +79,18 @@ Options:
   -V, --version  Print version
 ```
 
-### Find direct callers
+### Find callers
 
 ```sh
 fila callers validatePassword
 fila callers process_batch --path brahm/fixtures/fixture_d_mixed --format json
 ```
 
-Each result lists a definition followed by its direct callers, with declaration lines. Filament matches calls by name, preferring a unique definition in the same file. It skips ambiguous matches and can miss dynamic calls or confuse methods on different types.
+Each result lists a definition followed by its callers, with declaration lines. In JavaScript and TypeScript, `(via callback)` marks a call inside an inline callback, such as `items.map(x => format(x))` or a JSX event handler. If the same function also calls the target directly, it appears once as a direct caller.
+
+In JSON, look for `called_by` or `called_by_via_callback` in the caller's `relation` field. These describe where the code appears. They do not guarantee a callback runs.
+
+Filament matches by name. In JS/TS files with static import bindings, a bare call like `save()` only matches a function in another file if `save` is imported. Named local helpers, aliases, dynamic calls and methods on different types can still produce missing or incorrect matches.
 
 ## Components
 

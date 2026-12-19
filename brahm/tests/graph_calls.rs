@@ -19,15 +19,18 @@ fn calls(files: &[(&str, brahm::parser::SupportedLanguage, &str)]) -> Vec<String
     let mut calls = Vec::new();
     for caller in graph.nodes() {
         for (target, edge) in graph.outgoing_edges(&caller.id) {
-            if edge.kind == EdgeKind::Calls {
-                let path = target.file_path.as_ref().unwrap();
-                calls.push(format!(
-                    "{} -> {}:{}",
-                    caller.name,
-                    path.display(),
-                    target.name
-                ));
-            }
+            let arrow = match edge.kind {
+                EdgeKind::Calls => "->",
+                EdgeKind::CallsViaCallback => "~>",
+                _ => continue,
+            };
+            let path = target.file_path.as_ref().unwrap();
+            calls.push(format!(
+                "{} {arrow} {}:{}",
+                caller.name,
+                path.display(),
+                target.name
+            ));
         }
     }
     calls.sort();
@@ -99,4 +102,33 @@ fn direct_calls_across_grammars() {
         let edges = calls(&[("app", language, source)]);
         assert_eq!(edges, ["run -> app:check"], "{language}");
     }
+}
+
+#[test]
+fn inline_callbacks_keep_their_owner_and_direct_calls_take_precedence() {
+    let edges = calls(&[(
+        "app.tsx",
+        Tsx,
+        r#"
+        function save() {}
+        function load() {}
+        function draw() {}
+        const App = () => {
+            useEffect(() => items.map(item => draw(item)), []);
+            return <button onClick={function () { save() }} onBlur={() => load()} />;
+        }
+        function DirectFirst() { save(); items.map(() => save()); }
+        function CallbackFirst() { items.map(() => save()); save(); }
+    "#,
+    )]);
+    assert_eq!(
+        edges,
+        [
+            "App ~> app.tsx:draw",
+            "App ~> app.tsx:load",
+            "App ~> app.tsx:save",
+            "CallbackFirst -> app.tsx:save",
+            "DirectFirst -> app.tsx:save",
+        ]
+    );
 }

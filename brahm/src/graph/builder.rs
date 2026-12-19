@@ -1,14 +1,14 @@
 //! Assembly and construction of the architecture graph from parsed code, symbols, dependencies, and structure.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 
 use tree_sitter::Node;
 
 use super::engine::ArchitectureGraph;
 use super::types::{EdgeKind, GraphEdge, GraphNode, NodeKind};
-use crate::dependencies::analyzer::DependencyAnalysisResult;
-use crate::parser::ParsedSource;
+use crate::dependencies::{DependencyAnalysisResult, ImportKind};
+use crate::parser::{ParsedSource, SupportedLanguage};
 use crate::structure::analyzer::ApplicationStructureResult;
 use crate::symbols::types::{Symbol, SymbolKind};
 use crate::symbols::SymbolIndex;
@@ -224,6 +224,18 @@ impl GraphBuilder {
         // 6. Only link a call when the name has a single candidate. Prefer
         // declarations in the same file over matches elsewhere in the repo.
         let global = unique_callables(symbol_index.iter());
+        let mut imports: HashMap<&Path, HashSet<&str>> = HashMap::new();
+        for import in &dependency_results.imports {
+            if matches!(
+                import.kind,
+                ImportKind::Named | ImportKind::Default | ImportKind::Wildcard
+            ) {
+                imports
+                    .entry(&import.source_file)
+                    .or_default()
+                    .extend(import.specifiers.iter().map(|s| s.local_name()));
+            }
+        }
         for parsed in parsed_files {
             let Some(path) = parsed.file_path() else {
                 continue;
@@ -238,10 +250,16 @@ impl GraphBuilder {
                 continue;
             }
             let local = unique_callables(spans.values().copied());
-            let mut seen = HashSet::new();
+            let bindings = match parsed.language {
+                SupportedLanguage::JavaScript
+                | SupportedLanguage::TypeScript
+                | SupportedLanguage::Tsx => imports.get(path),
+                _ => None,
+            };
+            let mut calls = BTreeMap::new();
             let mut stack = vec![(parsed.root_node(), None)];
             while let Some((node, parent)) = stack.pop() {
-                // Unindexed nested functions must not leak calls to their parent.
+                // Only inline callbacks inherit their enclosing function.
                 // JS assigns arrow symbols to the enclosing variable declarator.
                 let owner = match node.kind() {
                     "function_declaration"
@@ -249,33 +267,75 @@ impl GraphBuilder {
                     | "function_item"
                     | "method_definition"
                     | "method_declaration"
-                    | "constructor_declaration" => spans.get(&node.byte_range()).copied(),
+                    | "constructor_declaration" => spans
+                        .get(&node.byte_range())
+                        .map(|&sym| (sym, EdgeKind::Calls)),
+                    "arrow_function" | "function_expression" if is_inline_callback(node) => {
+                        parent.map(|(sym, _)| (sym, EdgeKind::CallsViaCallback))
+                    }
                     "arrow_function" | "function_expression" => node
                         .parent()
-                        .and_then(|decl| spans.get(&decl.byte_range()).copied()),
+                        .and_then(|decl| spans.get(&decl.byte_range()))
+                        .map(|&sym| (sym, EdgeKind::Calls)),
                     "closure_expression" | "func_literal" | "lambda" | "lambda_expression" => None,
                     _ => parent,
                 };
                 let mut cursor = node.walk();
                 stack.extend(node.named_children(&mut cursor).map(|child| (child, owner)));
 
-                let (Some(caller), Some(name)) = (owner, call_target_name(node, parsed)) else {
+                let (Some((caller, kind)), Some(name)) = (owner, call_target_name(node, parsed))
+                else {
                     continue;
                 };
                 let Some(&Some(callee)) = local.get(name).or_else(|| global.get(name)) else {
                     continue;
                 };
-                if caller.id != callee.id && seen.insert((&caller.id, &callee.id)) {
-                    graph.add_edge(
-                        &format!("sym:{}", caller.id),
-                        &format!("sym:{}", callee.id),
-                        GraphEdge::new(EdgeKind::Calls),
-                    );
+                // In ES modules, a bare call to a local binding (e.g. a React setter)
+                // must not match a same-named function in an unrelated module.
+                if callee.file_path != path
+                    && bindings.is_some_and(|names| !names.contains(name))
+                    && node
+                        .child_by_field_name("function")
+                        .is_some_and(|f| f.kind() == "identifier")
+                {
+                    continue;
                 }
+                if caller.id != callee.id {
+                    // A direct call wins even if a callback visits the same target first.
+                    let edge = calls.entry((&caller.id, &callee.id)).or_insert(kind);
+                    if kind == EdgeKind::Calls {
+                        *edge = kind;
+                    }
+                }
+            }
+            for ((caller, callee), kind) in calls {
+                graph.add_edge(
+                    &format!("sym:{caller}"),
+                    &format!("sym:{callee}"),
+                    GraphEdge::new(kind),
+                );
             }
         }
         graph
     }
+}
+
+// Look through expression wrappers, but stop at a local binding or function boundary.
+fn is_inline_callback(mut node: Node<'_>) -> bool {
+    while let Some(parent) = node.parent() {
+        match parent.kind() {
+            "arguments" | "jsx_expression" => return true,
+            "parenthesized_expression"
+            | "as_expression"
+            | "satisfies_expression"
+            | "type_assertion"
+            | "non_null_expression"
+            | "ternary_expression"
+            | "binary_expression" => node = parent,
+            _ => break,
+        }
+    }
+    false
 }
 
 // A present but ambiguous name must also block fallback to a different scope.

@@ -108,7 +108,7 @@ pub fn file_node_id(path: &str) -> String {
 pub struct Neighbor {
     /// Symbol name.
     pub name: String,
-    /// `calls`, `called_by`, or `sibling`.
+    /// `calls` or `called_by` (optionally suffixed with `_via_callback`), or `sibling`.
     pub relation: &'static str,
     /// File the neighbor is declared in, repo-relative.
     pub path: String,
@@ -120,7 +120,7 @@ pub struct Neighbor {
     pub node_id: String,
 }
 
-/// One exact name match and the functions that call it.
+/// One exact name match and the functions that call it directly or via a callback.
 #[derive(Debug, Serialize)]
 pub struct CallerDefinition {
     pub qualified_name: String,
@@ -181,9 +181,9 @@ pub struct HitContext {
     pub location: Location,
     /// Innermost symbol the hit overlaps.
     pub symbol: SymbolRef,
-    /// Symbols called by the hit's symbol (heuristic `Calls` edges).
+    /// Symbols called directly or via a callback by the hit's symbol.
     pub callees: Vec<Neighbor>,
-    /// Symbols that call the hit's symbol (incoming `Calls` edges).
+    /// Symbols that call the hit's symbol directly or via a callback.
     pub callers: Vec<Neighbor>,
     /// Symbols sharing the hit's parent (class/module) or file.
     pub siblings: Vec<Neighbor>,
@@ -310,7 +310,7 @@ impl JoinedIndex {
                 qualified_name: sym.qualified_name.clone(),
                 path: normalize_rel_path(&sym.file_path.to_string_lossy()),
                 line: sym.span.start_line,
-                callers: self.call_neighbors(&symbol_node_id(sym), true, "called_by"),
+                callers: self.call_neighbors(&symbol_node_id(sym), true),
             });
         }
         definitions.sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
@@ -338,8 +338,8 @@ impl JoinedIndex {
         let sym = self.symbol_at(&location.path, location.start_line)?;
         let node_id = symbol_node_id(sym);
 
-        let callees = self.call_neighbors(&node_id, false, "calls");
-        let callers = self.call_neighbors(&node_id, true, "called_by");
+        let callees = self.call_neighbors(&node_id, false);
+        let callers = self.call_neighbors(&node_id, true);
         let siblings = self.sibling_neighbors(sym);
         let parent = sym.parent_id.as_deref().and_then(|pid| {
             self.bundle
@@ -360,8 +360,8 @@ impl JoinedIndex {
         })
     }
 
-    /// Callers (`incoming = true`) or callees of a symbol via `Calls` edges.
-    fn call_neighbors(&self, node_id: &str, incoming: bool, relation: &'static str) -> Vec<Neighbor> {
+    /// Callers (`incoming = true`) or callees of a symbol including calls inside callbacks.
+    fn call_neighbors(&self, node_id: &str, incoming: bool) -> Vec<Neighbor> {
         let edges = if incoming {
             self.bundle.graph.incoming_edges(node_id)
         } else {
@@ -370,10 +370,16 @@ impl JoinedIndex {
         let mut out = Vec::new();
         let mut seen = HashSet::new();
         for (node, edge) in edges {
-            if edge.kind != EdgeKind::Calls || !seen.insert(node.id.clone()) {
-                continue;
+            let relation = match (edge.kind, incoming) {
+                (EdgeKind::Calls, true) => "called_by",
+                (EdgeKind::Calls, false) => "calls",
+                (EdgeKind::CallsViaCallback, true) => "called_by_via_callback",
+                (EdgeKind::CallsViaCallback, false) => "calls_via_callback",
+                _ => continue,
+            };
+            if seen.insert(&node.id) {
+                out.push(self.neighbor(node, relation));
             }
-            out.push(self.neighbor(node, relation));
         }
         out.sort_by(|a, b| (&a.path, a.line, &a.node_id).cmp(&(&b.path, b.line, &b.node_id)));
         out

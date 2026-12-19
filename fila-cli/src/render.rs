@@ -17,7 +17,7 @@ use serde_json::{Map, Value};
 
 use crate::demongrep::{IndexProducts, SearchProducts, StatsProducts};
 use crate::model::{ModelEntry, ModelKind};
-use crate::unify::{CallerDefinition, ExpandedHit, TraceProducts};
+use crate::unify::{CallerDefinition, ExpandedHit, Neighbor, TraceProducts};
 use demongrep::SearchResult;
 
 /// Schema version of every `fila --format json` document.
@@ -275,11 +275,11 @@ pub fn expanded_search_text(hits: &[ExpandedHit], show_scores: bool) -> Result<(
                     ctx.symbol.qualified_name, ctx.symbol.kind, ctx.symbol.blast_radius
                 ));
                 if !ctx.callers.is_empty() {
-                    let names: Vec<_> = ctx.callers.iter().map(|n| n.name.as_str()).collect();
+                    let names: Vec<_> = ctx.callers.iter().map(call_label).collect();
                     out.push_str(&format!("   Called by: {}\n", names.join(", ")));
                 }
                 if !ctx.callees.is_empty() {
-                    let names: Vec<_> = ctx.callees.iter().map(|n| n.name.as_str()).collect();
+                    let names: Vec<_> = ctx.callees.iter().map(call_label).collect();
                     out.push_str(&format!("   Calls: {}\n", names.join(", ")));
                 }
                 if !ctx.siblings.is_empty() {
@@ -308,6 +308,13 @@ pub fn trace_json_value(products: &TraceProducts) -> Result<Value> {
     Ok(prepend_schema_version(serde_json::to_value(products)?))
 }
 
+fn call_label(neighbor: &Neighbor) -> String {
+    match neighbor.relation {
+        "called_by_via_callback" | "calls_via_callback" => format!("{} (via callback)", neighbor.name),
+        _ => neighbor.name.clone(),
+    }
+}
+
 pub fn callers_json_value(name: &str, definitions: &[CallerDefinition]) -> Result<Value> {
     Ok(versioned([
         ("name", Value::from(name)),
@@ -327,14 +334,14 @@ pub fn callers_text(name: &str, definitions: &[CallerDefinition]) -> Result<()> 
     for def in definitions {
         writeln!(out, "{}:{} {}", def.path, def.line, def.qualified_name)?;
         if def.callers.is_empty() {
-            writeln!(out, "  (no direct callers found)")?;
+            writeln!(out, "  (no callers found)")?;
         }
         for caller in &def.callers {
             write!(out, "  {}", caller.path)?;
             if let Some(line) = caller.line {
                 write!(out, ":{line}")?;
             }
-            writeln!(out, " {}", caller.name)?;
+            writeln!(out, " {}", call_label(caller))?;
         }
     }
     Ok(())

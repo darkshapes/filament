@@ -100,6 +100,8 @@ pub enum EdgeKind {
     Imports,
     /// Execution invocation (e.g., Function calls Function).
     Calls,
+    /// An inline callback inside the source symbol calls the target.
+    CallsViaCallback,
     /// Routing relationship (e.g., ApiRoute routes to Handler function).
     RoutesTo,
     /// Inheritance or interface implementation (e.g., Class inherits Class, Struct implements Interface).
@@ -114,6 +116,7 @@ impl std::fmt::Display for EdgeKind {
             EdgeKind::Contains => write!(f, "contains"),
             EdgeKind::Imports => write!(f, "imports"),
             EdgeKind::Calls => write!(f, "calls"),
+            EdgeKind::CallsViaCallback => write!(f, "calls_via_callback"),
             EdgeKind::RoutesTo => write!(f, "routes_to"),
             EdgeKind::InheritsFrom => write!(f, "inherits_from"),
             EdgeKind::DependsOn => write!(f, "depends_on"),

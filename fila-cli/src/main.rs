@@ -39,7 +39,7 @@ enum Command {
     /// Search an indexed codebase using natural language
     Search(SearchArgs),
 
-    /// Find direct callers of a function or method by name
+    /// Find callers by name, including calls in callbacks
     Callers(CallersArgs),
 
     /// Build or update the semantic index for a repository
