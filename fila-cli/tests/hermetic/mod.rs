@@ -43,6 +43,14 @@ pub struct Hermetic {
     root: TempDir,
 }
 
+/// Serialize env mutations across tests (same lock [`isolate`] uses).
+///
+/// `config show` reads the process environment, so tests that set or clear
+/// tracked vars must hold this guard for their whole lifetime.
+pub fn env_lock() -> MutexGuard<'static, ()> {
+    ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 impl Hermetic {
     /// The per-test `FILAMENT_HOME` (global stores + `projects.json` land here).
     pub fn filament_home(&self) -> PathBuf {

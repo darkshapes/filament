@@ -3,16 +3,18 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 
 use fila_cli::brahm::{self, ScanRequest};
 // `demongrep` below is shadowed by `fila_cli::demongrep`; the crate path is explicit.
 use ::demongrep::embed::ModelType;
-use fila_cli::demongrep::{self, IndexRequest, ModelChoice, SearchRequest, StatsProducts};
+use fila_cli::config::{self as fila_config, EnvSources, FilaConfig};
+use fila_cli::demongrep::{self, IndexRequest, SearchRequest, StatsProducts};
 use fila_cli::model::{self, ModelKind};
 use fila_cli::render;
+use fila_cli::resolution;
 use fila_cli::unify;
 
 #[derive(Parser, Debug)]
@@ -44,6 +46,9 @@ enum Command {
     /// Trace blast radius / dependencies using natural-language search
     Trace(TraceArgs),
 
+    /// Manage filament configuration (`fila.toml`)
+    Config(ConfigArgs),
+
     /// List, download, and inspect embedding/reranker models
     Model(ModelArgs),
 }
@@ -56,6 +61,10 @@ enum OutputFormat {
 
 #[derive(Args, Debug)]
 struct SearchArgs {
+    /// Path to a specific fila.toml configuration
+    #[arg(long)]
+    config: Option<PathBuf>,
+
     /// Natural-language query (e.g. "where do we handle authentication?")
     query: String,
 
@@ -63,9 +72,9 @@ struct SearchArgs {
     #[arg(short, long, value_enum, default_value = "text")]
     format: OutputFormat,
 
-    /// Maximum total results
-    #[arg(short = 'm', long, default_value = "25")]
-    max_results: usize,
+    /// Maximum total results (default: `search.max_results` from fila.toml, else 25)
+    #[arg(short = 'm', long)]
+    max_results: Option<usize>,
 
     /// Maximum matches shown per file (text format)
     #[arg(long, default_value = "1")]
@@ -91,25 +100,26 @@ struct SearchArgs {
     #[arg(long)]
     path: Option<PathBuf>,
 
-    /// Embedding model override (must match the index's model)
+    /// Embedding model override (must match the index's model; default:
+    /// `index.model` from fila.toml, else the index's own model)
     #[arg(long)]
     model: Option<String>,
 
-    /// Use vector-only search (disable hybrid FTS)
+    /// Use vector-only search (disable hybrid FTS; default: `search.vector_only`)
     #[arg(long)]
     vector_only: bool,
 
-    /// RRF k parameter for score fusion
-    #[arg(long, default_value = "20")]
-    rrf_k: f32,
+    /// RRF k parameter for score fusion (default: `search.rrf_k` from fila.toml, else 20)
+    #[arg(long)]
+    rrf_k: Option<f32>,
 
-    /// Enable neural reranking (slower, more accurate)
+    /// Enable neural reranking (default: `search.rerank` from fila.toml)
     #[arg(long)]
     rerank: bool,
 
-    /// Number of top results to rerank
-    #[arg(long, default_value = "50")]
-    rerank_top: usize,
+    /// Number of top results to rerank (default: `search.rerank_top` from fila.toml, else 50)
+    #[arg(long)]
+    rerank_top: Option<usize>,
 
     /// Filter results to files under this path (e.g. "src/")
     #[arg(long)]
@@ -122,6 +132,10 @@ struct SearchArgs {
 
 #[derive(Args, Debug)]
 struct IndexArgs {
+    /// Path to a specific fila.toml configuration
+    #[arg(long)]
+    config: Option<PathBuf>,
+
     /// Repository to index (defaults to the current directory)
     path: Option<PathBuf>,
 
@@ -140,11 +154,6 @@ struct IndexArgs {
     /// Embedding model to use
     #[arg(long)]
     model: Option<String>,
-
-    /// Feed brahm symbol context into chunks before embedding (changes embeddings;
-    /// re-index when toggling)
-    #[arg(long)]
-    enrich: bool,
 }
 
 #[derive(Args, Debug)]
@@ -165,7 +174,7 @@ struct ReportArgs {
     exclude: Vec<String>,
 
     /// Path to a specific fila.toml configuration
-    #[arg(short, long)]
+    #[arg(long)]
     config: Option<PathBuf>,
 
     /// Skip BLAKE3 file fingerprinting
@@ -183,6 +192,10 @@ struct ReportArgs {
 
 #[derive(Args, Debug)]
 struct TraceArgs {
+    /// Path to a specific fila.toml configuration
+    #[arg(long)]
+    config: Option<PathBuf>,
+
     /// Natural-language query whose hits seed the traversal
     query: String,
 
@@ -194,9 +207,9 @@ struct TraceArgs {
     #[arg(short, long, value_enum, default_value = "text")]
     format: OutputFormat,
 
-    /// Search results used as seeds
-    #[arg(short = 'm', long, default_value = "10")]
-    max_results: usize,
+    /// Search results used as seeds (default: `search.max_results` from fila.toml, else 10)
+    #[arg(short = 'm', long)]
+    max_results: Option<usize>,
 
     /// Maximum traversal depth (unbounded by default)
     #[arg(long)]
@@ -205,6 +218,42 @@ struct TraceArgs {
     /// Also seed from detected entry points
     #[arg(long)]
     entry_points: bool,
+}
+
+#[derive(Args, Debug)]
+struct ConfigArgs {
+    #[command(subcommand)]
+    action: ConfigAction,
+}
+
+#[derive(Subcommand, Debug)]
+enum ConfigAction {
+    /// Write a default `fila.toml` into the repository
+    Init(ConfigInitArgs),
+
+    /// Print the effective configuration with per-key sources
+    Show(ConfigShowArgs),
+}
+
+#[derive(Args, Debug)]
+struct ConfigInitArgs {
+    /// Repository to initialize (defaults to the current directory)
+    path: Option<PathBuf>,
+
+    /// Overwrite an existing `fila.toml`
+    #[arg(short, long)]
+    force: bool,
+}
+
+#[derive(Args, Debug)]
+struct ConfigShowArgs {
+    /// Repository to show configuration for (defaults to the current directory)
+    #[arg(long)]
+    path: Option<PathBuf>,
+
+    /// Output format; json emits exactly one machine-readable document
+    #[arg(short, long, value_enum, default_value = "text")]
+    format: OutputFormat,
 }
 
 #[derive(Args, Debug)]
@@ -287,6 +336,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Index(a) => a.format,
         Command::Report(a) => a.format,
         Command::Trace(a) => a.format,
+        Command::Config(a) => a.format(),
         Command::Model(a) => a.format,
     };
     init_logging(cli.verbose, cli.quiet, format);
@@ -296,36 +346,35 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Index(args) => run_index(&args).await,
         Command::Report(args) => run_report(&args).await,
         Command::Trace(args) => run_trace(&args).await,
+        Command::Config(args) => run_config(args),
         Command::Model(args) => run_model(&args),
     }
 }
 
 async fn run_search(args: &SearchArgs) -> Result<()> {
-    let model = ModelChoice {
-        requested: args.model.as_deref(),
-    }
-    .resolve()?;
+    let repo = args
+        .path
+        .clone()
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
+    let effective = resolution::resolve_search(&cfg);
     set_offline_flag();
-    let req = SearchRequest {
+    let mut req = SearchRequest {
         query: args.query.clone(),
-        max_results: args.max_results,
-        per_file: args.per_file,
         sync: args.sync,
         path: args.path.clone(),
         filter_path: args.filter_path.clone(),
-        model,
-        vector_only: args.vector_only,
-        rrf_k: args.rrf_k,
-        rerank: args.rerank,
-        rerank_top: args.rerank_top,
+        ..SearchRequest::new("")
     };
+    req.max_results = args.max_results.unwrap_or(effective.max_results);
+    req.rrf_k = args.rrf_k.unwrap_or(effective.rrf_k);
+    req.rerank_top = args.rerank_top.unwrap_or(effective.rerank_top);
+    req.rerank = args.rerank || effective.rerank;
+    req.vector_only = args.vector_only || effective.vector_only;
+    req.model = resolution::resolve_search_model(args.model.as_deref(), &cfg.index)?;
 
     let products = demongrep::search(&req, args.scores).await?;
     if args.expand {
-        let repo = args
-            .path
-            .clone()
-            .unwrap_or_else(|| std::path::PathBuf::from("."));
         let joined = unify::JoinedIndex::load(&repo).await?;
         let expanded = joined.expand_all(&products.results);
         match args.format {
@@ -343,17 +392,19 @@ async fn run_search(args: &SearchArgs) -> Result<()> {
 }
 
 async fn run_index(args: &IndexArgs) -> Result<()> {
-    let model = ModelChoice {
-        requested: args.model.as_deref(),
-    }
-    .resolve()?;
+    let repo = args
+        .path
+        .clone()
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
+    let effective = resolution::resolve_index(args.model.as_deref(), &cfg)?;
     set_offline_flag();
     let req = IndexRequest {
         path: args.path.clone(),
         dry_run: args.dry_run,
         global: args.global,
-        model,
-        enrich: args.enrich,
+        model: effective.model,
+        enrich: effective.enrich,
     };
 
     let products = demongrep::index(&req).await?;
@@ -369,17 +420,57 @@ async fn run_trace(args: &TraceArgs) -> Result<()> {
         .clone()
         .unwrap_or_else(|| std::path::PathBuf::from("."));
     set_offline_flag();
+    // Trace seeds via search; `[search]`/`[index].model` flow through the same
+    // resolution as `fila search` (tuning keys beyond `max_results` land with
+    // trace flag consolidation).
+    let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
+    let effective = resolution::resolve_search(&cfg);
     let products = unify::trace(
         &repo,
         &args.query,
-        args.max_results,
+        args.max_results.unwrap_or(effective.max_results),
         args.depth,
         args.entry_points,
+        resolution::resolve_search_model(None, &cfg.index)?,
     )
     .await?;
     match args.format {
         OutputFormat::Json => render::trace_json(&products),
         OutputFormat::Text => render::trace_text(&products),
+    }
+}
+
+impl ConfigArgs {
+    /// The `--format` of whichever subcommand was given.
+    fn format(&self) -> OutputFormat {
+        match &self.action {
+            ConfigAction::Show(a) => a.format,
+            // `init` prints nothing machine-readable; its format is unused.
+            ConfigAction::Init(_) => OutputFormat::Text,
+        }
+    }
+}
+
+fn run_config(args: ConfigArgs) -> Result<()> {
+    match args.action {
+        ConfigAction::Init(args) => {
+            let target = args.path.unwrap_or_else(|| PathBuf::from("."));
+            let created = fila_config::init_default(&target, args.force).with_context(|| {
+                format!("could not initialize config in '{}'", target.display())
+            })?;
+            println!("Wrote {}", created.display());
+            Ok(())
+        }
+        ConfigAction::Show(args) => {
+            let repo = args.path.unwrap_or_else(|| PathBuf::from("."));
+            let (cfg, config_file) = FilaConfig::find_or_error(&repo)
+                .with_context(|| format!("could not load config for '{}'", repo.display()))?;
+            let env = EnvSources::from_environment();
+            match args.format {
+                OutputFormat::Json => render::config_show_json(&cfg, config_file.as_deref(), &env),
+                OutputFormat::Text => render::config_show_text(&cfg, config_file.as_deref(), &env),
+            }
+        }
     }
 }
 

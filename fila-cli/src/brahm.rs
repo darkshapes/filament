@@ -106,12 +106,18 @@ pub async fn analyze(req: &ScanRequest) -> Result<AnalysisProducts> {
         .canonicalize()
         .with_context(|| format!("could not resolve '{}'", req.repository.display()))?;
 
-    // An explicit --config must parse fully (full `fila.toml` schema); discovery
-    // tolerates a missing or invalid file and falls back to defaults.
+    // Both paths parse the full `fila.toml` schema and fail loudly on a broken
+    // file; discovery falls back to defaults only when no file exists.
     let fila_config = match &req.config {
         Some(path) => FilaConfig::load_from_path(path)
             .with_context(|| format!("could not load config '{}'", path.display()))?,
-        None => FilaConfig::find_or_default(&repository).0,
+        None => {
+            FilaConfig::find_or_error(&repository)
+                .with_context(|| {
+                    format!("could not load config for '{}'", req.repository.display())
+                })?
+                .0
+        }
     };
     let mut config = fila_config.to_brahm();
     if req.no_hash {

@@ -570,6 +570,11 @@ fn every_document_is_one_line_one_document() {
         std::path::Path::new("/cache"),
         10,
     ));
+    assert_single_line_document(&render::config_show_json_value(
+        &default_config(),
+        None,
+        &fila_cli::config::EnvSources::from_environment(),
+    ));
 }
 
 // ---------------------------------------------------------------------------
@@ -607,4 +612,113 @@ fn model_download_document_pins_key_sets() {
     assert_doc_keys(&doc, &["model", "cache_dir", "bytes"]);
     assert_eq!(doc["model"], serde_json::json!("minilm-l6-q"));
     assert_eq!(doc["bytes"], serde_json::json!(42));
+}
+
+// ---------------------------------------------------------------------------
+// config show (fila.toml)
+// ---------------------------------------------------------------------------
+
+fn default_config() -> fila_cli::config::FilaConfig {
+    fila_cli::config::FilaConfig::default()
+}
+
+/// Env snapshot with no tracked vars set: tests that assert on `default` /
+/// `config` sources must not be polluted by the ambient environment.
+fn no_env() -> fila_cli::config::EnvSources {
+    fila_cli::config::EnvSources {
+        active: false,
+        vars: Vec::new(),
+        state_root: std::path::PathBuf::from("/state"),
+        model_cache: std::path::PathBuf::from("/cache"),
+    }
+}
+
+#[test]
+fn config_show_document_pins_key_sets() {
+    let _iso = hermetic::isolate();
+    let doc = render::config_show_json_value(&default_config(), None, &no_env());
+    assert_doc_keys(
+        &doc,
+        &[
+            "config_file",
+            "config_schema_version",
+            "scanner",
+            "index",
+            "search",
+            "env",
+        ],
+    );
+    assert!(
+        doc["config_file"].is_null(),
+        "no fila.toml means null config_file"
+    );
+
+    // Every leaf key carries exactly value + source.
+    let leaf_keys = &["value", "source"];
+    for section in ["scanner", "index", "search"] {
+        assert!(doc[section].is_object(), "{section} must be an object");
+    }
+    assert_keys(&doc["config_schema_version"], leaf_keys);
+    for leaf in doc["scanner"]["exclusions"].as_object().unwrap().values() {
+        assert_keys(leaf, leaf_keys);
+    }
+    for section in ["scanner", "index", "search"] {
+        for (key, leaf) in doc[section].as_object().unwrap() {
+            if key == "exclusions" {
+                continue;
+            }
+            assert_keys(leaf, leaf_keys);
+        }
+    }
+
+    // Default config: every source is "default" and config_file is null.
+    assert_eq!(
+        doc["config_schema_version"]["source"],
+        serde_json::json!("default")
+    );
+    assert_eq!(doc["index"]["model"]["value"], serde_json::Value::Null);
+    assert_eq!(doc["search"]["max_results"]["value"], serde_json::json!(25));
+}
+
+#[test]
+fn config_show_with_file_labels_sources_config() {
+    let _iso = hermetic::isolate();
+    let doc = render::config_show_json_value(
+        &default_config(),
+        Some(std::path::Path::new("/repo/fila.toml")),
+        &no_env(),
+    );
+    assert_eq!(doc["config_file"], serde_json::json!("/repo/fila.toml"));
+    assert_eq!(
+        doc["scanner"]["follow_symlinks"]["source"],
+        serde_json::json!("config")
+    );
+}
+
+#[test]
+fn config_show_env_source_wins_over_config() {
+    let _iso = hermetic::isolate();
+    let env = fila_cli::config::EnvSources {
+        active: true,
+        vars: vec![("FILAMENT_HOME".into(), "/custom/home".into())],
+        state_root: std::path::PathBuf::from("/custom/home"),
+        model_cache: std::path::PathBuf::from("/cache"),
+    };
+    let doc = render::config_show_json_value(
+        &default_config(),
+        Some(std::path::Path::new("/repo/fila.toml")),
+        &env,
+    );
+    assert_eq!(
+        doc["scanner"]["follow_symlinks"]["source"],
+        serde_json::json!("env"),
+        "env vars override even a present fila.toml"
+    );
+    assert_eq!(doc["env"]["active"], serde_json::json!(true));
+    assert_eq!(
+        doc["env"]["vars"],
+        serde_json::json!([{"name": "FILAMENT_HOME", "value": "/custom/home"}])
+    );
+    assert_eq!(doc["env"]["state_root"], serde_json::json!("/custom/home"));
+    assert_eq!(doc["env"]["model_cache"], serde_json::json!("/cache"));
 }

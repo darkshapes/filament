@@ -17,6 +17,9 @@ pub enum BrahmError {
     #[error("Configuration deserialization error: {0}")]
     TomlDeserialization(#[from] toml::de::Error),
 
+    #[error("Configuration deserialization error: {0}")]
+    TomlDeserializationMessage(String),
+
     #[error("Configuration serialization error: {0}")]
     TomlSerialization(#[from] toml::ser::Error),
 

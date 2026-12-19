@@ -136,6 +136,120 @@ fn offline_guard_fails_fast_on_empty_cache() {
     );
 }
 
+// ---------------------------------------------------------------------------
+// config show: end-to-end source annotation against the real environment
+// ---------------------------------------------------------------------------
+
+/// Tracked vars `from_environment` reads; cleared for the duration of the
+/// env-sensitive tests so the ambient shell cannot leak in.
+const TRACKED_VARS: &[&str] = &[
+    "FILAMENT_HOME",
+    "FILAMENT_MODEL_CACHE",
+    "HF_HOME",
+    "HF_HUB_OFFLINE",
+    "DEMONGREP_BATCH_SIZE",
+    "FASTEMBED_CACHE_DIR",
+    "RUST_LOG",
+];
+
+/// Clear every tracked var under the env lock; returns the names that were
+/// set, for [`restore_env`].
+fn clear_tracked_env(lock: &std::sync::MutexGuard<'static, ()>) -> Vec<String> {
+    let mut saved = Vec::new();
+    for name in TRACKED_VARS {
+        if std::env::var(name).is_ok() {
+            saved.push((*name).to_string());
+            std::env::remove_var(name);
+        }
+    }
+    let _ = lock;
+    saved
+}
+
+/// The end-to-end `config show` path against a fully controlled environment:
+/// no fila.toml, no env vars — every key must read `default`.
+///
+/// No `hermetic::isolate()`: these tests only read the environment and render
+/// in-memory documents (no dgrep state), and `isolate()` holds the same env
+/// mutex for its whole lifetime — combining the two would deadlock.
+#[test]
+fn config_show_end_to_end_all_defaults_without_env() {
+    let _lock = hermetic::env_lock();
+    let saved = clear_tracked_env(&_lock);
+
+    let repo = tempdir().unwrap();
+    let (cfg, config_file) =
+        fila_cli::config::FilaConfig::find_or_error(repo.path()).expect("no config, no error");
+    assert!(
+        config_file.is_none(),
+        "fresh temp dir must have no fila.toml"
+    );
+    let env = fila_cli::config::EnvSources::from_environment();
+    assert!(!env.active, "no tracked var may be set");
+
+    let doc = fila_cli::render::config_show_json_value(&cfg, config_file.as_deref(), &env);
+    assert!(doc["config_file"].is_null());
+    for section in ["scanner", "index", "search"] {
+        for (key, leaf) in doc[section].as_object().unwrap() {
+            if key == "exclusions" {
+                continue;
+            }
+            assert_eq!(
+                leaf["source"],
+                serde_json::json!("default"),
+                "{section}.{key} must read default without env or file"
+            );
+        }
+    }
+    assert_eq!(doc["env"]["active"], serde_json::json!(false));
+    assert_eq!(doc["env"]["vars"], serde_json::json!([]));
+
+    drop(env);
+    for name in saved {
+        std::env::remove_var(name);
+    }
+}
+
+/// With a tracked env var set, every leaf source flips to `env` and the
+/// `[env]` section lists the var and the resolved state root.
+#[test]
+fn config_show_end_to_end_env_var_flips_sources() {
+    let _lock = hermetic::env_lock();
+    let saved = clear_tracked_env(&_lock);
+
+    let repo = tempdir().unwrap();
+    let custom_home = repo.path().join("custom-home");
+    std::env::set_var("FILAMENT_HOME", &custom_home);
+
+    let (cfg, config_file) =
+        fila_cli::config::FilaConfig::find_or_error(repo.path()).expect("no config, no error");
+    let env = fila_cli::config::EnvSources::from_environment();
+    assert!(env.active, "FILAMENT_HOME must register as active");
+    assert!(env.vars.iter().any(|(name, _)| name == "FILAMENT_HOME"));
+    assert_eq!(env.state_root, custom_home);
+
+    let doc = fila_cli::render::config_show_json_value(&cfg, config_file.as_deref(), &env);
+    for section in ["scanner", "index", "search"] {
+        for (key, leaf) in doc[section].as_object().unwrap() {
+            if key == "exclusions" {
+                continue;
+            }
+            assert_eq!(
+                leaf["source"],
+                serde_json::json!("env"),
+                "{section}.{key} must read env when a tracked var is set"
+            );
+        }
+    }
+    assert_eq!(doc["env"]["active"], serde_json::json!(true));
+    assert_eq!(doc["env"]["state_root"], serde_json::json!(custom_home));
+
+    std::env::remove_var("FILAMENT_HOME");
+    for name in saved {
+        std::env::remove_var(name);
+    }
+}
+
 #[cfg(feature = "ml")]
 mod ml {
     use super::*;

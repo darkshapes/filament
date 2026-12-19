@@ -13,4 +13,5 @@ pub mod config;
 pub mod demongrep;
 pub mod model;
 pub mod render;
+pub mod resolution;
 pub mod unify;

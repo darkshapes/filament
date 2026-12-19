@@ -165,15 +165,79 @@ Stage 2 notes:
 
 | # | Step | % | Lines |
 |---|------|---|-------|
-| 3.1 | Add `Config(ConfigArgs)` variant to `Command` with `init` / `show` subcommands | 0% | `fila-cli/src/main.rs:38-53` |
-| 3.2 | `config init`: call the lib-side init function from consolidation Stage 2.1, targeting `fila.toml`; keep exists/`--force` guard; support `--path` and `--force` | 0% | consolidation Stage 2.1 output |
-| 3.3 | `config show [--path <repo>]`: print the effective merged config (defaults + `fila.toml` + relevant flags) with per-key source annotation (`default` / `fila.toml` / `flag`); `--format json` emits one machine-readable document | 0% | new |
-| 3.4 | `config show` never writes files; `init` is the only writing action | 0% | — |
+| 3.1 | Add `Config(ConfigArgs)` variant to `Command` with `init` / `show` subcommands | 100% | `fila-cli/src/main.rs` |
+| 3.2 | `config init`: call the lib-side init function from consolidation Stage 2.1, targeting `fila.toml`; keep exists/`--force` guard; support `--path` and `--force` | 100% | `fila-cli/src/main.rs` (`run_config`) |
+| 3.3 | `config show [--path <repo>]`: print the effective merged config (defaults + `fila.toml` + relevant flags) with per-key source annotation (`default` / `fila.toml` / `flag`); `--format json` emits one machine-readable document | 100% | `fila-cli/src/main.rs`, `fila-cli/src/render.rs` |
+| 3.4 | `config show` never writes files; `init` is the only writing action | 100% | — |
 
-- [ ] **Stage 3 complete**
+- [x] **Stage 3 complete**
 - Verifiable state: `fila config init` in a temp dir creates `fila.toml`;
   second run without `--force` fails; `fila config show` lists every key with
   its source; `fila config show --format json` is valid single-document JSON.
+
+Stage 3 notes:
+
+- **`config init` uses `fila_cli::config::init_default`** (the Stage-2
+  full-schema version), not brahm's scanner-only `init_default` — so the
+  generated file carries `[scanner]`, `[index]`, and `[search]` sections.
+  `init` takes the repository as a positional arg (default `.`) plus
+  `--force`; the exists-guard error message names `--force`.
+- **`config show` source annotation is `default` / `config` / `env`** (the
+  plan's three-tier `default` / `fila.toml` / `flag`, with the flag tier
+  resolved as *environmental* flags per user direction): precedence is
+  environment > `fila.toml` > built-in default. `EnvSources`
+  (`fila-cli/src/config.rs`) snapshots the tracked env vars
+  (`FILAMENT_HOME`, `FILAMENT_MODEL_CACHE`, `HF_HOME`, `HF_HUB_OFFLINE`,
+  `DEMONGREP_BATCH_SIZE`, `FASTEMBED_CACHE_DIR`, `RUST_LOG`) plus the
+  resolved `state_root`/`model_cache` (cache dirs are env-var-driven by
+  design, out of `fila.toml` scope — reported here so `show` reflects the
+  whole effective configuration). When any tracked var is set, every leaf
+  source is `env`. JSON shape: every leaf key is `{"value": …, "source":
+  …}`; top level is `config_file` (null when no file),
+  `config_schema_version`, `scanner`, `index`, `search`, `env`. Nested
+  sections are plain objects — the document's own `schema_version` (render
+  contract, first key) is inserted once at the top only.
+- **Discovery is now strict where it matters.** New
+  `FilaConfig::find_or_error` (repo path only — the cwd fallback from
+  `find_or_default` was dropped: discovery from a repo root is the correct
+  semantics, and the cwd fallback could pick up an unrelated file) is used
+  by `config show` and `analyze`. A `fila.toml` that fails the full schema
+  falls back to a scanner-only parse (legacy `BrahmConfig`-shaped file:
+  bare scanner keys, no `schema_version`) with a stderr warning; a file
+  that fails both, or that carries `schema_version` but fails the full
+  parse, is a hard error. `find_or_default` remains for lenient callers.
+- **Schema-version mismatch warns, not errors**: a file with
+  `schema_version = "2.0"` parses (the field is a plain string) but logs a
+  stderr warning pointing at `fila config init --force`.
+- **`BrahmConfig::load_scanner_only`** (new, brahm) parses a file *as* a
+  `ScannerConfig` (bare keys) and rejects files carrying `schema_version` —
+  used by the fallback above. A new `BrahmError::TomlDeserializationMessage`
+  variant carries the path-annotated parse error.
+- **Contract tests** (`fila-cli/tests/contract.rs`): `config show` document
+  pins the exact key set (top level, every leaf's `value`+`source`,
+  exclusions sub-objects) and joins the single-line-document test.
+- Verified end-to-end with the built binary: `config init` creates
+  `fila.toml` / second run without `--force` exits 1 / `--force` succeeds;
+  `config show` text lists every key with source; `--format json` is valid
+  single-document JSON; `report` loads a full-schema `fila.toml` and fails
+  loudly on a typo'd key. With a tracked env var set (e.g.
+  `FILAMENT_HOME`), every leaf source flips to `env` and the `[env]`
+  section lists the vars + resolved cache dirs. fmt/clippy clean;
+  `cargo test --workspace` 281 passed / 6 failed (the known dgrep LMDB
+  sandbox failures).
+
+Follow-up (user-requested): the env-source end-to-end behavior is now a
+test, not just a manual check — `fila-cli/tests/library.rs`:
+`config_show_end_to_end_all_defaults_without_env` (no fila.toml, no env →
+every leaf reads `default`, `env.active` false) and
+`config_show_end_to_end_env_var_flips_sources` (`FILAMENT_HOME` set → every
+leaf reads `env`, `state_root` resolves to it). Both run against the real
+`EnvSources::from_environment()` with all tracked vars cleared under
+`hermetic::env_lock()` (new accessor sharing `isolate()`'s mutex). Note:
+these tests must NOT call `hermetic::isolate()` — it holds the same env
+mutex for its lifetime and combining the two deadlocks (hit once; recorded
+in the test doc comment). fmt/clippy clean; workspace 283 passed / 6 failed
+(the known dgrep LMDB sandbox failures).
 
 ## Stage 4 — Wire config into `index` / `search` / `report` resolution
 
@@ -181,16 +245,64 @@ Merge point is fila-cli only; libs keep their current request APIs.
 
 | # | Step | % | Lines |
 |---|------|---|-------|
-| 4.1 | `run_index`: resolve `model`/`enrich` as flag > `fila.toml` `[index]` > default; populate `IndexRequest` | 0% | `fila-cli/src/main.rs:338-354` |
-| 4.2 | `run_search`/search path: resolve `max_results`, `rerank`, `rerank_top`, `rrf_k`, `vector_only` from `[search]`; flag overrides | 0% | `fila-cli/src/main.rs` search handling |
-| 4.3 | `run_report`: unchanged behavior (scanner fields already flow through `ScanRequest`), but config now comes from `fila.toml` via Stage 1 rename | 0% | `fila-cli/src/main.rs:419-454` |
-| 4.4 | Model-mismatch guard: at search time, warn (stderr; suppressed in json/quiet) when the index was built with a different model than config/flag specifies | 0% | new |
-| 4.5 | Tests: flag-over-config precedence for `model`/`enrich`; search tuning keys from config; mismatch warning fires | 0% | new |
+| 4.1 | `run_index`: resolve `model`/`enrich` as flag > `fila.toml` `[index]` > default; populate `IndexRequest` | 100% | `fila-cli/src/main.rs` (`run_index`), `fila-cli/src/resolution.rs` |
+| 4.2 | `run_search`/search path: resolve `max_results`, `rerank`, `rerank_top`, `rrf_k`, `vector_only` from `[search]`; flag overrides | 100% | `fila-cli/src/main.rs` (`run_search`, `run_trace`), `fila-cli/src/resolution.rs` |
+| 4.3 | `run_report`: unchanged behavior (scanner fields already flow through `ScanRequest`), but config now comes from `fila.toml` via Stage 1 rename | 100% | already landed in Stages 1–3 (`brahm::analyze` loads the full schema) |
+| 4.4 | Model-mismatch guard: at search time, warn (stderr; suppressed in json/quiet) when the index was built with a different model than config/flag specifies | 100% | `fila-cli/src/demongrep.rs` (`search`), `fila-cli/src/resolution.rs` (`recorded_index_model`) |
+| 4.5 | Tests: flag-over-config precedence for `model`/`enrich`; search tuning keys from config; mismatch warning fires | 100% | `fila-cli/src/resolution.rs` tests (13), `fila-cli/src/config.rs` (`load_for_indexing`, 4) |
 
-- [ ] **Stage 4 complete**
+- [x] **Stage 4 complete**
 - Verifiable state: indexing twice with `--enrich` only via `fila.toml`
   produces identical embeddings; omitting the flag and the config key uses
   the default; `fila search` with a mismatched-model index warns on stderr.
+
+Stage 4 notes:
+
+- **Resolution lives in a new module**, `fila-cli/src/resolution.rs`
+  (`EffectiveIndex`/`EffectiveSearch`, `resolve_index`/`resolve_search`/
+  `resolve_search_model`/`recorded_index_model`), with unit tests covering
+  every precedence tier. Migrated flags became tri-state (`Option`/plain
+  bool, no clap `default_value`) so "flag absent" is distinguishable from
+  "flag equals the default"; built-in defaults now live in `SearchConfig`.
+- **`--enrich` was removed from `fila index`** (a deviation from the step
+  table, which implied a flag tier): a per-invocation `--enrich` is exactly
+  the drift `[index].enrich` pins against, and the plan's own rationale
+  ("must be recorded, not per-run") rules out a flag. `enrich` is
+  config-only; the verifiable state ("twice with `--enrich` only via
+  `fila.toml`") reads consistently with this.
+- **Merged flags are ORs, never off-switches**: `--rerank` and
+  `--vector-only` can turn retrieval quality/mode on for one run but cannot
+  turn a config-pinned `true` off; `--rrf-k`, `--rerank-top`, and
+  `-m/--max-results` (numeric) are plain flag-wins overrides.
+- **`--config <path>` added to `index`/`search`/`trace`** (long-only; `-c`
+  collides with `search --content`). Loading is strict via
+  `FilaConfig::load_for_indexing`: explicit path must load, a discovered
+  but broken `fila.toml` is a hard error (a silently ignored config could
+  flip the embedding model), missing file yields defaults.
+- **Model-mismatch guard is a stderr `tracing::warn`** (per the plan), not
+  a hard error: `demongrep::search` compares the requested model against
+  `metadata.json`'s `model_short_name` and warns on mismatch; json/quiet
+  never initialize tracing, so the warning is suppressed there by
+  contract. The recorded model still wins when nothing was explicitly
+  requested (pre-existing `resolve_index_model` behavior).
+- **Search model precedence**: flag > `[index] model` > the index's
+  recorded model > built-in default. `trace` also flows `[index] model`
+  through `unify::trace` (new `model` param) and `[search].max_results`
+  for its seed count; the other `[search]` tuning keys are not yet
+  surfaced by `trace`'s flags — left to the consolidation plan.
+- **`ModelChoice` removed** from `demongrep.rs` (its parse-or-error role
+  moved to `resolution::parse_model`, whose error lists valid models
+  instead of pointing at `--help`).
+- Verified: fmt/clippy clean (except the pre-existing dgrep
+  `global_store_migration` warning); `cargo test --workspace` green
+  except the known dgrep LMDB sandbox failures. Binary-level checks:
+  `index --dry-run` shows the default model with no config, `[index]
+  model`/`enrich` from `fila.toml`, flag override wins, a typo'd key is a
+  hard error, explicit `--config` bypasses a broken discovered file, and
+  the mismatch warning fires on stderr in text mode and is suppressed in
+  json. The enrich-via-config end-to-end and the 3 `--features ml` tests
+  hit the sandbox LMDB semaphore denial (`ipc-sysv-sem`) — expected
+  failures, to be re-run outside the sandbox per the plan.
 
 ## Stage 5 — Final polish (last steps; editing affordance)
 

@@ -188,6 +188,35 @@ impl BrahmConfig {
         Ok(config)
     }
 
+    /// Loads a scanner-only `fila.toml` (no `schema_version`, no `[index]`/
+    /// `[search]` sections): a legacy `BrahmConfig`-shaped file. Unknown keys
+    /// are rejected at every level.
+    pub fn load_scanner_only<P: AsRef<Path>>(path: P) -> Result<Self> {
+        let path = path.as_ref();
+        let content = fs::read_to_string(path)?;
+        if content.lines().any(|line| {
+            let line = line.trim_start();
+            !line.starts_with('#') && line.starts_with("schema_version")
+        }) {
+            return Err(BrahmError::Config(format!(
+                "'{}' carries schema_version but is not a full fila.toml",
+                path.display()
+            )));
+        }
+        let scanner: ScannerConfig = toml::from_str(&content).map_err(|e| {
+            BrahmError::TomlDeserializationMessage(format!(
+                "invalid scanner-only config '{}': {e}",
+                path.display()
+            ))
+        })?;
+        let config = Self {
+            scanner,
+            ..Self::default()
+        };
+        config.validate()?;
+        Ok(config)
+    }
+
     /// Locates `fila.toml` in the repository or current directory, or returns default.
     pub fn find_or_default<P: AsRef<Path>>(repo_path: P) -> (Self, Option<PathBuf>) {
         let repo = repo_path.as_ref();
@@ -328,5 +357,35 @@ mod tests {
             toml::from_str::<BrahmConfig>("[scanner.exclusions]\nbogus = 1\n").is_err(),
             "unknown keys must be rejected at every nesting level"
         );
+    }
+
+    #[test]
+    fn test_load_scanner_only() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("scanner.toml");
+        fs::write(&path, "max_file_size_mb = 42\n").unwrap();
+        let config = BrahmConfig::load_scanner_only(&path).expect("scanner-only file must load");
+        assert_eq!(config.scanner.max_file_size_mb, 42);
+        assert_eq!(config.schema_version, default_config_schema_version());
+    }
+
+    #[test]
+    fn test_load_scanner_only_rejects_full_schema() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("full.toml");
+        fs::write(
+            &path,
+            "[scanner]\nmax_file_size_mb = 42\n\n[index]\nenrich = true\n",
+        )
+        .unwrap();
+        assert!(BrahmConfig::load_scanner_only(&path).is_err());
+    }
+
+    #[test]
+    fn test_load_scanner_only_rejects_unknown_keys() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join("typo.toml");
+        fs::write(&path, "max_file_sizee_mb = 42\n").unwrap();
+        assert!(BrahmConfig::load_scanner_only(&path).is_err());
     }
 }

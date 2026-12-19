@@ -492,10 +492,12 @@ pub async fn trace(
     max_results: usize,
     depth: Option<usize>,
     include_entry_points: bool,
+    model: Option<::demongrep::embed::ModelType>,
 ) -> Result<TraceProducts> {
     let req = SearchRequest {
         query: query.to_string(),
         max_results,
+        model,
         ..SearchRequest::new(query)
     };
     let products = demongrep::search(&req, false).await?;

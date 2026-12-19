@@ -24,27 +24,6 @@ use crate::unify;
 
 pub use demongrep::vectordb::SearchResult;
 
-/// Embedding model resolution for a search/index invocation.
-pub struct ModelChoice<'a> {
-    /// Raw `--model` value, if the user passed one.
-    pub requested: Option<&'a str>,
-}
-
-impl ModelChoice<'_> {
-    /// Resolve to a `ModelType`; unknown names are a hard error listing valid models.
-    pub fn resolve(&self) -> Result<Option<ModelType>> {
-        match self.requested {
-            None => Ok(None),
-            Some(name) => ModelType::parse(name).map(Some).ok_or_else(|| {
-                anyhow!(
-                    "unknown model '{}'; run `fila search --help` for available models",
-                    name
-                )
-            }),
-        }
-    }
-}
-
 // ---------------------------------------------------------------------------
 // Index
 // ---------------------------------------------------------------------------
@@ -290,11 +269,23 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
     } else {
         demongrep::embed::PREFIX_VERSION
     };
+    // Enrichment changes embeddings; record the state so a later index or
+    // search can detect drift (missing on pre-Stage-4 indexes = unenriched).
+    let enrich = if is_incremental {
+        fs::read_to_string(db_path.join("metadata.json"))
+            .ok()
+            .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
+            .and_then(|j| j.get("enrich").and_then(|v| v.as_bool()))
+            .unwrap_or(false)
+    } else {
+        req.enrich
+    };
     let metadata = serde_json::json!({
         "prefix_version": prefix_version,
         "model_short_name": embedding_service.model_short_name(),
         "model_name": embedding_service.model_name(),
         "dimensions": embedding_service.dimensions(),
+        "enrich": enrich,
         "indexed_at": chrono::Utc::now().to_rfc3339(),
     });
     fs::write(
@@ -416,6 +407,22 @@ pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchPro
         return Err(no_database(&search_root));
     }
 
+    // Stage 4.4 guard: a requested model that disagrees with the index's recorded
+    // model queries a different embedding space. Warn on stderr (tracing is not
+    // initialized for json/quiet, which suppresses it there by contract); the
+    // recorded model still wins when nothing was explicitly requested.
+    if let (Some(model), Some(recorded)) = (
+        req.model,
+        crate::resolution::recorded_index_model(&db_paths[0]),
+    ) {
+        if recorded != model.short_name() {
+            tracing::warn!(
+                "index was built with model '{recorded}' but '{requested}' was requested; \
+                 results may be unreliable — re-index or align fila.toml/--model",
+                requested = model.short_name()
+            );
+        }
+    }
     let (model_type, dimensions) = resolve_index_model(&db_paths[0], req.model)?;
     crate::model::ensure_cached(model_type.into())?;
 

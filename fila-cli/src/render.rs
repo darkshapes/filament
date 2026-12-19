@@ -15,10 +15,13 @@ use anyhow::Result;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
+use crate::config::EnvSources;
 use crate::demongrep::{IndexProducts, SearchProducts, StatsProducts};
 use crate::model::{ModelEntry, ModelKind};
 use crate::unify::{ExpandedHit, TraceProducts};
 use demongrep::SearchResult;
+
+use crate::config::FilaConfig;
 
 /// Schema version of every `fila --format json` document.
 /// Bump on any key-set change; `fila-cli/tests/contract.rs` is the enforcement.
@@ -28,6 +31,15 @@ pub const SCHEMA_VERSION: u32 = 1;
 fn versioned(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
     let mut map = Map::new();
     map.insert("schema_version".into(), Value::from(SCHEMA_VERSION));
+    for (k, v) in entries {
+        map.insert(k.into(), v);
+    }
+    Value::Object(map)
+}
+
+/// A plain object without the document `schema_version` stamp (nested sections).
+fn plain(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
+    let mut map = Map::new();
     for (k, v) in entries {
         map.insert(k.into(), v);
     }
@@ -453,6 +465,291 @@ pub fn model_download_text(model: &str, cache_dir: &std::path::Path, bytes: u64)
     println!("Cache: {}", cache_dir.display());
     println!("Size:  {:.2} MB", bytes as f64 / (1024.0 * 1024.0));
     Ok(())
+}
+
+/// Build the `config show` JSON document (pure; no stdout).
+///
+/// Every effective key carries its value plus a per-key `source`
+/// (`default` or `config`); `config_file` is `null` when discovery found no
+/// `fila.toml`. CLI flags are resolved by the caller (Stage 4); they never
+/// reach this document because `config show` accepts no overrides.
+pub fn config_show_json_value(
+    config: &FilaConfig,
+    config_file: Option<&std::path::Path>,
+    env: &EnvSources,
+) -> Value {
+    // Precedence: environment > fila.toml > built-in default.
+    let source = |file: bool| {
+        if env.active {
+            "env"
+        } else if file {
+            "config"
+        } else {
+            "default"
+        }
+    };
+    let key = |value: Value, src: &str| serde_json::json!({ "value": value, "source": src });
+    let file = config_file.is_some();
+    versioned([
+        (
+            "config_file",
+            Value::from(config_file.map(|p| p.display().to_string())),
+        ),
+        (
+            // The fila.toml schema version, distinct from the document's
+            // own `schema_version` (the render contract, inserted first).
+            "config_schema_version",
+            key(Value::from(config.schema_version.as_str()), source(file)),
+        ),
+        (
+            "scanner",
+            plain([
+                (
+                    "follow_symlinks",
+                    key(Value::from(config.scanner.follow_symlinks), source(file)),
+                ),
+                (
+                    "max_file_size_mb",
+                    key(Value::from(config.scanner.max_file_size_mb), source(file)),
+                ),
+                (
+                    "calculate_hashes",
+                    key(Value::from(config.scanner.calculate_hashes), source(file)),
+                ),
+                (
+                    "exclusions",
+                    plain([
+                        (
+                            "directories",
+                            key(
+                                Value::from(config.scanner.exclusions.directories.clone()),
+                                source(file),
+                            ),
+                        ),
+                        (
+                            "files",
+                            key(
+                                Value::from(config.scanner.exclusions.files.clone()),
+                                source(file),
+                            ),
+                        ),
+                        (
+                            "extensions",
+                            key(
+                                Value::from(config.scanner.exclusions.extensions.clone()),
+                                source(file),
+                            ),
+                        ),
+                    ]),
+                ),
+            ]),
+        ),
+        (
+            "index",
+            plain([
+                (
+                    "model",
+                    key(Value::from(config.index.model.as_deref()), source(file)),
+                ),
+                (
+                    "enrich",
+                    key(Value::from(config.index.enrich), source(file)),
+                ),
+            ]),
+        ),
+        (
+            "search",
+            plain([
+                (
+                    "max_results",
+                    key(Value::from(config.search.max_results), source(file)),
+                ),
+                (
+                    "rerank",
+                    key(Value::from(config.search.rerank), source(file)),
+                ),
+                (
+                    "rerank_top",
+                    key(Value::from(config.search.rerank_top), source(file)),
+                ),
+                ("rrf_k", key(Value::from(config.search.rrf_k), source(file))),
+                (
+                    "vector_only",
+                    key(Value::from(config.search.vector_only), source(file)),
+                ),
+            ]),
+        ),
+        ("env", env_json(env)),
+    ])
+}
+
+/// The environment section: which env vars are set and the cache dirs they
+/// resolve to. Cache dirs are out of `fila.toml` scope (env-var-driven by
+/// design); they are shown here so `config show` reflects the whole effective
+/// configuration.
+fn env_json(env: &EnvSources) -> Value {
+    plain([
+        ("active", Value::from(env.active)),
+        (
+            "vars",
+            Value::Array(
+                env.vars
+                    .iter()
+                    .map(|(name, value)| serde_json::json!({ "name": name, "value": value }))
+                    .collect(),
+            ),
+        ),
+        (
+            "state_root",
+            Value::from(env.state_root.display().to_string()),
+        ),
+        (
+            "model_cache",
+            Value::from(env.model_cache.display().to_string()),
+        ),
+    ])
+}
+
+/// Render the effective config as one JSON document on stdout.
+pub fn config_show_json(
+    config: &FilaConfig,
+    config_file: Option<&std::path::Path>,
+    env: &EnvSources,
+) -> Result<()> {
+    write_json(&config_show_json_value(config, config_file, env))
+}
+
+/// Render the effective config for a human reader: every key with its source.
+///
+/// `config_file` is `None` when discovery found no `fila.toml`; every key
+/// then comes from built-in defaults. A file was found but some keys are
+/// absent from it: those keys still show `default` (the file did not set
+/// them).
+pub fn config_show_text(
+    config: &FilaConfig,
+    config_file: Option<&std::path::Path>,
+    env: &EnvSources,
+) -> Result<()> {
+    let mut out = String::new();
+    out.push_str("Configuration\n");
+    out.push_str(&"=".repeat(60));
+    out.push('\n');
+    match config_file {
+        Some(path) => out.push_str(&format!("Source: {}\n\n", path.display())),
+        None => out.push_str("Source: built-in defaults (no fila.toml found)\n\n"),
+    }
+    // Precedence: environment > fila.toml > built-in default.
+    let source = if env.active {
+        "env"
+    } else if config_file.is_some() {
+        "config"
+    } else {
+        "default"
+    };
+    config_show_section(
+        &mut out,
+        "scanner",
+        &[
+            (
+                "follow_symlinks",
+                config.scanner.follow_symlinks.to_string(),
+            ),
+            (
+                "max_file_size_mb",
+                config.scanner.max_file_size_mb.to_string(),
+            ),
+            (
+                "calculate_hashes",
+                config.scanner.calculate_hashes.to_string(),
+            ),
+            (
+                "exclusions.directories",
+                join_list(&config.scanner.exclusions.directories),
+            ),
+            (
+                "exclusions.files",
+                join_list(&config.scanner.exclusions.files),
+            ),
+            (
+                "exclusions.extensions",
+                join_list(&config.scanner.exclusions.extensions),
+            ),
+        ],
+        source,
+    );
+    config_show_section(
+        &mut out,
+        "index",
+        &[
+            (
+                "model",
+                config
+                    .index
+                    .model
+                    .as_deref()
+                    .map(|m| {
+                        demongrep::embed::ModelType::parse(m)
+                            .map(|t| t.name().to_string())
+                            .unwrap_or_else(|| m.to_string())
+                    })
+                    .unwrap_or_else(|| "<default>".into()),
+            ),
+            ("enrich", config.index.enrich.to_string()),
+        ],
+        source,
+    );
+    config_show_section(
+        &mut out,
+        "search",
+        &[
+            ("max_results", config.search.max_results.to_string()),
+            ("rerank", config.search.rerank.to_string()),
+            ("rerank_top", config.search.rerank_top.to_string()),
+            ("rrf_k", format!("{:.1}", config.search.rrf_k)),
+            ("vector_only", config.search.vector_only.to_string()),
+        ],
+        source,
+    );
+    out.push_str("[env]\n");
+    if env.active {
+        out.push_str("  (env vars override file/default values above)\n");
+    } else {
+        out.push_str("  (no filament env vars set)\n");
+    }
+    for (name, value) in &env.vars {
+        out.push_str(&format!("  {name} = {value}\n"));
+    }
+    out.push_str(&format!("  state_root   = {}\n", env.state_root.display()));
+    out.push_str(&format!("  model_cache  = {}\n", env.model_cache.display()));
+    out.push('\n');
+    if config_file.is_some() {
+        out.push_str(
+            "\nEdit the file above (or run `fila config init --force`) to change settings.\n",
+        );
+    } else {
+        out.push_str("\nRun `fila config init` to write a fila.toml with these defaults.\n");
+    }
+    io::stdout().write_all(out.as_bytes())?;
+    Ok(())
+}
+
+/// One `[section]` block of the text config view.
+fn config_show_section(out: &mut String, section: &str, keys: &[(&str, String)], source: &str) {
+    out.push_str(&format!("[{section}]\n"));
+    let width = keys.iter().map(|(k, _)| k.len()).max().unwrap_or(0);
+    for (key, value) in keys {
+        out.push_str(&format!("  {key:<width$} = {value}  ({source})\n"));
+    }
+    out.push('\n');
+}
+
+/// Render `init`/`show`-style file paths compactly in the text view.
+fn join_list(items: &[String]) -> String {
+    if items.is_empty() {
+        "<empty>".to_string()
+    } else {
+        items.join(", ")
+    }
 }
 
 /// Render trace products as one JSON document.
