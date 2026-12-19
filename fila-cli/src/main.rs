@@ -39,6 +39,9 @@ enum Command {
     /// Search an indexed codebase using natural language
     Search(SearchArgs),
 
+    /// Find direct callers of a function or method by name
+    Callers(CallersArgs),
+
     /// Build or update the semantic index for a repository
     Index(IndexArgs),
 
@@ -212,6 +215,20 @@ struct TraceArgs {
 }
 
 #[derive(Args, Debug)]
+struct CallersArgs {
+    /// Exact function or method name
+    name: String,
+
+    /// Repository to analyze (defaults to the current directory)
+    #[arg(long)]
+    path: Option<PathBuf>,
+
+    /// Output format; json emits exactly one machine-readable document
+    #[arg(short, long, value_enum, default_value = "text")]
+    format: OutputFormat,
+}
+
+#[derive(Args, Debug)]
 struct ModelArgs {
     #[command(subcommand)]
     action: Option<ModelAction>,
@@ -286,6 +303,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Index(a) => a.format,
         Command::Report(a) => a.format,
         Command::Trace(a) => a.format,
+        Command::Callers(a) => a.format,
         Command::Model(a) => a.format,
     };
     init_logging(cli.verbose, cli.quiet, format);
@@ -295,6 +313,7 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Index(args) => run_index(&args).await,
         Command::Report(args) => run_report(&args).await,
         Command::Trace(args) => run_trace(&args).await,
+        Command::Callers(args) => run_callers(&args).await,
         Command::Model(args) => run_model(&args),
     }
 }
@@ -361,6 +380,16 @@ async fn run_trace(args: &TraceArgs) -> Result<()> {
     match args.format {
         OutputFormat::Json => render::trace_json(&products),
         OutputFormat::Text => render::trace_text(&products),
+    }
+}
+
+async fn run_callers(args: &CallersArgs) -> Result<()> {
+    let repo = args.path.as_deref().unwrap_or_else(|| Path::new("."));
+    let index = unify::JoinedIndex::load(repo).await?;
+    let definitions = index.callers(&args.name);
+    match args.format {
+        OutputFormat::Json => render::callers_json(&args.name, &definitions),
+        OutputFormat::Text => render::callers_text(&args.name, &definitions),
     }
 }
 

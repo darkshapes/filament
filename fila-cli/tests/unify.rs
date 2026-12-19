@@ -214,29 +214,37 @@ async fn trace_from_results_seeds_and_traverses() {
     assert_eq!(seed.name, "process_batch");
     assert!(seed.node_id.starts_with("sym:"));
 
-    // worker/src/main.rs calls process_batch(), so the blast radius must
-    // include at least one dependent.
-    assert!(
-        seed.total_impacted >= 1,
-        "expected dependents of process_batch, got {}",
-        seed.total_impacted
-    );
-    assert!(!products.impacted.is_empty());
+    assert_eq!(seed.total_impacted, 1);
+    assert_eq!(seed.direct_dependents[0].name, "main");
+    assert!(products
+        .impacted
+        .iter()
+        .any(|n| n.name == "main" && n.depth == 1));
 }
 
 #[tokio::test]
 async fn trace_depth_limits_traversal() {
     let _iso = hermetic::isolate();
-    let repo = fixture_dir("fixture_d_mixed");
-    let results = vec![hit("worker/src/processor.rs", 1, 4)];
+    let repo = tempfile::tempdir().unwrap();
+    std::fs::write(
+        repo.path().join("auth.ts"),
+        "function validate() {}\nfunction login() { validate() }\nfunction submit() { login() }",
+    )
+    .unwrap();
+    let results = [hit("auth.ts", 0, 1)];
+    let shallow = unify::trace_from_results(repo.path(), "q", &results, Some(1), false)
+        .await
+        .unwrap();
+    let deep = unify::trace_from_results(repo.path(), "q", &results, None, false)
+        .await
+        .unwrap();
 
-    let shallow =
-        unify::trace_from_results(&repo, "q", &results, Some(0), false).await.unwrap();
-    let deep = unify::trace_from_results(&repo, "q", &results, None, false).await.unwrap();
-
-    // depth 0 still reports the seed; the closure may be larger when unbounded.
-    assert_eq!(shallow.seeds.len(), 1);
-    assert!(deep.seeds.len() >= shallow.seeds.len());
+    assert_eq!(shallow.impacted.len(), 2);
+    assert_eq!(deep.impacted.len(), 3);
+    assert!(deep
+        .impacted
+        .iter()
+        .any(|n| n.name == "submit" && n.depth == 2));
 }
 
 #[tokio::test]

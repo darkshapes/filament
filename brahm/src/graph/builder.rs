@@ -1,14 +1,16 @@
 //! Assembly and construction of the architecture graph from parsed code, symbols, dependencies, and structure.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
+
+use tree_sitter::Node;
 
 use super::engine::ArchitectureGraph;
 use super::types::{EdgeKind, GraphEdge, GraphNode, NodeKind};
 use crate::dependencies::analyzer::DependencyAnalysisResult;
 use crate::parser::ParsedSource;
 use crate::structure::analyzer::ApplicationStructureResult;
-use crate::symbols::types::SymbolKind;
+use crate::symbols::types::{Symbol, SymbolKind};
 use crate::symbols::SymbolIndex;
 
 /// Builder responsible for converting static analysis findings into an interconnected architecture graph.
@@ -219,50 +221,124 @@ impl GraphBuilder {
             }
         }
 
-        // 6. Calls / Invocation relationships: Heuristic matching
+        // 6. Only link a call when the name has a single candidate. Prefer
+        // declarations in the same file over matches elsewhere in the repo.
+        let global = unique_callables(symbol_index.iter());
         for parsed in parsed_files {
-            let file_symbols: Vec<_> = symbol_index
-                .iter()
-                .filter(|s| {
-                    parsed
-                        .path
-                        .as_ref()
-                        .map(|p| normalize_file_id(p) == normalize_file_id(&s.file_path))
-                        .unwrap_or(false)
-                })
+            let Some(path) = parsed.file_path() else {
+                continue;
+            };
+            let spans: HashMap<_, _> = symbol_index
+                .get_by_file(path)
+                .into_iter()
+                .filter(|sym| matches!(sym.kind, SymbolKind::Function | SymbolKind::Method))
+                .map(|sym| (sym.span.start_byte..sym.span.end_byte, sym))
                 .collect();
+            if spans.is_empty() {
+                continue;
+            }
+            let local = unique_callables(spans.values().copied());
+            let mut seen = HashSet::new();
+            let mut stack = vec![(parsed.root_node(), None)];
+            while let Some((node, parent)) = stack.pop() {
+                // Unindexed nested functions must not leak calls to their parent.
+                // JS assigns arrow symbols to the enclosing variable declarator.
+                let owner = match node.kind() {
+                    "function_declaration"
+                    | "function_definition"
+                    | "function_item"
+                    | "method_definition"
+                    | "method_declaration"
+                    | "constructor_declaration" => spans.get(&node.byte_range()).copied(),
+                    "arrow_function" | "function_expression" => node
+                        .parent()
+                        .and_then(|decl| spans.get(&decl.byte_range()).copied()),
+                    "closure_expression" | "func_literal" | "lambda" | "lambda_expression" => None,
+                    _ => parent,
+                };
+                let mut cursor = node.walk();
+                stack.extend(node.named_children(&mut cursor).map(|child| (child, owner)));
 
-            for caller in &file_symbols {
-                if caller.kind != SymbolKind::Function && caller.kind != SymbolKind::Method {
+                let (Some(caller), Some(name)) = (owner, call_target_name(node, parsed)) else {
                     continue;
-                }
-
-                let caller_node_id = format!("sym:{}", caller.id);
-
-                // Scan caller signature / doc / source context for known target symbol calls
-                for callee in symbol_index.iter() {
-                    if callee.id == caller.id {
-                        continue;
-                    }
-                    if callee.kind != SymbolKind::Function && callee.kind != SymbolKind::Method {
-                        continue;
-                    }
-
-                    let call_pattern = format!("{}(", callee.name);
-                    if parsed.source.contains(&call_pattern) {
-                        // Avoid adding duplicate edges
-                        let callee_node_id = format!("sym:{}", callee.id);
-                        graph.add_edge(
-                            &caller_node_id,
-                            &callee_node_id,
-                            GraphEdge::new(EdgeKind::Calls),
-                        );
-                    }
+                };
+                let Some(&Some(callee)) = local.get(name).or_else(|| global.get(name)) else {
+                    continue;
+                };
+                if caller.id != callee.id && seen.insert((&caller.id, &callee.id)) {
+                    graph.add_edge(
+                        &format!("sym:{}", caller.id),
+                        &format!("sym:{}", callee.id),
+                        GraphEdge::new(EdgeKind::Calls),
+                    );
                 }
             }
         }
-
         graph
+    }
+}
+
+// A present but ambiguous name must also block fallback to a different scope.
+fn unique_callables<'a>(
+    symbols: impl Iterator<Item = &'a Symbol>,
+) -> HashMap<&'a str, Option<&'a Symbol>> {
+    let mut names = HashMap::new();
+    for sym in symbols {
+        if matches!(sym.kind, SymbolKind::Function | SymbolKind::Method) {
+            names
+                .entry(sym.name.as_str())
+                .and_modify(|value| *value = None)
+                .or_insert(Some(sym));
+        }
+    }
+    names
+}
+
+fn call_target_name<'a>(node: Node<'_>, parsed: &'a ParsedSource) -> Option<&'a str> {
+    match node.kind() {
+        "call_expression" | "call" => {
+            let function = node.child_by_field_name("function")?;
+            callable_identifier(function, parsed)
+        }
+        "method_invocation" => {
+            let name = node.child_by_field_name("name")?;
+            callable_identifier(name, parsed)
+        }
+        _ => None,
+    }
+}
+
+fn callable_identifier<'a>(node: Node<'_>, parsed: &'a ParsedSource) -> Option<&'a str> {
+    match node.kind() {
+        "identifier"
+        | "field_identifier"
+        | "property_identifier"
+        | "private_property_identifier" => {
+            let name = parsed.node_text(&node).trim();
+            (!name.is_empty()).then_some(name)
+        }
+        "member_expression" | "field_expression" | "selector_expression" | "attribute" => {
+            let member = node
+                .child_by_field_name("property")
+                .or_else(|| node.child_by_field_name("field"))
+                .or_else(|| node.child_by_field_name("attribute"))?;
+            callable_identifier(member, parsed)
+        }
+        "scoped_identifier" | "qualified_identifier" => {
+            let name = node.child_by_field_name("name")?;
+            callable_identifier(name, parsed)
+        }
+        "generic_function" | "template_function" | "template_method" => {
+            let target = node
+                .child_by_field_name("function")
+                .or_else(|| node.child_by_field_name("name"))?;
+            callable_identifier(target, parsed)
+        }
+        "parenthesized_expression" => {
+            let inner = node.named_child(0)?;
+            callable_identifier(inner, parsed)
+        }
+        _ => None,
     }
 }
 

@@ -22,7 +22,7 @@ use serde::Serialize;
 // `crate::demongrep` wrapper modules imported below (same names).
 use ::brahm::architecture::ArchitectureAnalysisBundle;
 use ::brahm::graph::{normalize_file_id, ArchitectureGraph, EdgeKind, GraphNode};
-use ::brahm::symbols::{Symbol, SymbolIndex};
+use ::brahm::symbols::{Symbol, SymbolIndex, SymbolKind};
 use ::demongrep::chunker::Chunk;
 
 use crate::brahm::{self, ScanRequest};
@@ -118,6 +118,15 @@ pub struct Neighbor {
     pub kind: String,
     /// Graph node id (`sym:...`), stable for follow-up traversal.
     pub node_id: String,
+}
+
+/// One exact name match and the functions that call it.
+#[derive(Debug, Serialize)]
+pub struct CallerDefinition {
+    pub qualified_name: String,
+    pub path: String,
+    pub line: usize,
+    pub callers: Vec<Neighbor>,
 }
 
 /// Lightweight reference to a brahm symbol.
@@ -290,6 +299,24 @@ impl JoinedIndex {
         symbol_at(&self.bundle.symbol_index, path, line)
     }
 
+    /// Keep same-named definitions separate so callers stay tied to their target.
+    pub fn callers(&self, name: &str) -> Vec<CallerDefinition> {
+        let mut definitions = Vec::new();
+        for sym in self.bundle.symbol_index.get_by_name(name) {
+            if !matches!(sym.kind, SymbolKind::Function | SymbolKind::Method) {
+                continue;
+            }
+            definitions.push(CallerDefinition {
+                qualified_name: sym.qualified_name.clone(),
+                path: normalize_rel_path(&sym.file_path.to_string_lossy()),
+                line: sym.span.start_line,
+                callers: self.call_neighbors(&symbol_node_id(sym), true, "called_by"),
+            });
+        }
+        definitions.sort_by(|a, b| (&a.path, a.line).cmp(&(&b.path, b.line)));
+        definitions
+    }
+
     /// Join one search hit with its graph context.
     pub fn expand_hit(&self, result: &SearchResult) -> ExpandedHit {
         let location = Location::from_search_result(result);
@@ -348,7 +375,7 @@ impl JoinedIndex {
             }
             out.push(self.neighbor(node, relation));
         }
-        out.sort_by(|a, b| a.node_id.cmp(&b.node_id));
+        out.sort_by(|a, b| (&a.path, a.line, &a.node_id).cmp(&(&b.path, b.line, &b.node_id)));
         out
     }
 
@@ -484,7 +511,7 @@ pub async fn trace(
     include_entry_points: bool,
 ) -> Result<TraceProducts> {
     let req = SearchRequest {
-        query: query.to_string(),
+        path: Some(repo.to_path_buf()),
         max_results,
         ..SearchRequest::new(query)
     };
@@ -549,7 +576,15 @@ pub async fn trace_from_results(
         let Some(node) = graph.get_node(&node_id) else {
             continue;
         };
-        let report = graph.blast_radius(&node_id, depth);
+        let dependents = graph.dependents_with_depth(&node_id, depth).unwrap_or_default();
+        merge_node(&mut impacted, 0, node);
+        let mut direct_dependents = Vec::new();
+        for &(dependent, distance) in &dependents {
+            merge_node(&mut impacted, distance, dependent);
+            if distance == 1 {
+                direct_dependents.push(impacted_node(dependent, distance));
+            }
+        }
 
         seed_out.push(TraceSeed {
             origin,
@@ -557,22 +592,9 @@ pub async fn trace_from_results(
             node_id: node_id.clone(),
             name: node.name.clone(),
             kind: node.kind.to_string(),
-            direct_dependents: report
-                .as_ref()
-                .map(|r| nodes_at(graph, &r.direct_dependents, 1))
-                .unwrap_or_default(),
-            total_impacted: report.as_ref().map(|r| r.total_impacted_nodes).unwrap_or(0),
+            direct_dependents,
+            total_impacted: dependents.len(),
         });
-
-        // Impacted closure: the seed plus its transitive dependents.
-        merge_node(&mut impacted, 0, node);
-        if let Some(r) = &report {
-            for id in &r.transitive_dependents {
-                if let Some(n) = graph.get_node(id) {
-                    merge_node(&mut impacted, 1, n);
-                }
-            }
-        }
 
         // Dependency closure: BFS over outgoing non-containment edges.
         let mut frontier = vec![(node_id.clone(), 0usize)];
@@ -606,13 +628,6 @@ pub async fn trace_from_results(
         impacted,
         dependencies,
     })
-}
-
-fn nodes_at(graph: &ArchitectureGraph, ids: &[String], depth: usize) -> Vec<ImpactedNode> {
-    ids.iter()
-        .filter_map(|id| graph.get_node(id))
-        .map(|n| impacted_node(n, depth))
-        .collect()
 }
 
 fn impacted_node(node: &GraphNode, depth: usize) -> ImpactedNode {

@@ -17,7 +17,7 @@ use serde_json::{Map, Value};
 
 use crate::demongrep::{IndexProducts, SearchProducts, StatsProducts};
 use crate::model::{ModelEntry, ModelKind};
-use crate::unify::{ExpandedHit, TraceProducts};
+use crate::unify::{CallerDefinition, ExpandedHit, TraceProducts};
 use demongrep::SearchResult;
 
 /// Schema version of every `fila --format json` document.
@@ -306,6 +306,38 @@ pub fn expanded_search_text(hits: &[ExpandedHit], show_scores: bool) -> Result<(
 /// Build the trace JSON document (pure; no stdout).
 pub fn trace_json_value(products: &TraceProducts) -> Result<Value> {
     Ok(prepend_schema_version(serde_json::to_value(products)?))
+}
+
+pub fn callers_json_value(name: &str, definitions: &[CallerDefinition]) -> Result<Value> {
+    Ok(versioned([
+        ("name", Value::from(name)),
+        ("definitions", serde_json::to_value(definitions)?),
+    ]))
+}
+
+pub fn callers_json(name: &str, definitions: &[CallerDefinition]) -> Result<()> {
+    write_json(&callers_json_value(name, definitions)?)
+}
+
+pub fn callers_text(name: &str, definitions: &[CallerDefinition]) -> Result<()> {
+    let mut out = io::stdout().lock();
+    if definitions.is_empty() {
+        writeln!(out, "No function or method named `{name}` found.")?;
+    }
+    for def in definitions {
+        writeln!(out, "{}:{} {}", def.path, def.line, def.qualified_name)?;
+        if def.callers.is_empty() {
+            writeln!(out, "  (no direct callers found)")?;
+        }
+        for caller in &def.callers {
+            write!(out, "  {}", caller.path)?;
+            if let Some(line) = caller.line {
+                write!(out, ":{line}")?;
+            }
+            writeln!(out, " {}", caller.name)?;
+        }
+    }
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

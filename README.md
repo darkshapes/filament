@@ -33,7 +33,9 @@ cargo build --release
 
 `fila` standalone app will be in `/target/release` folder
 
-Download the embedding model (~24MB):
+To find direct callers, run `fila callers <name>` in a repository. This scans source files without a model or index.
+
+For semantic search, indexing and tracing, download the embedding model (~24MB):
 
 ```sh
 fila model download minilm-l6-q   # or any model from `fila model list`
@@ -45,7 +47,7 @@ Optionally, download the reranking model (~150MB):
 fila model download reranker-jina-turbo # default
 ```
 
-**Only the `fila model download` command connects online.** Commands will fail if models are not downloaded.
+**Only the `fila model download` command connects online.**
 
 Though its faster and more reliable to use `fila model`, the models can also be found here:
 
@@ -62,12 +64,13 @@ filament ultralight code analysis
 Usage: fila [OPTIONS] <COMMAND>
 
 Commands:
-  search  Search an indexed codebase using natural language
-  index   Build or update the semantic index for a repository
-  report  Repository report: structure, architecture graph, and index statistics
-  trace   Trace blast radius / dependencies using natural-language search
-  model   List, download, and inspect embedding/reranker models
-  help    Print this message or the help of the given subcommand(s)
+  search   Search an indexed codebase using natural language
+  callers  Find direct callers of a function or method by name
+  index    Build or update the semantic index for a repository
+  report   Repository report: structure, architecture graph, and index statistics
+  trace    Trace blast radius / dependencies using natural-language search
+  model    List, download, and inspect embedding/reranker models
+  help     Print this message or the help of the given subcommand(s)
 
 Options:
   -v, --verbose  Verbose diagnostic logging on stderr
@@ -75,6 +78,15 @@ Options:
   -h, --help     Print help
   -V, --version  Print version
 ```
+
+### Find direct callers
+
+```sh
+fila callers validatePassword
+fila callers process_batch --path brahm/fixtures/fixture_d_mixed --format json
+```
+
+Each result lists a definition followed by its direct callers, with declaration lines. Filament matches calls by name, preferring a unique definition in the same file. It skips ambiguous matches and can miss dynamic calls or confuse methods on different types.
 
 ## Components
 
