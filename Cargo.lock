@@ -406,9 +406,9 @@ dependencies = [
 name = "brahm"
 version = "0.1.0"
 dependencies = [
- "blake3",
  "chrono",
  "clap",
+ "fila-hash",
  "globset",
  "humansize",
  "petgraph",
@@ -1308,6 +1308,14 @@ dependencies = [
  "tokio",
  "tracing",
  "tracing-subscriber",
+]
+
+[[package]]
+name = "fila-hash"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "tempfile",
 ]
 
 [[package]]

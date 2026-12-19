@@ -1,0 +1,13 @@
+[package]
+name = "fila-hash"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.80"
+description = "Domain-separated BLAKE3 fingerprinting for the filament workspace"
+license = "MIT"
+
+[dependencies]
+blake3 = "1.5"
+
+[dev-dependencies]
+tempfile = "3.14"

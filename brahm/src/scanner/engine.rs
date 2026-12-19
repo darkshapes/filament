@@ -298,7 +298,7 @@ impl Scanner {
             modified_at,
             language,
             classification,
-            hash_blake3: None, // Will be populated by analysis engine (Milestone 05)
+            content_hash: None, // Will be populated by analysis engine (Milestone 05)
         })
     }
 }

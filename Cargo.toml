@@ -1,5 +1,5 @@
 [workspace]
-members = ["brahm", "dgrep", "fila-cli"]
+members = ["brahm", "dgrep", "fila-cli", "fila-hash"]
 resolver = "2"
 
 [profile.release]

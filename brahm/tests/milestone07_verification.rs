@@ -71,7 +71,7 @@ fn test_02_fixture_b_fullstack_project() {
         .iter()
         .find(|f| f.filename == ".env")
         .expect("fixture_b_fullstack/.env must be present in report.files; check that the file is committed (not gitignored) so CI can find it");
-    assert_eq!(env_entry.hash_blake3, None);
+    assert_eq!(env_entry.content_hash, None);
     assert!(is_sensitive_credential_file(&env_entry.filename));
 }
 

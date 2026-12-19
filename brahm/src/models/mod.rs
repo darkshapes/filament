@@ -103,7 +103,7 @@ pub struct FileEntry {
     pub language: Option<String>,
     pub classification: FileClassification,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub hash_blake3: Option<String>,
+    pub content_hash: Option<String>,
 }
 
 /// Metadata and statistics for a repository directory.

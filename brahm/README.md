@@ -45,7 +45,7 @@ Standalone compiles to the `target/release/` subfolder.
 
 - Rust Edition 2021, MSRV `1.80`
 - `tree-sitter 0.25`, `petgraph 0.8.3`
-- `blake3`
+- `fila-hash` (domain-separated BLAKE3 fingerprinting)
 - `clap 4.5` (`derive`), `serde` / `serde_json` / `toml`
 
 ## File Structure

@@ -6,23 +6,17 @@ use super::types::SymbolKind;
 
 /// Generate a deterministic, collision-resistant, 16-character hex identifier for a code symbol.
 ///
-/// Combines the relative file path, fully-qualified name, and symbol kind.
+/// Combines the relative file path, fully-qualified name, and symbol kind
+/// under the `fila:sym:v1:` domain via `fila-hash`.
 /// Ensures that running BRAHM repeatedly on the same codebase yields identical symbol IDs.
 pub fn generate_symbol_id(file_path: &Path, qualified_name: &str, kind: SymbolKind) -> String {
-    let mut hasher = blake3::Hasher::new();
-
-    // Normalize path separators to forward slashes for cross-platform reproducibility
+    // Normalize path separators to forward slashes for cross-platform reproducibility.
+    // These are relative source paths, so unlike `fila_hash::path_id` (canonical
+    // filesystem paths) unconditional normalization is safe: `\` never appears
+    // in a meaningful repo-relative path segment.
     let normalized_path = file_path.to_string_lossy().replace('\\', "/");
-
-    hasher.update(b"brahm:sym:v1:");
-    hasher.update(normalized_path.as_bytes());
-    hasher.update(b":");
-    hasher.update(qualified_name.as_bytes());
-    hasher.update(b":");
-    hasher.update(kind.as_str().as_bytes());
-
-    let hash = hasher.finalize();
-    let hex = hash.to_hex();
+    let payload = format!("{}:{}:{}", normalized_path, qualified_name, kind.as_str());
+    let hex = fila_hash::hash_bytes("fila:sym:v1:", payload.as_bytes());
     format!("sym_{}", &hex[..16])
 }
 

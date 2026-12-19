@@ -1,6 +1,6 @@
 # Plan: `fila-hash` — one fingerprinting scheme for the whole workspace
 
-Status: **proposed, not started**. No code has been changed.
+Status: **in progress** — Stages 1–2 complete (`fila-hash` crate created; brahm migrated to it).
 
 ## Goal
 
@@ -51,12 +51,22 @@ Domain tags:
 
 | # | Step | Lines | Done % |
 |---|------|-------|--------|
-| 1.1 | Add `fila-hash` to workspace `members` | `Cargo.toml:2` | 0% |
-| 1.2 | Create `fila-hash/Cargo.toml` with `blake3 = "1.5"` (same version brahm pins); no other deps | — | 0% |
-| 1.3 | Implement `hash_bytes`, `hash_file`, `path_id` per API above; `hash_file` uses the streaming loop from `brahm/src/analysis/hasher.rs:16-31` | — | 0% |
-| 1.4 | Tests in `fila-hash/tests/`: known vector, streaming-vs-oneshot equivalence (incl. multi-chunk file), domain separation (`fila:file:v1:x` ≠ `fila:chunk:v1:x` for same bytes), path normalization (Windows/Unix separators hash identically), determinism across repeated calls | — | 0% |
+| 1.1 | Add `fila-hash` to workspace `members` | `Cargo.toml:2` | 100% |
+| 1.2 | Create `fila-hash/Cargo.toml` with `blake3 = "1.5"` (same version brahm pins); no other deps | `fila-hash/Cargo.toml` | 100% |
+| 1.3 | Implement `hash_bytes`, `hash_file`, `path_id` per API above; `hash_file` uses the streaming loop from `brahm/src/analysis/hasher.rs:16-31` | `fila-hash/src/lib.rs` | 100% |
+| 1.4 | Tests in `fila-hash/tests/`: known vector, streaming-vs-oneshot equivalence (incl. multi-chunk file), domain separation (`fila:file:v1:x` ≠ `fila:chunk:v1:x` for same bytes), path normalization (Windows/Unix separators hash identically), determinism across repeated calls | `fila-hash/tests/integration.rs`, `fila-hash/src/lib.rs` (unit tests) | 100% |
 
-**Stage complete when:** `[ ]` `cargo test -p fila-hash` passes and `cargo build --workspace` succeeds.
+**Stage complete when:** `[x]` `cargo test -p fila-hash` passes (16 tests) and `cargo build --workspace` succeeds.
+
+Implementation notes:
+
+- Domain tag is fed to the hasher **once**, before the content stream; `hash_file` must not
+  re-prefix per 64 KB chunk (that would make multi-chunk files disagree with `hash_bytes`).
+- `path_id` normalizes `\` → `/` only on Windows; on Unix a backslash is a legal filename
+  character and is preserved (otherwise `src\a.rs` would collide with `src/a.rs`).
+- Known vector pinned: `hash_bytes("fila:file:v1:", b"abc")` =
+  `a1d41298f0e0f288bd20fe292805722fd2275633e4f49663df41a5c369451848`
+  (verified against an independent probe binary on blake3 1.8.7, the version in `Cargo.lock`).
 
 ---
 
@@ -64,14 +74,23 @@ Domain tags:
 
 | # | Step | Lines | Done % |
 |---|------|-------|--------|
-| 2.1 | Add `fila-hash` dependency | `brahm/Cargo.toml:19` (replace direct `blake3` dep) | 0% |
-| 2.2 | `compute_file_hash` → delegate to `fila_hash::hash_file("fila:file:v1:", path)`; keep the streaming skip/quota policy unchanged | `brahm/src/analysis/hasher.rs:16-31` | 0% |
-| 2.3 | `generate_symbol_id` → delegate to `fila_hash::hash_bytes`/`path_id` with `fila:sym:v1:`; keep `sym_` prefix + 16-char truncation and path normalization at the call site (or move normalization into `path_id` and drop the local `replace`) | `brahm/src/symbols/id.rs:11-27` | 0% |
-| 2.4 | Rename `FileEntry.hash_blake3` → `content_hash` so the field stops encoding the algorithm; update all writers/readers | `brahm/src/models/mod.rs:106`, `brahm/src/scanner/engine.rs:301`, `brahm/src/analysis/hasher.rs:65`, `brahm/src/reporting/markdown.rs:188`, plus any report/CLI consumers | 0% |
-| 2.5 | Update user-facing docs that name BLAKE3 explicitly (README "BLAKE3 attestation" wording stays accurate since BLAKE3 remains the algorithm; verify report footer text) | `brahm/README.md:5,9,16,17`, `brahm/src/reporting/markdown.rs:188` | 0% |
-| 2.6 | Update brahm tests for the new field name and the `fila:file:v1:` prefix (hash value changes vs. today's raw BLAKE3 — known vectors must be re-recorded; no persisted brahm data is affected) | `brahm/src/analysis/hasher.rs:89-126`, `brahm/src/symbols/id.rs:33-61` | 0% |
+| 2.1 | Add `fila-hash` dependency | `brahm/Cargo.toml:19` (replaced direct `blake3` dep) | 100% |
+| 2.2 | `compute_file_hash` → delegate to `fila_hash::hash_file("fila:file:v1:", path)`; keep the streaming skip/quota policy unchanged | `brahm/src/analysis/hasher.rs` | 100% |
+| 2.3 | `generate_symbol_id` → delegate to `fila_hash::hash_bytes` with `fila:sym:v1:`; kept `sym_` prefix + 16-char truncation and the local `\`→`/` normalization at the call site (relative source paths, so unconditional normalization is safe here — unlike `path_id`) | `brahm/src/symbols/id.rs` | 100% |
+| 2.4 | Rename `FileEntry.hash_blake3` → `content_hash` so the field stops encoding the algorithm; updated all writers/readers | `brahm/src/models/mod.rs`, `brahm/src/scanner/engine.rs`, `brahm/src/analysis/hasher.rs`, `brahm/tests/milestone05_analysis.rs`, `brahm/tests/milestone07_verification.rs` | 100% |
+| 2.5 | Update user-facing docs that name BLAKE3 explicitly (BLAKE3 remains the algorithm, so "BLAKE3 attestation" wording and report footer stay accurate; README dependency list now names `fila-hash`) | `brahm/README.md:48` | 100% |
+| 2.6 | Update brahm tests for the new field name (hash values change vs. raw BLAKE3 / old `brahm:sym:v1:` domain; no persisted brahm data is affected, no vectors needed re-recording — tests assert determinism/length, not values) | `brahm/src/analysis/hasher.rs`, `brahm/src/symbols/id.rs` | 100% |
 
-**Stage complete when:** `[ ]` `cargo test -p brahm` passes; `brahm scan` on a fixture repo produces reports with `content_hash` populated.
+**Stage complete when:** `[x]` `cargo test -p brahm` passes (all suites); `brahm scan` on `fixtures/fixture_a_react` produces a JSON report with `content_hash` populated (7/7 files, 64-char hex, no stale `hash_blake3` key).
+
+Implementation notes:
+
+- Symbol IDs change value: old scheme was `blake3("brahm:sym:v1:" ‖ path ‖ ":" ‖ name ‖ ":" ‖ kind)`
+  via separate updates; new scheme is `hash_bytes("fila:sym:v1:", "path:name:kind")`. The digest
+  input is byte-identical except the domain tag, so IDs are stable within the new scheme.
+- `generate_symbol_id` keeps its local separator normalization rather than using `path_id`:
+  symbol paths are relative source paths (never canonicalized), and `path_id`'s Windows-only
+  normalization would break the existing cross-platform test on non-Windows hosts.
 
 ---
 

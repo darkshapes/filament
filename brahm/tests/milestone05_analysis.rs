@@ -92,12 +92,12 @@ fn test_end_to_end_repository_analysis() {
         .iter()
         .find(|f| f.filename == "main.rs")
         .unwrap();
-    assert!(main_rs.hash_blake3.is_some());
-    assert_eq!(main_rs.hash_blake3.as_ref().unwrap().len(), 64);
+    assert!(main_rs.content_hash.is_some());
+    assert_eq!(main_rs.content_hash.as_ref().unwrap().len(), 64);
 
     // Sensitive file protection: .env MUST NOT have a hash
     let env_file = report.files.iter().find(|f| f.filename == ".env").unwrap();
-    assert_eq!(env_file.hash_blake3, None);
+    assert_eq!(env_file.content_hash, None);
 
     // Scan metadata verification
     assert!(report.scan_metadata.duration_ms < 5000);
