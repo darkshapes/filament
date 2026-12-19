@@ -107,7 +107,7 @@ impl BatchEmbedder {
             println!(
                 "   Batch {}/{}: chunks {}-{}",
                 batch_idx + 1,
-                (total + self.batch_size - 1) / self.batch_size,
+                total.div_ceil(self.batch_size),
                 batch_start + 1,
                 batch_end
             );
@@ -122,7 +122,7 @@ impl BatchEmbedder {
             let embeddings = self.embedder.lock().unwrap().embed_batch(texts)?;
 
             // Combine chunks with embeddings
-            for (chunk, embedding) in chunk_batch.iter().zip(embeddings.into_iter()) {
+            for (chunk, embedding) in chunk_batch.iter().zip(embeddings) {
                 embedded_chunks.push(EmbeddedChunk::new(chunk.clone(), embedding));
             }
         }

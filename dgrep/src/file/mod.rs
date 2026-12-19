@@ -233,7 +233,7 @@ mod tests {
         fs::write(dir.path().join("test.txt"), "hello world").unwrap();
 
         // Create binary file
-        fs::write(dir.path().join("test.bin"), &[0u8, 1, 2, 3, 255]).unwrap();
+        fs::write(dir.path().join("test.bin"), [0u8, 1, 2, 3, 255]).unwrap();
 
         let walker = FileWalker::new(dir.path());
         let (files, stats) = walker.walk().unwrap();

@@ -18,10 +18,12 @@ path = "src/lib.rs"
 [[bin]]
 name = "demongrep"
 path = "src/main.rs"
+required-features = ["bin"]
 
 [dependencies]
 # CLI & I/O
-clap = { version = "4.5", features = ["derive", "cargo"] }
+# Only the `bin` target uses this; optional so the lib build never pulls it in
+clap = { version = "4.5", features = ["derive", "cargo"], optional = true }
 tokio = { version = "1.40", features = ["full"] }
 anyhow = "1.0"
 thiserror = "1.0"
@@ -71,7 +73,8 @@ dashmap = "6.1"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# Only the `bin` target uses this; optional so the lib build never pulls it in
+tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
 sha2 = "0.10"
 uuid = { version = "1.11", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
@@ -103,6 +106,9 @@ pretty_assertions = "1.4"
 # harness = false
 [features]
 default = []
+# `bin` gates the [[bin]] target; clap is optional so the lib build never
+# pulls it in.
+bin = ["dep:clap", "dep:tracing-subscriber"]
 server = ["dep:axum", "dep:tower", "dep:tower-http", "dep:notify", "dep:notify-debouncer-full"]
 mcp = ["dep:rmcp", "dep:schemars"]
 full = ["server", "mcp"]

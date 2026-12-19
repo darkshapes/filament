@@ -1,3 +1,4 @@
+#![allow(dead_code)] // shared module: not every test binary uses every accessor
 //! Shared hermetic test setup (Stage 3.2): tests that touch dgrep state or the
 //! embedding cache must run inside [`isolate`], which redirects every filesystem
 //! location those calls can reach:

@@ -15,6 +15,9 @@ pub use neural::NeuralReranker;
 /// Default RRF k parameter (per osgrep reference)
 pub const DEFAULT_RRF_K: f32 = 20.0;
 
+/// Per-chunk fusion state: RRF score, original scores, 1-indexed ranks
+type ScoreEntry = (f32, Option<f32>, Option<f32>, Option<usize>, Option<usize>);
+
 /// Fused search result combining vector and FTS scores
 #[derive(Debug, Clone)]
 pub struct FusedResult {
@@ -45,8 +48,7 @@ pub fn rrf_fusion(
     k: f32,
 ) -> Vec<FusedResult> {
     // Maps chunk_id -> (rrf_score, vector_score, fts_score, vector_rank, fts_rank)
-    let mut scores: HashMap<u32, (f32, Option<f32>, Option<f32>, Option<usize>, Option<usize>)> =
-        HashMap::new();
+    let mut scores: HashMap<u32, ScoreEntry> = HashMap::new();
 
     // Process vector results
     for (rank, result) in vector_results.iter().enumerate() {

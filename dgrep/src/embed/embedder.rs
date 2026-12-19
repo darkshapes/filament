@@ -2,14 +2,16 @@ use crate::info_print;
 use anyhow::{anyhow, Result};
 use fastembed::{EmbeddingModel as FastEmbedModel, InitOptions, TextEmbedding};
 use ort::ep::CPU as CPUExecutionProvider;
+use std::str::FromStr;
 
 /// Available embedding models
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ModelType {
     // === MiniLM Family ===
     /// All-MiniLM-L6-v2 - 384 dimensions, fast and efficient
     AllMiniLML6V2,
     /// Quantized All-MiniLM-L6-v2 - 384 dimensions, faster
+    #[default]
     AllMiniLML6V2Q,
     /// All-MiniLM-L12-v2 - 384 dimensions, better quality than L6
     AllMiniLML12V2,
@@ -52,7 +54,7 @@ pub enum ModelType {
 pub const PREFIX_VERSION: u64 = 1;
 
 impl ModelType {
-    pub fn to_fastembed_model(&self) -> FastEmbedModel {
+    pub fn to_fastembed_model(self) -> FastEmbedModel {
         match self {
             // MiniLM Family
             Self::AllMiniLML6V2 => FastEmbedModel::AllMiniLML6V2,
@@ -213,7 +215,7 @@ impl ModelType {
     }
 
     /// Parse model from string (for CLI)
-    pub fn from_str(s: &str) -> Option<Self> {
+    pub fn parse(s: &str) -> Option<Self> {
         match s.to_lowercase().as_str() {
             "minilm-l6" | "allminiml6v2" => Some(Self::AllMiniLML6V2),
             "minilm-l6-q" | "allminiml6v2q" => Some(Self::AllMiniLML6V2Q),
@@ -236,10 +238,12 @@ impl ModelType {
     }
 }
 
-impl Default for ModelType {
-    fn default() -> Self {
-        // Use quantized MiniLM-L6 as default - fastest with best accuracy on benchmarks
-        Self::AllMiniLML6V2Q
+impl FromStr for ModelType {
+    type Err = ();
+
+    fn from_str(s: &str) -> std::result::Result<Self, Self::Err> {
+        // Default is quantized MiniLM-L6: fastest with best accuracy on benchmarks
+        Self::parse(s).ok_or(())
     }
 }
 
@@ -418,10 +422,10 @@ mod tests {
 
     #[test]
     fn test_from_str() {
-        assert_eq!(ModelType::from_str("bge-small"), Some(ModelType::BGESmallENV15));
-        assert_eq!(ModelType::from_str("jina-code"), Some(ModelType::JinaEmbeddingsV2BaseCode));
-        assert_eq!(ModelType::from_str("minilm-l6-q"), Some(ModelType::AllMiniLML6V2Q));
-        assert_eq!(ModelType::from_str("unknown"), None);
+        assert_eq!(ModelType::parse("bge-small"), Some(ModelType::BGESmallENV15));
+        assert_eq!(ModelType::parse("jina-code"), Some(ModelType::JinaEmbeddingsV2BaseCode));
+        assert_eq!(ModelType::parse("minilm-l6-q"), Some(ModelType::AllMiniLML6V2Q));
+        assert_eq!(ModelType::parse("unknown"), None);
     }
 
     #[test]

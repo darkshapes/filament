@@ -4,7 +4,7 @@
 //! databases, eliminating code duplication across search, server, MCP, and index modules.
 
 use anyhow::{anyhow, Result};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use crate::embed::ModelType;
 use crate::index::get_search_db_paths;
@@ -229,7 +229,7 @@ impl DatabaseManager {
     }
 
     /// Read metadata from a database
-    fn read_metadata(db_path: &PathBuf) -> Option<(ModelType, usize)> {
+    fn read_metadata(db_path: &Path) -> Option<(ModelType, usize)> {
         let metadata_path = db_path.join("metadata.json");
 
         if !metadata_path.exists() {
@@ -249,7 +249,7 @@ impl DatabaseManager {
             .and_then(|v| v.as_u64())
             .unwrap_or(384) as usize;
 
-        let model_type = ModelType::from_str(model_name).unwrap_or_default();
+        let model_type = ModelType::parse(model_name).unwrap_or_default();
 
         Some((model_type, dimensions))
     }

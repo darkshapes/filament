@@ -50,22 +50,23 @@ Let's have pride in what we make together!
 
 high
 
-- brahm binary and dgrep binary should not publish alongside `fila`
+- ~~brahm binary and dgrep binary should not publish alongside `fila`~~ (done: both binaries are gated behind the `bin` feature)
 - switch DefaultHasher to SHA-256 truncated to u64, invalidates existing global stores once - Stable store hashing (Stage 7.3 follow-up).
-- trim brahm- reports, fixtures, docker
-- trim dgrep- benchmarks, examples, mcp, insecure http server thing, `RUST_LOG` ?
+- trim brahm- reports, fixtures, docker, clap? cli?
+- trim dgrep- benchmarks, examples, mcp, insecure http server thing, `RUST_LOG` ? clap? cli?
 - Finish renaming`demongrep` to `dgrep`
-- collapse --expand into fila search, use --narrow to reduce hit count
+- collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
 - Move configuration/environment options to ~/.config/fila/filament.toml
 - merge deps into fila-core where possible
 - agent SKILL.md file instruct `fila` command usage
+- switch fastembed to rustic-ai/uni-xervo/ for gpu support and modern models
 - review anvil methodology for ideas
 
 low
 1 - collapse --watch update server launch at index/search time? auto shutdown after 15 min?
 2 - tree sitter expansion: go, java, c#, php, ruby,swift, kotlin
 3 - color search results, html server highlighting?
-4 - parallelize embedding, `rayon`, thread pool, batching `DEMONGREP_BATCH_SIZE, gpu support, mem and cpu monitoring
+4 - parallelize embedding, `rayon`, thread pool, batching `DEMONGREP_BATCH_SIZE,
 5 - database self maintenance, vector re-indexing, drop orphan chunks
 
 ### Random Dev Notes
@@ -74,6 +75,13 @@ rm -rf target
 rm ~/.local/bin/fila
 cargo build --workspace --release
 ln target/release/fila ~/.local/bin/fila
+
+`fila` is the only executable that ships. The `brahm` and `demongrep` binaries
+are gated behind their `bin` features (off by default), so the workspace build
+emits only `fila`. To build a standalone dev binary:
+
+cargo build -p brahm --features brahm/bin --release
+cargo build -p demongrep --features demongrep/bin --release
 
 Does enriched indexing (2.4) invalidate existing dgrep indexes? (Likely yes — needs an
 index version bump; confirm `PREFIX_VERSION`-style mechanism in `dgrep/src/embed`.)

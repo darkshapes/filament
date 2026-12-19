@@ -172,7 +172,7 @@ fn benchmark_model(model_type: ModelType, chunks: &[Chunk]) -> Result<BenchmarkR
             "   {} \"{}\" -> {} (score: {:.3})",
             if is_correct { "✔" } else { "⛌" },
             &query[..query.len().min(30)],
-            best_chunk.path.split('/').last().unwrap_or(&best_chunk.path),
+            best_chunk.path.split('/').next_back().unwrap_or(&best_chunk.path),
             best_score
         );
     }

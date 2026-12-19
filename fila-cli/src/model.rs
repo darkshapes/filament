@@ -73,7 +73,7 @@ impl ModelKind {
         if name == "reranker-jina-turbo" {
             return Some(Self::Reranker(RerankerModel::JINARerankerV1TurboEn));
         }
-        demongrep::embed::ModelType::from_str(name).map(Self::Embed)
+        demongrep::embed::ModelType::parse(name).map(Self::Embed)
     }
 
     /// Every model `fila model` manages, in display order.

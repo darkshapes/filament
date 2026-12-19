@@ -35,7 +35,7 @@ impl ModelChoice<'_> {
     pub fn resolve(&self) -> Result<Option<ModelType>> {
         match self.requested {
             None => Ok(None),
-            Some(name) => ModelType::from_str(name).map(Some).ok_or_else(|| {
+            Some(name) => ModelType::parse(name).map(Some).ok_or_else(|| {
                 anyhow!("unknown model '{}'; run `fila search --help` for available models", name)
             }),
         }
@@ -485,7 +485,7 @@ fn resolve_index_model(db_path: &Path, override_model: Option<ModelType>) -> Res
                 json.get("model_short_name").and_then(|v| v.as_str()),
                 json.get("dimensions").and_then(|v| v.as_u64()),
             ) {
-                if let Some(model) = ModelType::from_str(name) {
+                if let Some(model) = ModelType::parse(name) {
                     return Ok((model, dims as usize));
                 }
                 tracing::warn!("unknown model '{}' in index metadata; using default", name);

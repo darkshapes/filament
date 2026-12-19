@@ -1,13 +1,12 @@
-/// Comprehensive demo showing the complete demongrep workflow:
-///
-/// 1. File discovery (Phase 1)
-/// 2. Semantic chunking (Phase 2)
-/// 3. Embedding generation (Phase 3)
-/// 4. Vector storage (Phase 4)
-/// 5. Search and retrieval
-///
-/// Run with: cargo run --example vectordb_demo
-
+//! Comprehensive demo showing the complete demongrep workflow:
+//!
+//! 1. File discovery (Phase 1)
+//! 2. Semantic chunking (Phase 2)
+//! 3. Embedding generation (Phase 3)
+//! 4. Vector storage (Phase 4)
+//! 5. Search and retrieval
+//!
+//! Run with: cargo run --example vectordb_demo
 use anyhow::Result;
 use colored::Colorize;
 use demongrep::{
@@ -25,11 +24,6 @@ fn print_section(title: &str) {
 
 #[tokio::main]
 async fn main() -> Result<()> {
-    // Initialize tracing
-    tracing_subscriber::fmt()
-        .with_env_filter("demongrep=info")
-        .init();
-
     print_section(" Demongrep Vector Store Demo");
 
     // Configuration

@@ -1,7 +1,7 @@
 use anyhow::Result;
 use colored::Colorize;
 use serde::Serialize;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::cache::FileMetaStore;
@@ -50,7 +50,7 @@ struct JsonTiming {
 
 
 /// Read model metadata from database
-fn read_metadata(db_path: &PathBuf) -> Option<(String, usize)> {
+fn read_metadata(db_path: &Path) -> Option<(String, usize)> {
     let metadata_path = db_path.join("metadata.json");
     if let Ok(content) = std::fs::read_to_string(&metadata_path) {
         if let Ok(json) = serde_json::from_str::<serde_json::Value>(&content) {
@@ -63,7 +63,7 @@ fn read_metadata(db_path: &PathBuf) -> Option<(String, usize)> {
 }
 
 /// Read the prefix scheme version from database metadata (0 if absent)
-fn read_prefix_version(db_path: &PathBuf) -> u64 {
+fn read_prefix_version(db_path: &Path) -> u64 {
     std::fs::read_to_string(db_path.join("metadata.json"))
         .ok()
         .and_then(|c| serde_json::from_str::<serde_json::Value>(&c).ok())
@@ -121,7 +121,7 @@ pub async fn search(
     let (model_type, dimensions) = if let Some(override_model) = model_override {
         (override_model, override_model.dimensions())
     } else if let Some((model_name, dims)) = read_metadata(&db_paths[0]) {
-        if let Some(mt) = ModelType::from_str(&model_name) {
+        if let Some(mt) = ModelType::parse(&model_name) {
             (mt, dims)
         } else {
             eprintln!("{}", "⟁  Unknown model in metadata, using default".yellow());
@@ -399,7 +399,7 @@ pub async fn search(
 }
 
 /// Sync database by re-indexing changed files
-fn sync_database(db_path: &PathBuf, model_type: ModelType) -> Result<()> {
+fn sync_database(db_path: &Path, model_type: ModelType) -> Result<()> {
     let project_path = db_path.parent().unwrap_or(std::path::Path::new("."));
 
     // Load file metadata store

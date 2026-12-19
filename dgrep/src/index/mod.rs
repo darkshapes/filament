@@ -495,7 +495,7 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
 
     for (i, chunk) in embedded_chunks.iter().enumerate() {
         let path = PathBuf::from(&chunk.chunk.path);
-        file_chunks.entry(path).or_insert_with(Vec::new).push(chunk_ids[i]);
+        file_chunks.entry(path).or_default().push(chunk_ids[i]);
     }
 
     // Update metadata for changed files
@@ -506,7 +506,7 @@ pub async fn index(path: Option<PathBuf>, dry_run: bool, _force: bool, global: b
 
     // Remove metadata for deleted files
     for (path, _) in &files_to_delete {
-        store.remove_file_metadata(&path)?;
+        store.remove_file_metadata(path)?;
     }
 
     // Save database metadata

@@ -10,9 +10,9 @@ mod dedup;
 mod extractor;
 mod semantic;
 
-pub use semantic::SemanticChunker;
-pub use parser::{CodeParser, ParsedCode};
 pub use grammar::{GrammarManager, GrammarStats};
+pub use parser::{CodeParser, ParsedCode};
+pub use semantic::SemanticChunker;
 
 /// Default number of context lines before/after a chunk
 pub const DEFAULT_CONTEXT_LINES: usize = 3;
@@ -119,15 +119,20 @@ impl Chunk {
     /// Extracts strings from common patterns like "string", 'string', `string`
     pub fn extract_string_literals(content: &str) -> Vec<String> {
         let mut literals = Vec::new();
-        let mut chars = content.chars().peekable();
-        
-        while let Some(ch) = chars.next() {
+        let chars: Vec<char> = content.chars().collect();
+        let mut i = 0;
+
+        while i < chars.len() {
+            let ch = chars[i];
+            i += 1;
             if ch == '"' || ch == '\'' || ch == '`' {
                 let quote = ch;
                 let mut literal = String::new();
                 let mut escaped = false;
-                
-                while let Some(ch) = chars.next() {
+
+                while i < chars.len() {
+                    let ch = chars[i];
+                    i += 1;
                     if escaped {
                         escaped = false;
                         literal.push(ch);
