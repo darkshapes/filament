@@ -205,3 +205,29 @@ fn helpers_respect_block_scope_and_recursive_references() {
     )]);
     assert_eq!(edges, ["run => app.js:used"]);
 }
+
+#[test]
+fn member_calls_still_find_class_methods() {
+    let edges = calls(&[(
+        "client.ts",
+        TypeScript,
+        "class Client { open() {} run() { this.open() } }",
+    )]);
+    assert_eq!(edges, ["run -> client.ts:open"]);
+}
+
+#[test]
+fn callbacks_in_nested_options_belong_to_the_enclosing_caller() {
+    let edges = calls(&[(
+        "app.ts",
+        TypeScript,
+        r#"
+        function validate() {}
+        function equal(value: string) { return value === "" }
+        function decode() { flatMap(() => attempt({ try: () => validate() })) }
+        function form() { useForm({ validation: { folders: xs => xs.some(x => equal(x)) } }) }
+        function idle() { const options = { try: () => validate() } }
+    "#,
+    )]);
+    assert_eq!(edges, ["decode ~> app.ts:validate", "form ~> app.ts:equal"]);
+}

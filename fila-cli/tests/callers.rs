@@ -97,3 +97,31 @@ fn nested_callers_have_a_distinct_relation_and_label() {
     );
     assert!(callers(repo.path(), &["target"]).contains("outer (via nested function)"));
 }
+
+#[test]
+fn member_calls_need_an_imported_namespace_to_match_a_free_function() {
+    let _iso = hermetic::isolate();
+    let repo = tempfile::tempdir().unwrap();
+    std::fs::write(repo.path().join("api.ts"), "export function serve() {}").unwrap();
+    std::fs::write(repo.path().join("other.ts"), "export const port = 3000").unwrap();
+    std::fs::write(
+        repo.path().join("app.ts"),
+        r#"import * as api from "./api";
+           import * as other from "./other";
+           import { serve } from "./api";
+           function direct() { serve() }
+           function qualified() { api.serve() }
+           function unrelated(server: Server) { server.serve() }
+           function differentModule() { other.serve() }"#,
+    )
+    .unwrap();
+    let out = callers(repo.path(), &["serve", "--format", "json"]);
+    let doc: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let names: Vec<_> = doc["definitions"][0]["callers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|n| n["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(names, ["direct", "qualified"]);
+}

@@ -91,12 +91,12 @@ Each result lists a definition and its callers with declaration lines. In JavaSc
 | Text label | JSON relation | Example |
 | --- | --- | --- |
 | No label | `called_by` | The function calls `save()` directly. |
-| `(via callback)` | `called_by_via_callback` | An inline callback such as `onClick={() => save()}` contains the call. |
+| `(via callback)` | `called_by_via_callback` | An inline callback such as `onClick={() => save()}` or `run({ onDone: () => save() })` contains the call. |
 | `(via nested function)` | `called_by_via_nested` | A local helper referenced by the function or a method on an object it creates contains the call. |
 
 Each caller appears once. Direct calls take priority, followed by inline callbacks. These links show where the code lives. They do not guarantee that a helper or callback runs.
 
-Filament matches by name. In JS/TS files with static import bindings, a bare call like `save()` only matches a function in another file if `save` is imported. Aliases, dynamic calls and methods on different types can still produce missing or incorrect matches.
+Filament matches by name. In JS/TS files with static import bindings, a bare call like `save()` only matches a function in another file if `save` is imported. A call like `api.save()` looks for a method unless `api` is a namespace import (`import * as api from "./api"`). In that case, Filament looks for a directly exported function in the resolved module. Renamed imports, re-exports, dynamic calls and methods on different types can still produce missing or incorrect matches.
 
 ## Components
 

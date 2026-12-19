@@ -84,7 +84,11 @@ fn extract_import_statement(
                     }
                     "namespace_import" => {
                         kind = ImportKind::Wildcard;
-                        if let Some(alias_node) = clause_child.child_by_field_name("alias") {
+                        let mut cursor = clause_child.walk();
+                        let alias = clause_child
+                            .named_children(&mut cursor)
+                            .find(|child| child.kind() == "identifier");
+                        if let Some(alias_node) = alias {
                             specifiers.push(ImportSpecifier::with_alias(
                                 "*",
                                 parsed.node_text(&alias_node).trim(),

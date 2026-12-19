@@ -10,7 +10,7 @@ use super::types::{EdgeKind, GraphEdge, GraphNode, NodeKind};
 use crate::dependencies::{DependencyAnalysisResult, ImportKind};
 use crate::parser::{ParsedSource, SupportedLanguage};
 use crate::structure::analyzer::ApplicationStructureResult;
-use crate::symbols::types::{Symbol, SymbolKind};
+use crate::symbols::types::{Symbol, SymbolKind, Visibility};
 use crate::symbols::SymbolIndex;
 
 /// Builder responsible for converting static analysis findings into an interconnected architecture graph.
@@ -225,7 +225,18 @@ impl GraphBuilder {
         // declarations in the same file over matches elsewhere in the repo.
         let global = unique_callables(symbol_index.iter());
         let mut imports: HashMap<&Path, HashSet<&str>> = HashMap::new();
+        let mut namespaces = HashMap::new();
         for import in &dependency_results.imports {
+            if import.kind == ImportKind::Wildcard {
+                for spec in &import.specifiers {
+                    if spec.name == "*" {
+                        namespaces.insert(
+                            (import.source_file.as_path(), spec.local_name()),
+                            import.resolved_target.as_deref(),
+                        );
+                    }
+                }
+            }
             if matches!(
                 import.kind,
                 ImportKind::Named | ImportKind::Default | ImportKind::Wildcard
@@ -307,20 +318,38 @@ impl GraphBuilder {
                 let mut cursor = node.walk();
                 stack.extend(node.named_children(&mut cursor).map(|child| (child, owner)));
 
-                let (Some((caller, kind)), Some(name)) = (owner, call_target_name(node, parsed))
-                else {
+                let (Some((caller, kind)), Some(target)) = (owner, call_target(node)) else {
                     continue;
                 };
-                let bare = js
-                    && node
-                        .child_by_field_name("function")
-                        .is_some_and(|f| f.kind() == "identifier");
+                let Some(name) = callable_identifier(target, parsed) else {
+                    continue;
+                };
+                let bare = js && target.kind() == "identifier";
                 if bare && helpers.lookup(name, node).is_some() {
                     continue;
                 }
-                let Some(&Some(callee)) = local.get(name).or_else(|| global.get(name)) else {
-                    continue;
+                let by_name = || {
+                    local
+                        .get(name)
+                        .or_else(|| global.get(name))
+                        .copied()
+                        .flatten()
                 };
+                let callee = if js && target.kind() == "member_expression" {
+                    // Only a module namespace can identify a free function by property name.
+                    let namespace = target
+                        .child_by_field_name("object")
+                        .filter(|obj| obj.kind() == "identifier")
+                        .and_then(|obj| namespaces.get(&(path, parsed.node_text(&obj))));
+                    match namespace {
+                        Some(Some(module)) => exported_function(symbol_index, module, name),
+                        Some(None) => None,
+                        None => by_name().filter(|sym| sym.kind == SymbolKind::Method),
+                    }
+                } else {
+                    by_name()
+                };
+                let Some(callee) = callee else { continue };
                 // In ES modules, a bare call to a local binding (e.g. a React setter)
                 // must not match a same-named function in an unrelated module.
                 if bare
@@ -433,7 +462,9 @@ fn is_inline_callback(mut node: Node<'_>) -> bool {
     while let Some(parent) = node.parent() {
         match parent.kind() {
             "arguments" | "jsx_expression" => return true,
-            "parenthesized_expression"
+            "pair" if parent.child_by_field_name("value") == Some(node) => node = parent,
+            "object"
+            | "parenthesized_expression"
             | "as_expression"
             | "satisfies_expression"
             | "type_assertion"
@@ -462,18 +493,26 @@ fn unique_callables<'a>(
     names
 }
 
-fn call_target_name<'a>(node: Node<'_>, parsed: &'a ParsedSource) -> Option<&'a str> {
-    match node.kind() {
-        "call_expression" | "call" => {
-            let function = node.child_by_field_name("function")?;
-            callable_identifier(function, parsed)
-        }
-        "method_invocation" => {
-            let name = node.child_by_field_name("name")?;
-            callable_identifier(name, parsed)
-        }
-        _ => None,
+fn exported_function<'a>(index: &'a SymbolIndex, module: &Path, name: &str) -> Option<&'a Symbol> {
+    let mut matches = index.get_by_name(name).into_iter().filter(|sym| {
+        sym.file_path == module
+            && sym.kind == SymbolKind::Function
+            && sym.visibility == Visibility::Public
+    });
+    let first = matches.next()?;
+    matches.next().is_none().then_some(first)
+}
+
+fn call_target(node: Node<'_>) -> Option<Node<'_>> {
+    let mut target = match node.kind() {
+        "call_expression" | "call" => node.child_by_field_name("function")?,
+        "method_invocation" => node.child_by_field_name("name")?,
+        _ => return None,
+    };
+    while target.kind() == "parenthesized_expression" {
+        target = target.named_child(0)?;
     }
+    Some(target)
 }
 
 fn callable_identifier<'a>(node: Node<'_>, parsed: &'a ParsedSource) -> Option<&'a str> {
