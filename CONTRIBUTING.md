@@ -48,17 +48,22 @@ Let's have pride in what we make together!
 
 ### TODO
 
+> [!IMPORTANT]
+>
+> It is safe to assume current usage of this software is zero. Resultingly, Breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
+
 high
 
 - ~~brahm binary and dgrep binary should not publish alongside `fila`~~ (done: both binaries are gated behind the `bin` feature)
-- switch DefaultHasher to SHA-256 truncated to u64, invalidates existing global stores once - Stable store hashing (Stage 7.3 follow-up).
+- consolidate all file fingerprint hash to BLAKE3 standard used in `brahm` through new `fila-hash` crate
+- Deduplicate reindex logic (`FileMetaStore::check_file` vs `VectorStore::check_file_needs_reindex`)
 - trim brahm- reports, fixtures, docker, clap? cli?
 - trim dgrep- benchmarks, examples, mcp, insecure http server thing, `RUST_LOG` ? clap? cli?
-- Finish renaming`demongrep` to `dgrep`
-- collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
-- Move configuration/environment options to ~/.config/fila/filament.toml
 - merge deps into fila-core where possible
 - agent SKILL.md file instruct `fila` command usage
+- collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
+- Move configuration/environment options to ~/.config/fila/filament.toml
+- Finish renaming`demongrep` to `dgrep`
 - switch fastembed to rustic-ai/uni-xervo/ for gpu support and modern models
 - review anvil methodology for ideas
 
@@ -71,10 +76,14 @@ low
 
 ### Random Dev Notes
 
-rm -rf target
-rm ~/.local/bin/fila
-cargo build --workspace --release
+Rebuild binary:
+
+```sh
+rm -rf target && \
+rm ~/.local/bin/fila && \
+cargo build --workspace --release && \mess
 ln target/release/fila ~/.local/bin/fila
+```
 
 `fila` is the only executable that ships. The `brahm` and `demongrep` binaries
 are gated behind their `bin` features (off by default), so the workspace build
