@@ -16,8 +16,9 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
+use toml_edit::{DocumentMut, Item, Table};
 
 pub use brahm::config::{BrahmConfig, ExclusionConfig, ScannerConfig};
 
@@ -168,12 +169,30 @@ fn default_rrf_k() -> f32 {
     20.0
 }
 
-/// Generates a default `fila.toml` configuration at `target`.
+/// Outcome of [`init_default`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InitOutcome {
+    /// A complete default `fila.toml` was written.
+    Created,
+    /// An existing file was completed with only the missing keys.
+    Merged,
+    /// An existing file was fully regenerated (`--force`).
+    Regenerated,
+}
+
+/// Generates or completes a `fila.toml` configuration at `target`.
 ///
 /// `target` may be a directory (config is written as `fila.toml` inside it,
-/// creating the directory if needed) or a path to a `.toml` file. Fails if the
-/// file already exists unless `force` is set. Returns the written file path.
-pub fn init_default(target: &Path, force: bool) -> Result<PathBuf> {
+/// creating the directory if needed) or a path to a `.toml` file.
+///
+/// - No file: writes a complete default `fila.toml`.
+/// - File exists, no `force`: idempotent merge — missing sections and keys
+///   are appended from the defaults; existing values, comments, and ordering
+///   are preserved. A file that parses but fails validation is a hard error.
+/// - File exists, `force`: the file is fully regenerated from defaults.
+///
+/// Returns the written file path and what happened to it.
+pub fn init_default(target: &Path, force: bool) -> Result<(PathBuf, InitOutcome)> {
     let target_file: PathBuf = if target.is_dir() {
         target.join(CONFIG_FILENAME)
     } else if target.extension().is_some_and(|ext| ext == "toml") {
@@ -186,14 +205,66 @@ pub fn init_default(target: &Path, force: bool) -> Result<PathBuf> {
     };
 
     if target_file.exists() && !force {
-        bail!(
-            "configuration file '{}' already exists; pass --force to overwrite",
-            target_file.display()
-        );
+        merge_missing_keys(&target_file)?;
+        return Ok((target_file, InitOutcome::Merged));
     }
 
+    let outcome = if target_file.exists() {
+        InitOutcome::Regenerated
+    } else {
+        InitOutcome::Created
+    };
     FilaConfig::default().save_to_path(&target_file)?;
-    Ok(target_file)
+    Ok((target_file, outcome))
+}
+
+/// Appends every default section/key the file does not carry, via
+/// `toml_edit` so comments, ordering, and existing values survive untouched.
+fn merge_missing_keys(path: &Path) -> Result<()> {
+    let content = fs::read_to_string(path)
+        .with_context(|| format!("could not read config '{}'", path.display()))?;
+    let mut doc: DocumentMut = content
+        .parse()
+        .with_context(|| format!("invalid config '{}'", path.display()))?;
+
+    // Strict-parse first: a broken file must not be silently "completed".
+    let existing: FilaConfig =
+        toml::from_str(&content).with_context(|| format!("invalid config '{}'", path.display()))?;
+    existing.validate()?;
+
+    let defaults: DocumentMut = toml::to_string_pretty(&FilaConfig::default())
+        .context("serializing default config")?
+        .parse()
+        .expect("default config must parse");
+    merge_table(&mut doc, defaults.as_table());
+
+    // The merged document must still parse and validate as a full fila.toml.
+    let merged: FilaConfig = toml::from_str(&doc.to_string())
+        .with_context(|| format!("merged config '{}'", path.display()))?;
+    merged.validate()?;
+
+    fs::write(path, doc.to_string())
+        .with_context(|| format!("could not write config '{}'", path.display()))?;
+    Ok(())
+}
+
+/// Recursively fills `target` with every entry `defaults` has that `target`
+/// lacks; sub-tables merge key-by-key, arrays and scalars are never touched.
+fn merge_table(target: &mut Table, defaults: &Table) {
+    for (key, default_item) in defaults.iter() {
+        match target.entry(key) {
+            toml_edit::Entry::Occupied(mut occupied) => {
+                if let (Item::Table(existing), Item::Table(default_sub)) =
+                    (occupied.get_mut(), default_item)
+                {
+                    merge_table(existing, default_sub);
+                }
+            }
+            toml_edit::Entry::Vacant(vacant) => {
+                vacant.insert(default_item.clone());
+            }
+        }
+    }
 }
 
 impl FilaConfig {
@@ -436,21 +507,24 @@ vector_only = true
     #[test]
     fn init_default_creates_file_and_guards() {
         let dir = tempdir().unwrap();
-        let created = init_default(dir.path(), false).expect("init should succeed");
+        let (created, outcome) = init_default(dir.path(), false).expect("init should succeed");
+        assert_eq!(outcome, InitOutcome::Created);
         assert_eq!(created, dir.path().join("fila.toml"));
         assert!(created.is_file());
 
-        // Second init without force must fail safely.
-        assert!(init_default(dir.path(), false).is_err());
-        // Second init with force must succeed.
-        assert!(init_default(dir.path(), true).is_ok());
+        // Second init without force is an idempotent no-op merge.
+        let (_, outcome) = init_default(dir.path(), false).expect("merge should succeed");
+        assert_eq!(outcome, InitOutcome::Merged);
+        // Second init with force regenerates.
+        let (_, outcome) = init_default(dir.path(), true).expect("force should succeed");
+        assert_eq!(outcome, InitOutcome::Regenerated);
     }
 
     #[test]
     fn init_default_explicit_toml_target() {
         let dir = tempdir().unwrap();
         let target = dir.path().join("custom.toml");
-        let created = init_default(&target, false).expect("init should succeed");
+        let (created, _) = init_default(&target, false).expect("init should succeed");
         assert_eq!(created, target);
         assert!(target.is_file());
     }
@@ -458,9 +532,114 @@ vector_only = true
     #[test]
     fn init_default_writes_parsable_config() {
         let dir = tempdir().unwrap();
-        let created = init_default(dir.path(), false).unwrap();
+        let (created, _) = init_default(dir.path(), false).unwrap();
         let cfg = FilaConfig::load_from_path(&created).expect("generated file must load");
         assert_eq!(cfg, FilaConfig::default());
+    }
+
+    #[test]
+    fn init_merge_fills_missing_sections() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join(CONFIG_FILENAME);
+        fs::write(&path, "[index]\nenrich = true\n").unwrap();
+
+        let (_, outcome) = init_default(dir.path(), false).unwrap();
+        assert_eq!(outcome, InitOutcome::Merged);
+
+        let cfg = FilaConfig::load_from_path(&path).unwrap();
+        assert!(cfg.index.enrich, "existing value must survive");
+        assert_eq!(
+            cfg.search,
+            SearchConfig::default(),
+            "missing section filled"
+        );
+        assert_eq!(
+            cfg.scanner,
+            ScannerConfig::default(),
+            "missing section filled"
+        );
+    }
+
+    #[test]
+    fn init_merge_preserves_comments_and_ordering() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join(CONFIG_FILENAME);
+        fs::write(
+            &path,
+            "# my project config\nschema_version = \"3.0\"\n\n[search]\nmax_results = 99 # tuned\n",
+        )
+        .unwrap();
+
+        init_default(dir.path(), false).unwrap();
+        let merged = fs::read_to_string(&path).unwrap();
+        assert!(merged.contains("# my project config"));
+        assert!(merged.contains("# tuned"));
+        assert!(merged.contains("max_results = 99"));
+        // The first line stays the user's, not a generated header.
+        assert!(merged.starts_with("# my project config"));
+
+        let cfg = FilaConfig::load_from_path(&path).unwrap();
+        assert_eq!(cfg.search.max_results, 99);
+        assert!(!cfg.search.rerank, "sibling keys filled");
+    }
+
+    #[test]
+    fn init_merge_fills_missing_keys_within_existing_sections() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join(CONFIG_FILENAME);
+        fs::write(&path, "[index]\nenrich = true\n").unwrap();
+
+        init_default(dir.path(), false).unwrap();
+        let cfg = FilaConfig::load_from_path(&path).unwrap();
+        assert!(cfg.index.enrich);
+        assert_eq!(
+            cfg.index.model, None,
+            "missing key filled with default (null)"
+        );
+    }
+
+    #[test]
+    fn init_merge_is_idempotent() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join(CONFIG_FILENAME);
+        fs::write(&path, "[index]\nenrich = true\n").unwrap();
+
+        init_default(dir.path(), false).unwrap();
+        let once = fs::read_to_string(&path).unwrap();
+        let (_, outcome) = init_default(dir.path(), false).unwrap();
+        assert_eq!(outcome, InitOutcome::Merged);
+        let twice = fs::read_to_string(&path).unwrap();
+        assert_eq!(once, twice, "a complete file must not change on re-merge");
+    }
+
+    #[test]
+    fn init_merge_rejects_broken_file() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join(CONFIG_FILENAME);
+        fs::write(&path, "[index]\nmodle = \"x\"\n").unwrap();
+
+        let err = init_default(dir.path(), false).unwrap_err();
+        assert!(
+            format!("{err:#}").contains("modle"),
+            "error should name the offending key: {err:#}"
+        );
+        // The broken file is untouched.
+        assert_eq!(
+            fs::read_to_string(&path).unwrap(),
+            "[index]\nmodle = \"x\"\n"
+        );
+    }
+
+    #[test]
+    fn init_force_regenerates_over_existing_file() {
+        let dir = tempdir().unwrap();
+        let path = dir.path().join(CONFIG_FILENAME);
+        fs::write(&path, "[index]\nenrich = true\n").unwrap();
+
+        let (_, outcome) = init_default(dir.path(), true).unwrap();
+        assert_eq!(outcome, InitOutcome::Regenerated);
+        let cfg = FilaConfig::load_from_path(&path).unwrap();
+        assert_eq!(cfg, FilaConfig::default(), "force overwrites user values");
     }
 
     #[test]

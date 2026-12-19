@@ -115,6 +115,12 @@ Environment overrides:
 - `FILAMENT_MODEL_CACHE` — relocate the model cache root
 - `HF_HOME` — respected by huggingface_hub; takes precedence over `FILAMENT_MODEL_CACHE`
 
+Repositories can pin project-wide settings (scan exclusions, embedding model,
+retrieval tuning) in a `fila.toml`; see the
+[`fila.toml` reference](fila-cli/docs/fila-toml.md). `fila config init`
+writes one, `fila config show` prints the effective configuration with
+per-key sources.
+
 Repositories should gitignore `.fila.db` files and, optionally, commit a `.filaignore` with extra exclusion patterns.
 
 ## Development

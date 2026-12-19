@@ -46,7 +46,7 @@ enum Command {
     /// Trace blast radius / dependencies using natural-language search
     Trace(TraceArgs),
 
-    /// Manage filament configuration (`fila.toml`)
+    /// Manage filament configuration (`fila.toml`; see fila-cli/docs/fila-toml.md)
     Config(ConfigArgs),
 
     /// List, download, and inspect embedding/reranker models
@@ -228,7 +228,7 @@ struct ConfigArgs {
 
 #[derive(Subcommand, Debug)]
 enum ConfigAction {
-    /// Write a default `fila.toml` into the repository
+    /// Write or complete a `fila.toml` in the repository
     Init(ConfigInitArgs),
 
     /// Print the effective configuration with per-key sources
@@ -240,7 +240,8 @@ struct ConfigInitArgs {
     /// Repository to initialize (defaults to the current directory)
     path: Option<PathBuf>,
 
-    /// Overwrite an existing `fila.toml`
+    /// Fully regenerate an existing `fila.toml` from defaults (without this,
+    /// init only completes missing keys and keeps existing values)
     #[arg(short, long)]
     force: bool,
 }
@@ -455,10 +456,16 @@ fn run_config(args: ConfigArgs) -> Result<()> {
     match args.action {
         ConfigAction::Init(args) => {
             let target = args.path.unwrap_or_else(|| PathBuf::from("."));
-            let created = fila_config::init_default(&target, args.force).with_context(|| {
-                format!("could not initialize config in '{}'", target.display())
-            })?;
-            println!("Wrote {}", created.display());
+            let (path, outcome) =
+                fila_config::init_default(&target, args.force).with_context(|| {
+                    format!("could not initialize config in '{}'", target.display())
+                })?;
+            let action = match outcome {
+                fila_config::InitOutcome::Created => "Wrote",
+                fila_config::InitOutcome::Merged => "Completed missing keys in",
+                fila_config::InitOutcome::Regenerated => "Regenerated",
+            };
+            println!("{action} {}", path.display());
             Ok(())
         }
         ConfigAction::Show(args) => {

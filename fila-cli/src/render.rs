@@ -724,7 +724,8 @@ pub fn config_show_text(
     out.push('\n');
     if config_file.is_some() {
         out.push_str(
-            "\nEdit the file above (or run `fila config init --force`) to change settings.\n",
+            "\nEdit the file above to change settings; `fila config init` completes\n\
+             missing keys (existing values are kept; `--force` regenerates from defaults).\n",
         );
     } else {
         out.push_str("\nRun `fila config init` to write a fila.toml with these defaults.\n");

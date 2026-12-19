@@ -310,13 +310,59 @@ Hand-editing TOML remains the interface until here.
 
 | # | Step | % | Lines |
 |---|------|---|-------|
-| 5.1 | Decide editing affordance: (a) keep hand-editing + `config init --force` regeneration, (b) `config set <key> <value>` writing TOML, or (c) `config init` idempotent-merge of missing keys only. Prefer (c) — no set-command surface, no comment loss | 0% | — |
-| 5.2 | Document the `fila.toml` schema (all keys, defaults, precedence) in README/`--help` | 0% | — |
-| 5.3 | (Optional, separate concern) user-tier `$FILAMENT_HOME/config.toml` for cache dirs under the same group — only if repo-tier proves insufficient | 0% | `dgrep/src/paths.rs` |
+| 5.1 | Decide editing affordance: (a) keep hand-editing + `config init --force` regeneration, (b) `config set <key> <value>` writing TOML, or (c) `config init` idempotent-merge of missing keys only. Prefer (c) — no set-command surface, no comment loss | 100% | `fila-cli/src/config.rs` (`init_default`, `merge_missing_keys`), `fila-cli/src/main.rs` (`run_config`) |
+| 5.2 | Document the `fila.toml` schema (all keys, defaults, precedence) in README/`--help` | 100% | `fila-cli/docs/fila-toml.md`, `README.md`, `fila-cli/src/main.rs` (help text) |
+| 5.3 | (Optional, separate concern) user-tier `$FILAMENT_HOME/config.toml` for cache dirs under the same group — only if repo-tier proves insufficient | 100% (deferred with rationale) | `fila-cli/docs/stage5-3-user-tier-config.md` |
 
-- [ ] **Stage 5 complete**
+- [x] **Stage 5 complete**
 - Verifiable state: chosen editing affordance implemented or consciously
   deferred with rationale recorded; schema documented.
+
+Stage 5 notes:
+
+- **5.1 — option (c) chosen and implemented (user-confirmed).**
+  `fila config init` is now idempotent: with no existing file it writes the
+  full default (as before); with an existing file and no `--force` it merges
+  — appending every missing `[section]`/key from the defaults via
+  `toml_edit`, so existing values, comments (including trailing), key
+  ordering, and the user's first line all survive. `--force` still fully
+  regenerates. `init_default` returns `(PathBuf, InitOutcome)`
+  (`Created`/`Merged`/`Regenerated`) and `run_config` prints the matching
+  verb. The old "file exists; pass --force to overwrite" error is gone —
+  merging is always safe; a file that parses but fails validation (or fails
+  to parse) is a hard error and is left untouched. The merged document is
+  re-parsed and validated before the write, so a merge can never leave a
+  broken file.
+- **`toml_edit = "0.22"` added to fila-cli** — the exact version `toml 0.8`
+  already resolves in the lockfile (no new dependency graph entries; the
+  Cargo.toml comment records why). Merge tests: fills missing sections,
+  fills missing keys within sections, preserves comments/ordering,
+  idempotent (byte-identical second merge), rejects broken files without
+  touching them, `--force` regenerates.
+- **5.2 — schema documented** in `fila-cli/docs/fila-toml.md`: every key
+  with type/default/meaning, the precedence chain (flag > `fila.toml` >
+  default; env over cache dirs; search-model's recorded-index tier), the
+  exclusion defaults, the flag-override rules (numeric wins; `--rerank`/
+  `--vector-only` are on-switches only), and the env-var table. Linked from
+  the root README (Storage section) and the `fila config` command help.
+  `config show`'s trailing hint updated for the new merge semantics.
+- **5.3 — deferred with rationale recorded** in
+  `fila-cli/docs/stage5-3-user-tier-config.md` (user direction: consider
+  ramifications under `index --global`). Key points: `--global` resolves its
+  store path through `paths::config_dir()` at call time and plain `fila
+  search` must see the same path, so a user-tier file would have to be
+  global anyway — which is what `FILAMENT_HOME` already is; making the
+  dependency-free `dgrep::paths` leaf read TOML would invert dependencies;
+  and user-tier drift-across-repos is the opposite of the repo-tier drift
+  this plan pins against. No repo-tier insufficiency was observed.
+- Verified: `cargo fmt --check` clean; `cargo clippy --workspace
+  --all-targets` clean (except the pre-existing dgrep `global_store_migration`
+  warning); `cargo test -p brahm -p fila-cli -p fila-hash` 205 passed / 0
+  failed; dgrep suite green except the 6 known `vectordb::store` LMDB
+  sandbox failures. Binary-level: merge preserves a `# pinned` trailing
+  comment and fills the remaining sections; second merge is byte-identical;
+  a typo'd key errors pointing at the key and leaves the file untouched;
+  `config show` still renders every key with sources.
 
 ---
 
