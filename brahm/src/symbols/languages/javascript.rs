@@ -42,7 +42,7 @@ fn extract_nodes(
                     symbols,
                 );
             }
-            "function_declaration" => {
+            "function_declaration" | "generator_function_declaration" => {
                 if let Some(sym) = extract_function(
                     parsed,
                     file_path,

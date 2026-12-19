@@ -15,13 +15,10 @@ use anyhow::Result;
 use serde::Serialize;
 use serde_json::{Map, Value};
 
-use crate::config::EnvSources;
 use crate::demongrep::{IndexProducts, SearchProducts, StatsProducts};
 use crate::model::{ModelEntry, ModelKind};
-use crate::unify::{ExpandedHit, TraceProducts};
+use crate::unify::{CallerDefinition, ExpandedHit, Neighbor, TraceProducts};
 use demongrep::SearchResult;
-
-use crate::config::FilaConfig;
 
 /// Schema version of every `fila --format json` document.
 /// Bump on any key-set change; `fila-cli/tests/contract.rs` is the enforcement.
@@ -31,15 +28,6 @@ pub const SCHEMA_VERSION: u32 = 1;
 fn versioned(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
     let mut map = Map::new();
     map.insert("schema_version".into(), Value::from(SCHEMA_VERSION));
-    for (k, v) in entries {
-        map.insert(k.into(), v);
-    }
-    Value::Object(map)
-}
-
-/// A plain object without the document `schema_version` stamp (nested sections).
-fn plain(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
-    let mut map = Map::new();
     for (k, v) in entries {
         map.insert(k.into(), v);
     }
@@ -89,17 +77,11 @@ pub fn search_json_value(products: &SearchProducts) -> Value {
                 products
                     .results
                     .iter()
-                    .map(|r| {
-                        serde_json::to_value(SearchResultJson::from(r))
-                            .expect("SearchResultJson is plain data")
-                    })
+                    .map(|r| serde_json::to_value(SearchResultJson::from(r)).expect("SearchResultJson is plain data"))
                     .collect(),
             ),
         ),
-        (
-            "timing",
-            serde_json::to_value(products.timings.as_ref()).unwrap_or(Value::Null),
-        ),
+        ("timing", serde_json::to_value(products.timings.as_ref()).unwrap_or(Value::Null)),
     ])
 }
 
@@ -109,12 +91,7 @@ pub fn search_json(products: &SearchProducts) -> Result<()> {
 }
 
 /// Render search results for a human reader.
-pub fn search_text(
-    products: &SearchProducts,
-    content: bool,
-    compact: bool,
-    show_scores: bool,
-) -> Result<()> {
+pub fn search_text(products: &SearchProducts, content: bool, compact: bool, show_scores: bool) -> Result<()> {
     let mut out = String::new();
 
     if compact {
@@ -137,10 +114,7 @@ pub fn search_text(
 
     if let Some(t) = &products.timings {
         out.push_str("Timing:\n");
-        out.push_str(&format!(
-            "   Total: {} ms | Embed: {} ms | Search: {} ms\n",
-            t.total_ms, t.embed_ms, t.search_ms
-        ));
+        out.push_str(&format!("   Total: {} ms | Embed: {} ms | Search: {} ms\n", t.total_ms, t.embed_ms, t.search_ms));
         if let Some(rerank) = t.rerank_ms {
             out.push_str(&format!("   Reranking: {rerank} ms\n"));
         }
@@ -157,10 +131,7 @@ pub fn search_text(
         out.push_str(&"─".repeat(60));
         out.push('\n');
         out.push_str(&format!("{}\n", r.path));
-        out.push_str(&format!(
-            "   Lines {}-{} • {}\n",
-            r.start_line, r.end_line, r.kind
-        ));
+        out.push_str(&format!("   Lines {}-{} • {}\n", r.start_line, r.end_line, r.kind));
         if let Some(sig) = &r.signature {
             out.push_str(&format!("   {sig}\n"));
         }
@@ -177,11 +148,7 @@ pub fn search_text(
             }
         } else {
             let snippet: String = r.content.lines().take(3).collect::<Vec<_>>().join(" ");
-            let snippet = if snippet.len() > 100 {
-                format!("{}...", &snippet[..100])
-            } else {
-                snippet
-            };
+            let snippet = if snippet.len() > 100 { format!("{}...", &snippet[..100]) } else { snippet };
             out.push_str(&format!("   {snippet}\n"));
         }
         out.push('\n');
@@ -220,31 +187,19 @@ pub fn index_text(products: &IndexProducts) -> Result<()> {
     out.push_str(&"=".repeat(60));
     out.push('\n');
     out.push_str(&format!("Database: {}\n", products.database_path.display()));
-    out.push_str(&format!(
-        "Model:    {} ({} dims)\n",
-        products.model, products.dimensions
-    ));
+    out.push_str(&format!("Model:    {} ({} dims)\n", products.model, products.dimensions));
     if products.dry_run {
         out.push_str("Mode:     dry run (nothing written)\n");
-        out.push_str(&format!(
-            "Files that would be indexed: {}\n",
-            products.files_discovered
-        ));
+        out.push_str(&format!("Files that would be indexed: {}\n", products.files_discovered));
     } else {
-        out.push_str(&format!(
-            "Files discovered: {}\n",
-            products.files_discovered
-        ));
+        out.push_str(&format!("Files discovered: {}\n", products.files_discovered));
         out.push_str(&format!("Files indexed:    {}\n", products.files_indexed));
         out.push_str(&format!("Files unchanged:  {}\n", products.files_unchanged));
         out.push_str(&format!("Files deleted:    {}\n", products.files_deleted));
         out.push_str(&format!("Chunks created:   {}\n", products.chunks_created));
         out.push_str(&format!("Chunks in store:  {}\n", products.chunks_in_store));
         out.push_str(&format!("FTS documents:    {}\n", products.fts_documents));
-        out.push_str(&format!(
-            "Store size:       {:.2} MB\n",
-            products.store_bytes as f64 / (1024.0 * 1024.0)
-        ));
+        out.push_str(&format!("Store size:       {:.2} MB\n", products.store_bytes as f64 / (1024.0 * 1024.0)));
     }
     io::stdout().write_all(out.as_bytes())?;
     Ok(())
@@ -256,30 +211,18 @@ pub fn index_stats_text(products: &StatsProducts) -> Result<()> {
     out.push_str("Index Statistics\n");
     out.push_str(&"=".repeat(60));
     out.push('\n');
-    out.push_str(&format!(
-        "Database:   {}\n",
-        products.database_path.display()
-    ));
+    out.push_str(&format!("Database:   {}\n", products.database_path.display()));
     out.push_str(&format!("Chunks:     {}\n", products.chunks));
     out.push_str(&format!("Files:      {}\n", products.files));
-    out.push_str(&format!(
-        "Indexed:    {}\n",
-        if products.indexed { "yes" } else { "no" }
-    ));
+    out.push_str(&format!("Indexed:    {}\n", if products.indexed { "yes" } else { "no" }));
     out.push_str(&format!("Dimensions: {}\n", products.dimensions));
-    out.push_str(&format!(
-        "Size:       {:.2} MB\n",
-        products.bytes as f64 / (1024.0 * 1024.0)
-    ));
+    out.push_str(&format!("Size:       {:.2} MB\n", products.bytes as f64 / (1024.0 * 1024.0)));
     io::stdout().write_all(out.as_bytes())?;
     Ok(())
 }
 
 /// Build the report JSON document (pure; no stdout).
-pub fn report_json_value(
-    summary: &crate::brahm::AnalysisSummary,
-    index: Option<&StatsProducts>,
-) -> Result<Value> {
+pub fn report_json_value(summary: &crate::brahm::AnalysisSummary, index: Option<&StatsProducts>) -> Result<Value> {
     Ok(versioned([
         ("summary", serde_json::to_value(summary)?),
         ("index", serde_json::to_value(index)?),
@@ -287,10 +230,7 @@ pub fn report_json_value(
 }
 
 /// Render the unified report summary (brahm analysis + demongrep index stats) as one JSON document.
-pub fn report_json(
-    summary: &crate::brahm::AnalysisSummary,
-    index: Option<&StatsProducts>,
-) -> Result<()> {
+pub fn report_json(summary: &crate::brahm::AnalysisSummary, index: Option<&StatsProducts>) -> Result<()> {
     write_json(&report_json_value(summary, index)?)
 }
 
@@ -335,11 +275,11 @@ pub fn expanded_search_text(hits: &[ExpandedHit], show_scores: bool) -> Result<(
                     ctx.symbol.qualified_name, ctx.symbol.kind, ctx.symbol.blast_radius
                 ));
                 if !ctx.callers.is_empty() {
-                    let names: Vec<_> = ctx.callers.iter().map(|n| n.name.as_str()).collect();
+                    let names: Vec<_> = ctx.callers.iter().map(call_label).collect();
                     out.push_str(&format!("   Called by: {}\n", names.join(", ")));
                 }
                 if !ctx.callees.is_empty() {
-                    let names: Vec<_> = ctx.callees.iter().map(|n| n.name.as_str()).collect();
+                    let names: Vec<_> = ctx.callees.iter().map(call_label).collect();
                     out.push_str(&format!("   Calls: {}\n", names.join(", ")));
                 }
                 if !ctx.siblings.is_empty() {
@@ -368,16 +308,52 @@ pub fn trace_json_value(products: &TraceProducts) -> Result<Value> {
     Ok(prepend_schema_version(serde_json::to_value(products)?))
 }
 
+fn call_label(neighbor: &Neighbor) -> String {
+    match neighbor.relation {
+        "called_by_via_callback" | "calls_via_callback" => format!("{} (via callback)", neighbor.name),
+        "called_by_via_nested" | "calls_via_nested" => format!("{} (via nested function)", neighbor.name),
+        _ => neighbor.name.clone(),
+    }
+}
+
+pub fn callers_json_value(name: &str, definitions: &[CallerDefinition]) -> Result<Value> {
+    Ok(versioned([
+        ("name", Value::from(name)),
+        ("definitions", serde_json::to_value(definitions)?),
+    ]))
+}
+
+pub fn callers_json(name: &str, definitions: &[CallerDefinition]) -> Result<()> {
+    write_json(&callers_json_value(name, definitions)?)
+}
+
+pub fn callers_text(name: &str, definitions: &[CallerDefinition]) -> Result<()> {
+    let mut out = io::stdout().lock();
+    if definitions.is_empty() {
+        writeln!(out, "No function or method named `{name}` found.")?;
+    }
+    for def in definitions {
+        writeln!(out, "{}:{} {}", def.path, def.line, def.qualified_name)?;
+        if def.callers.is_empty() {
+            writeln!(out, "  (no callers found)")?;
+        }
+        for caller in &def.callers {
+            write!(out, "  {}", caller.path)?;
+            if let Some(line) = caller.line {
+                write!(out, ":{line}")?;
+            }
+            writeln!(out, " {}", call_label(caller))?;
+        }
+    }
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // Model documents (`fila model`)
 // ---------------------------------------------------------------------------
 
 /// Build the model-list JSON document (pure; no stdout).
-pub fn model_list_json_value(
-    cache_dir: &std::path::Path,
-    offline: bool,
-    entries: &[ModelEntry],
-) -> Value {
+pub fn model_list_json_value(cache_dir: &std::path::Path, offline: bool, entries: &[ModelEntry]) -> Value {
     let models: Vec<Value> = entries
         .iter()
         .map(|e| {
@@ -400,11 +376,7 @@ pub fn model_list_json_value(
 }
 
 /// Render the model list as one JSON document on stdout.
-pub fn model_list_json(
-    cache_dir: &std::path::Path,
-    offline: bool,
-    entries: &[ModelEntry],
-) -> Result<()> {
+pub fn model_list_json(cache_dir: &std::path::Path, offline: bool, entries: &[ModelEntry]) -> Result<()> {
     write_json(&model_list_json_value(cache_dir, offline, entries))
 }
 
@@ -427,15 +399,8 @@ pub fn model_list_text(cache_dir: &std::path::Path, entries: &[ModelEntry]) -> R
                 ModelKind::Embed(_) => "embedding",
                 ModelKind::Reranker(_) => "reranker",
             },
-            e.kind
-                .dimensions()
-                .map(|d| d.to_string())
-                .unwrap_or_else(|| "-".into()),
-            if matches!(e.kind, ModelKind::Embed(m) if m.is_quantized()) {
-                "yes"
-            } else {
-                "no"
-            },
+            e.kind.dimensions().map(|d| d.to_string()).unwrap_or_else(|| "-".into()),
+            if matches!(e.kind, ModelKind::Embed(m) if m.is_quantized()) { "yes" } else { "no" },
             if e.cached { "yes" } else { "no" },
             e.kind.repo(),
         ));
@@ -465,292 +430,6 @@ pub fn model_download_text(model: &str, cache_dir: &std::path::Path, bytes: u64)
     println!("Cache: {}", cache_dir.display());
     println!("Size:  {:.2} MB", bytes as f64 / (1024.0 * 1024.0));
     Ok(())
-}
-
-/// Build the `config show` JSON document (pure; no stdout).
-///
-/// Every effective key carries its value plus a per-key `source`
-/// (`default` or `config`); `config_file` is `null` when discovery found no
-/// `fila.toml`. CLI flags are resolved by the caller (Stage 4); they never
-/// reach this document because `config show` accepts no overrides.
-pub fn config_show_json_value(
-    config: &FilaConfig,
-    config_file: Option<&std::path::Path>,
-    env: &EnvSources,
-) -> Value {
-    // Precedence: environment > fila.toml > built-in default.
-    let source = |file: bool| {
-        if env.active {
-            "env"
-        } else if file {
-            "config"
-        } else {
-            "default"
-        }
-    };
-    let key = |value: Value, src: &str| serde_json::json!({ "value": value, "source": src });
-    let file = config_file.is_some();
-    versioned([
-        (
-            "config_file",
-            Value::from(config_file.map(|p| p.display().to_string())),
-        ),
-        (
-            // The fila.toml schema version, distinct from the document's
-            // own `schema_version` (the render contract, inserted first).
-            "config_schema_version",
-            key(Value::from(config.schema_version.as_str()), source(file)),
-        ),
-        (
-            "scanner",
-            plain([
-                (
-                    "follow_symlinks",
-                    key(Value::from(config.scanner.follow_symlinks), source(file)),
-                ),
-                (
-                    "max_file_size_mb",
-                    key(Value::from(config.scanner.max_file_size_mb), source(file)),
-                ),
-                (
-                    "calculate_hashes",
-                    key(Value::from(config.scanner.calculate_hashes), source(file)),
-                ),
-                (
-                    "exclusions",
-                    plain([
-                        (
-                            "directories",
-                            key(
-                                Value::from(config.scanner.exclusions.directories.clone()),
-                                source(file),
-                            ),
-                        ),
-                        (
-                            "files",
-                            key(
-                                Value::from(config.scanner.exclusions.files.clone()),
-                                source(file),
-                            ),
-                        ),
-                        (
-                            "extensions",
-                            key(
-                                Value::from(config.scanner.exclusions.extensions.clone()),
-                                source(file),
-                            ),
-                        ),
-                    ]),
-                ),
-            ]),
-        ),
-        (
-            "index",
-            plain([
-                (
-                    "model",
-                    key(Value::from(config.index.model.as_deref()), source(file)),
-                ),
-                (
-                    "enrich",
-                    key(Value::from(config.index.enrich), source(file)),
-                ),
-            ]),
-        ),
-        (
-            "search",
-            plain([
-                (
-                    "max_results",
-                    key(Value::from(config.search.max_results), source(file)),
-                ),
-                (
-                    "rerank",
-                    key(Value::from(config.search.rerank), source(file)),
-                ),
-                (
-                    "rerank_top",
-                    key(Value::from(config.search.rerank_top), source(file)),
-                ),
-                ("rrf_k", key(Value::from(config.search.rrf_k), source(file))),
-                (
-                    "vector_only",
-                    key(Value::from(config.search.vector_only), source(file)),
-                ),
-            ]),
-        ),
-        ("env", env_json(env)),
-    ])
-}
-
-/// The environment section: which env vars are set and the cache dirs they
-/// resolve to. Cache dirs are out of `fila.toml` scope (env-var-driven by
-/// design); they are shown here so `config show` reflects the whole effective
-/// configuration.
-fn env_json(env: &EnvSources) -> Value {
-    plain([
-        ("active", Value::from(env.active)),
-        (
-            "vars",
-            Value::Array(
-                env.vars
-                    .iter()
-                    .map(|(name, value)| serde_json::json!({ "name": name, "value": value }))
-                    .collect(),
-            ),
-        ),
-        (
-            "state_root",
-            Value::from(env.state_root.display().to_string()),
-        ),
-        (
-            "model_cache",
-            Value::from(env.model_cache.display().to_string()),
-        ),
-    ])
-}
-
-/// Render the effective config as one JSON document on stdout.
-pub fn config_show_json(
-    config: &FilaConfig,
-    config_file: Option<&std::path::Path>,
-    env: &EnvSources,
-) -> Result<()> {
-    write_json(&config_show_json_value(config, config_file, env))
-}
-
-/// Render the effective config for a human reader: every key with its source.
-///
-/// `config_file` is `None` when discovery found no `fila.toml`; every key
-/// then comes from built-in defaults. A file was found but some keys are
-/// absent from it: those keys still show `default` (the file did not set
-/// them).
-pub fn config_show_text(
-    config: &FilaConfig,
-    config_file: Option<&std::path::Path>,
-    env: &EnvSources,
-) -> Result<()> {
-    let mut out = String::new();
-    out.push_str("Configuration\n");
-    out.push_str(&"=".repeat(60));
-    out.push('\n');
-    match config_file {
-        Some(path) => out.push_str(&format!("Source: {}\n\n", path.display())),
-        None => out.push_str("Source: built-in defaults (no fila.toml found)\n\n"),
-    }
-    // Precedence: environment > fila.toml > built-in default.
-    let source = if env.active {
-        "env"
-    } else if config_file.is_some() {
-        "config"
-    } else {
-        "default"
-    };
-    config_show_section(
-        &mut out,
-        "scanner",
-        &[
-            (
-                "follow_symlinks",
-                config.scanner.follow_symlinks.to_string(),
-            ),
-            (
-                "max_file_size_mb",
-                config.scanner.max_file_size_mb.to_string(),
-            ),
-            (
-                "calculate_hashes",
-                config.scanner.calculate_hashes.to_string(),
-            ),
-            (
-                "exclusions.directories",
-                join_list(&config.scanner.exclusions.directories),
-            ),
-            (
-                "exclusions.files",
-                join_list(&config.scanner.exclusions.files),
-            ),
-            (
-                "exclusions.extensions",
-                join_list(&config.scanner.exclusions.extensions),
-            ),
-        ],
-        source,
-    );
-    config_show_section(
-        &mut out,
-        "index",
-        &[
-            (
-                "model",
-                config
-                    .index
-                    .model
-                    .as_deref()
-                    .map(|m| {
-                        demongrep::embed::ModelType::parse(m)
-                            .map(|t| t.name().to_string())
-                            .unwrap_or_else(|| m.to_string())
-                    })
-                    .unwrap_or_else(|| "<default>".into()),
-            ),
-            ("enrich", config.index.enrich.to_string()),
-        ],
-        source,
-    );
-    config_show_section(
-        &mut out,
-        "search",
-        &[
-            ("max_results", config.search.max_results.to_string()),
-            ("rerank", config.search.rerank.to_string()),
-            ("rerank_top", config.search.rerank_top.to_string()),
-            ("rrf_k", format!("{:.1}", config.search.rrf_k)),
-            ("vector_only", config.search.vector_only.to_string()),
-        ],
-        source,
-    );
-    out.push_str("[env]\n");
-    if env.active {
-        out.push_str("  (env vars override file/default values above)\n");
-    } else {
-        out.push_str("  (no filament env vars set)\n");
-    }
-    for (name, value) in &env.vars {
-        out.push_str(&format!("  {name} = {value}\n"));
-    }
-    out.push_str(&format!("  state_root   = {}\n", env.state_root.display()));
-    out.push_str(&format!("  model_cache  = {}\n", env.model_cache.display()));
-    out.push('\n');
-    if config_file.is_some() {
-        out.push_str(
-            "\nEdit the file above to change settings; `fila config init` completes\n\
-             missing keys (existing values are kept; `--force` regenerates from defaults).\n",
-        );
-    } else {
-        out.push_str("\nRun `fila config init` to write a fila.toml with these defaults.\n");
-    }
-    io::stdout().write_all(out.as_bytes())?;
-    Ok(())
-}
-
-/// One `[section]` block of the text config view.
-fn config_show_section(out: &mut String, section: &str, keys: &[(&str, String)], source: &str) {
-    out.push_str(&format!("[{section}]\n"));
-    let width = keys.iter().map(|(k, _)| k.len()).max().unwrap_or(0);
-    for (key, value) in keys {
-        out.push_str(&format!("  {key:<width$} = {value}  ({source})\n"));
-    }
-    out.push('\n');
-}
-
-/// Render `init`/`show`-style file paths compactly in the text view.
-fn join_list(items: &[String]) -> String {
-    if items.is_empty() {
-        "<empty>".to_string()
-    } else {
-        items.join(", ")
-    }
 }
 
 /// Render trace products as one JSON document.
@@ -783,19 +462,11 @@ pub fn trace_text(products: &TraceProducts) -> Result<()> {
     for seed in &products.seeds {
         out.push_str(&format!(
             "  [{}] {} ({}) — {} direct dependent(s), {} impacted total\n",
-            seed.origin,
-            seed.name,
-            seed.kind,
-            seed.direct_dependents.len(),
-            seed.total_impacted
+            seed.origin, seed.name, seed.kind, seed.direct_dependents.len(), seed.total_impacted
         ));
         out.push_str(&format!("       {}\n", seed.label));
         for dep in seed.direct_dependents.iter().take(5) {
-            out.push_str(&format!(
-                "       ← {} ({})\n",
-                dep.name,
-                dep.path.as_deref().unwrap_or("?")
-            ));
+            out.push_str(&format!("       ← {} ({})\n", dep.name, dep.path.as_deref().unwrap_or("?")));
         }
     }
     out.push('\n');
@@ -807,10 +478,7 @@ pub fn trace_text(products: &TraceProducts) -> Result<()> {
             node.depth,
             node.name,
             node.kind,
-            node.path
-                .as_ref()
-                .map(|p| format!(" [{p}]"))
-                .unwrap_or_default()
+            node.path.as_ref().map(|p| format!(" [{p}]")).unwrap_or_default()
         ));
     }
     if products.impacted.len() > 20 {
@@ -818,27 +486,18 @@ pub fn trace_text(products: &TraceProducts) -> Result<()> {
     }
     out.push('\n');
 
-    out.push_str(&format!(
-        "Dependencies ({} nodes):\n",
-        products.dependencies.len()
-    ));
+    out.push_str(&format!("Dependencies ({} nodes):\n", products.dependencies.len()));
     for node in products.dependencies.iter().take(20) {
         out.push_str(&format!(
             "  d{} {} ({}){}\n",
             node.depth,
             node.name,
             node.kind,
-            node.path
-                .as_ref()
-                .map(|p| format!(" [{p}]"))
-                .unwrap_or_default()
+            node.path.as_ref().map(|p| format!(" [{p}]")).unwrap_or_default()
         ));
     }
     if products.dependencies.len() > 20 {
-        out.push_str(&format!(
-            "  ... {} more\n",
-            products.dependencies.len() - 20
-        ));
+        out.push_str(&format!("  ... {} more\n", products.dependencies.len() - 20));
     }
 
     io::stdout().write_all(out.as_bytes())?;

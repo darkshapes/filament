@@ -1,3 +1,4 @@
+use crate::info_print;
 use super::embedder::FastEmbedder;
 use crate::chunker::Chunk;
 use anyhow::Result;
@@ -94,10 +95,7 @@ impl BatchEmbedder {
         }
 
         let total = chunks.len();
-        println!(
-            "Embedding {} chunks (batch size: {})...",
-            total, self.batch_size
-        );
+        info_print!("Embedding {} chunks (batch size: {})...", total, self.batch_size);
 
         let start = std::time::Instant::now();
         let mut embedded_chunks = Vec::with_capacity(total);
@@ -107,10 +105,10 @@ impl BatchEmbedder {
             let batch_start = batch_idx * self.batch_size;
             let batch_end = (batch_start + chunk_batch.len()).min(total);
 
-            println!(
+            info_print!(
                 "   Batch {}/{}: chunks {}-{}",
                 batch_idx + 1,
-                total.div_ceil(self.batch_size),
+                (total + self.batch_size - 1) / self.batch_size,
                 batch_start + 1,
                 batch_end
             );
@@ -125,13 +123,13 @@ impl BatchEmbedder {
             let embeddings = self.embedder.lock().unwrap().embed_batch(texts)?;
 
             // Combine chunks with embeddings
-            for (chunk, embedding) in chunk_batch.iter().zip(embeddings) {
+            for (chunk, embedding) in chunk_batch.iter().zip(embeddings.into_iter()) {
                 embedded_chunks.push(EmbeddedChunk::new(chunk.clone(), embedding));
             }
         }
 
         let elapsed = start.elapsed();
-        println!(
+        info_print!(
             "✔ Embedded {} chunks in {:.2}s ({:.1} chunks/sec)",
             total,
             elapsed.as_secs_f32(),
@@ -202,10 +200,7 @@ impl BatchEmbedder {
 /// Clean docstring by removing comment markers
 fn clean_docstring(doc: &str) -> String {
     // First handle triple-quoted strings and JSDoc as special cases
-    let cleaned = if let Some(stripped) = doc
-        .strip_prefix("\"\"\"")
-        .and_then(|s| s.strip_suffix("\"\"\""))
-    {
+    let cleaned = if let Some(stripped) = doc.strip_prefix("\"\"\"").and_then(|s| s.strip_suffix("\"\"\"")) {
         stripped
     } else if let Some(stripped) = doc.strip_prefix("'''").and_then(|s| s.strip_suffix("'''")) {
         stripped
@@ -274,10 +269,7 @@ mod tests {
     #[test]
     fn test_clean_docstring() {
         let rust_doc = "/// This is a doc comment\n/// with multiple lines";
-        assert_eq!(
-            clean_docstring(rust_doc),
-            "This is a doc comment with multiple lines"
-        );
+        assert_eq!(clean_docstring(rust_doc), "This is a doc comment with multiple lines");
 
         let python_doc = "\"\"\"This is a Python docstring\"\"\"";
         assert_eq!(clean_docstring(python_doc), "This is a Python docstring");

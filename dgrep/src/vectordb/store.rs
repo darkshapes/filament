@@ -9,14 +9,10 @@ use heed::{Database, EnvOpenOptions};
 use rand::rngs::StdRng;
 use rand::SeedableRng;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
-
-/// Schema version of the on-disk store. Bumped to 2 when content hashing
-/// moved from raw SHA-256 to `fila-hash` domain-separated BLAKE3; stores
-/// with a lower version carry incompatible digests and must be re-indexed.
-pub const SCHEMA_VERSION: u32 = 2;
 
 /// Chunk metadata stored in the database
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -41,7 +37,7 @@ pub struct ChunkMetadata {
 /// File metadata for incremental indexing
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FileMeta {
-    /// Content fingerprint (`fila:file:v1:` BLAKE3 digest, see `fila-hash`)
+    /// SHA256 hash of file content
     pub hash: String,
     /// File modification time (for quick change detection)
     pub mtime: u64,
@@ -64,17 +60,6 @@ pub struct DbMetadata {
     pub last_full_index: Option<u64>,
     /// Version for format compatibility
     pub version: u32,
-}
-
-impl DbMetadata {
-    fn current(model_name: &str, dimensions: usize) -> Self {
-        Self {
-            model_name: model_name.to_string(),
-            dimensions,
-            last_full_index: None,
-            version: SCHEMA_VERSION,
-        }
-    }
 }
 
 impl ChunkMetadata {
@@ -184,7 +169,7 @@ impl VectorStore {
             return Ok(0);
         }
 
-        println!("Inserting {} chunks...", chunks.len());
+        info_print!("Inserting {} chunks...", chunks.len());
 
         let mut wtxn = self.env.write_txn()?;
         let writer = Writer::new(self.vectors, 0, self.dimensions);
@@ -216,8 +201,7 @@ impl VectorStore {
         // Mark as not indexed (need to rebuild index after inserts)
         self.indexed = false;
 
-        println!(
-            "✔ Inserted {} chunks (IDs: {}-{})",
+        info_print!("✔ Inserted {} chunks (IDs: {}-{})",
             chunks.len(),
             self.next_id - chunks.len() as u32,
             self.next_id - 1
@@ -230,7 +214,7 @@ impl VectorStore {
     ///
     /// Must be called after inserting chunks and before searching
     pub fn build_index(&mut self) -> Result<()> {
-        println!(" Building vector index...");
+        info_print!(" Building vector index...");
 
         let mut wtxn = self.env.write_txn()?;
         let writer = Writer::new(self.vectors, 0, self.dimensions);
@@ -242,7 +226,7 @@ impl VectorStore {
 
         self.indexed = true;
 
-        println!("✔ Index built successfully");
+        info_print!("✔ Index built successfully");
         Ok(())
     }
 
@@ -428,7 +412,7 @@ impl VectorStore {
 
     /// Clear all data from the database
     pub fn clear(&mut self) -> Result<()> {
-        println!("  Clearing database...");
+        info_print!("  Clearing database...");
 
         let mut wtxn = self.env.write_txn()?;
 
@@ -443,7 +427,7 @@ impl VectorStore {
         self.next_id = 0;
         self.indexed = false;
 
-        println!("✔ Database cleared");
+        info_print!("✔ Database cleared");
         Ok(())
     }
 
@@ -523,6 +507,14 @@ pub struct StoreStats {
 impl VectorStore {
     // ========== File Metadata Methods for Incremental Indexing ==========
 
+    /// Compute SHA256 hash of file content
+    fn compute_file_hash(path: &Path) -> Result<String> {
+        let content = std::fs::read(path)?;
+        let mut hasher = Sha256::new();
+        hasher.update(&content);
+        Ok(format!("{:x}", hasher.finalize()))
+    }
+
     /// Get file modification time as unix timestamp
     fn get_file_mtime(path: &Path) -> Result<u64> {
         let metadata = std::fs::metadata(path)?;
@@ -548,7 +540,7 @@ impl VectorStore {
             }
 
             // Mtime changed - compute hash to be sure
-            let current_hash = crate::cache::FileMetaStore::compute_hash(path)?;
+            let current_hash = Self::compute_file_hash(path)?;
             if meta.hash == current_hash {
                 // Content same, just mtime changed (e.g., touch)
                 return Ok((false, vec![]));
@@ -565,7 +557,7 @@ impl VectorStore {
     /// Update metadata for a file after indexing
     pub fn update_file_metadata(&mut self, path: &Path, chunk_ids: Vec<u32>) -> Result<()> {
         let path_str = path.to_string_lossy().to_string();
-        let hash = crate::cache::FileMetaStore::compute_hash(path)?;
+        let hash = Self::compute_file_hash(path)?;
         let mtime = Self::get_file_mtime(path)?;
         let size = std::fs::metadata(path)?.len();
 
@@ -590,9 +582,7 @@ impl VectorStore {
         let path_str = path.to_string_lossy().to_string();
 
         let mut wtxn = self.env.write_txn()?;
-        let chunk_ids = self
-            .file_metadata
-            .get(&wtxn, &path_str)?
+        let chunk_ids = self.file_metadata.get(&wtxn, &path_str)?
             .map(|meta| meta.chunk_ids.clone());
 
         self.file_metadata.delete(&mut wtxn, &path_str)?;
@@ -625,30 +615,40 @@ impl VectorStore {
             // Check if model changed
             if meta.model_name != model_name || meta.dimensions != dimensions {
                 // Model changed - return new metadata (caller should handle re-index)
-                Ok(DbMetadata::current(model_name, dimensions))
+                Ok(DbMetadata {
+                    model_name: model_name.to_string(),
+                    dimensions,
+                    last_full_index: None,
+                    version: 1,
+                })
             } else {
                 Ok(meta)
             }
         } else {
             // New database
-            Ok(DbMetadata::current(model_name, dimensions))
+            Ok(DbMetadata {
+                model_name: model_name.to_string(),
+                dimensions,
+                last_full_index: None,
+                version: 1,
+            })
         }
     }
 
     /// Save database metadata
-    pub fn save_db_metadata(
-        &mut self,
-        model_name: &str,
-        dimensions: usize,
-        mark_full_index: bool,
-    ) -> Result<()> {
-        let mut meta = DbMetadata::current(model_name, dimensions);
+    pub fn save_db_metadata(&mut self, model_name: &str, dimensions: usize, mark_full_index: bool) -> Result<()> {
+        let mut meta = DbMetadata {
+            model_name: model_name.to_string(),
+            dimensions,
+            last_full_index: None,
+            version: 1,
+        };
 
         if mark_full_index {
             meta.last_full_index = Some(
                 SystemTime::now()
                     .duration_since(SystemTime::UNIX_EPOCH)?
-                    .as_secs(),
+                    .as_secs()
             );
         }
 

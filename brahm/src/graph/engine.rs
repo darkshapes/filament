@@ -195,39 +195,41 @@ impl ArchitectureGraph {
         cycles
     }
 
-    /// Compute the blast radius of modifying a node.
-    ///
-    /// In an architectural graph, edges point from dependent -> dependency (e.g., A imports B).
-    /// Therefore, if component B changes, any component that imports or calls B (incoming edges to B)
-    /// is impacted.
-    pub fn blast_radius(&self, id: &str, max_depth: Option<usize>) -> Option<BlastRadiusReport> {
-        let &start_idx = self.node_map.get(id)?;
-        let max_d = max_depth.unwrap_or(usize::MAX);
+    /// Incoming dependencies in order of distance. A file or class that
+    /// contains a function is not itself a caller.
+    pub fn dependents_with_depth(
+        &self,
+        id: &str,
+        max_depth: Option<usize>,
+    ) -> Option<Vec<(&GraphNode, usize)>> {
+        let &start = self.node_map.get(id)?;
+        let mut dependents = Vec::new();
+        let mut visited = HashSet::from([start]);
+        let mut queue = VecDeque::from([(start, 0)]);
 
-        let mut direct_dependents = Vec::new();
-        let mut transitive_dependents = Vec::new();
-        let mut visited = HashSet::new();
-        visited.insert(start_idx);
-
-        // Queue: (NodeIndex, depth)
-        let mut queue = VecDeque::new();
-        queue.push_back((start_idx, 0));
-
-        while let Some((curr_idx, depth)) = queue.pop_front() {
-            if depth >= max_d {
+        while let Some((current, depth)) = queue.pop_front() {
+            if max_depth.is_some_and(|limit| depth >= limit) {
                 continue;
             }
-
-            for neighbor_idx in self.graph.neighbors_directed(curr_idx, Direction::Incoming) {
-                if visited.insert(neighbor_idx) {
-                    let neighbor_id = self.graph[neighbor_idx].id.clone();
-                    if depth == 0 {
-                        direct_dependents.push(neighbor_id.clone());
-                    } else {
-                        transitive_dependents.push(neighbor_id.clone());
-                    }
-                    queue.push_back((neighbor_idx, depth + 1));
+            for edge in self.graph.edges_directed(current, Direction::Incoming) {
+                if edge.weight().kind != EdgeKind::Contains && visited.insert(edge.source()) {
+                    dependents.push((&self.graph[edge.source()], depth + 1));
+                    queue.push_back((edge.source(), depth + 1));
                 }
+            }
+        }
+        Some(dependents)
+    }
+
+    /// Compute the blast radius of modifying a node.
+    pub fn blast_radius(&self, id: &str, max_depth: Option<usize>) -> Option<BlastRadiusReport> {
+        let mut direct_dependents = Vec::new();
+        let mut transitive_dependents = Vec::new();
+        for (node, distance) in self.dependents_with_depth(id, max_depth)? {
+            if distance == 1 {
+                direct_dependents.push(node.id.clone());
+            } else {
+                transitive_dependents.push(node.id.clone());
             }
         }
 

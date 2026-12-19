@@ -96,6 +96,7 @@ export default function App() {}
 
     let wildcard_imp = imports.iter().find(|i| i.raw_path == "path").unwrap();
     assert_eq!(wildcard_imp.kind, ImportKind::Wildcard);
+    assert_eq!(wildcard_imp.specifiers[0].local_name(), "path");
 
     let side_effect_imp = imports
         .iter()
