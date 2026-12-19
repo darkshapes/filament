@@ -6,7 +6,7 @@
 
 # filament
 
-`filament` makes code easier to search. Quickly reveal dependencies and find relevant code directly from command line. For autonomous work, eliminate wasteful `grep` and `read` probing. By building a graph and semantic vector store of a codebase, `filament` improves overall efficiency, performance and accuracy. It does not a require network connection, does not provide telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
+`filament` makes code easier to search. Quickly reveal dependencies and find relevant code directly from the command line. For autonomous work, eliminate wasteful `grep`/`read`/`sed` probing. By building a graph and semantic vector store of a codebase, `filament` improves overall efficiency, performance and accuracy. It does not a require network connection, does not provide telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
 
 ## Setup
 
@@ -42,10 +42,17 @@ fila model download minilm-l6-q   # or any model from `fila model list`
 Optionally, download the reranking model (~150MB):
 
 ```sh
-fila model download reranker-jina-turbo
+fila model download reranker-jina-turbo # default
 ```
 
-`model` is the only way to connect online. Commands will fail until models are cached.
+**Only the `fila model download` command connects online.** Commands will fail if models are not downloaded.
+
+Though its faster and more reliable to use `fila model`, the models can also be found here:
+
+- [Xenova/all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2)
+- [jinaai/jina-reranker-v1-turbo-en](https://huggingface.co/jinaai/jina-reranker-v1-turbo-en)
+
+See [Storage](README.md#storage) for location details
 
 ## Usage
 
@@ -73,19 +80,21 @@ Options:
 
 ```text
 filament/
+├── agents/
 ├── brahm/      # `DDharm007/brahm` graph analysis components
 ├── dgrep/      # `yxanul/demongrep` with mcp and model option complexity removed
 ├── fila-cli/   # `fila` command launching
-├── fila-core/  # filament crate shared integration
+├── fila-core/  # filament crate shared integration (forthcoming)
 ├── README.md   # <--  you are here
 ```
 
-- - Rust (Edition 2021, MSRV `1.80`, zero `python`/Node runtime inside BRAHM core)
-- - `tree-sitter 0.25`, `petgraph 0.8.3`
-- - `blake3`
-- - `clap 4.5` (`derive`), `serde` / `serde_json` / `toml`
-- - `arroy` for approximate nearest neighbor search
-- - `LMDB` for ACID transactions and persistence
+- Rust 2021, min ver `1.80`
+- `tree-sitter 0.25`
+- `petgraph 0.8.3`
+- `blake3`
+- `clap 4.5` (`derive`), `serde` / `serde_json` / `toml`
+- `arroy` for approximate nearest neighbor search
+- `LMDB` for ACID transactions and persistence
 
 ## Storage
 
@@ -102,16 +111,16 @@ Environment overrides:
 - `FILAMENT_MODEL_CACHE` — relocate the model cache root
 - `HF_HOME` — respected by huggingface_hub; takes precedence over `FILAMENT_MODEL_CACHE`
 
-Repositories should gitignore `.fila.db/` and, optionally, commit a `.filaignore` with extra exclusion patterns.
+Repositories should gitignore `.fila.db` files and, optionally, commit a `.filaignore` with extra exclusion patterns.
 
 ## Development
 
-see [CONTRIBUTING.md](CONTRIBUTING.md)
+See [CONTRIBUTING.md](CONTRIBUTING.md)
 
 ## Acknowledgements:
 
 - https://github.com/yxanul/demongrep
 - https://github.com/DDharm007/brahm
-- https://github.com/HackerInRed/SimpliCheck
 - https://github.com/Mirrowel/Anvil/
 - https://github.com/esanmohammad/Anvil
+- https://github.com/HackerInRed/SimpliCheck
