@@ -1,5 +1,6 @@
 //! Integration tests for `fila-hash`: known vectors, streaming equivalence,
-//! domain separation, path normalization, and determinism.
+//! domain separation, path normalization, determinism, and cross-crate
+//! consistency with the workspace consumers (brahm and dgrep).
 
 use std::path::Path;
 
@@ -88,4 +89,20 @@ fn path_id_deterministic_across_repeated_calls() {
 fn hash_file_missing_path_errors() {
     let dir = tempfile::tempdir().unwrap();
     assert!(hash_file(FILE_DOMAIN, &dir.path().join("nope.txt")).is_err());
+}
+
+/// The single `fila:file:v1:` fingerprint scheme must produce identical
+/// digests for the same file content whether it is hashed through brahm's
+/// analysis path or dgrep's incremental-index path.
+#[test]
+fn brahm_and_dgrep_agree_on_file_fingerprint() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write_multi_chunk_file(dir.path());
+
+    let brahm_hash = brahm::analysis::compute_file_hash(&path).unwrap();
+    let dgrep_hash = demongrep::cache::FileMetaStore::compute_hash(&path).unwrap();
+    let direct = hash_file(FILE_DOMAIN, &path).unwrap();
+
+    assert_eq!(brahm_hash, dgrep_hash);
+    assert_eq!(brahm_hash, direct);
 }

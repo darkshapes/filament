@@ -75,7 +75,8 @@ serde_json = "1.0"
 tracing = "0.1"
 # Only the `bin` target uses this; optional so the lib build never pulls it in
 tracing-subscriber = { version = "0.3", features = ["env-filter"], optional = true }
-fila-hash = { path = "../fila-hash" }
+# Filament workspace sibling (../fila-hash), shared with brahm/fila-cli.
+fila-hash = { path = "../fila-hash", version = "0.1.0" }
 uuid = { version = "1.11", features = ["v4", "serde"] }
 chrono = { version = "0.4", features = ["serde"] }
 colored = "2.1"

@@ -91,7 +91,7 @@ filament/
 - Rust 2021, min ver `1.80`
 - `tree-sitter 0.25`
 - `petgraph 0.8.3`
-- `blake3`
+- `fila-hash` — the single domain-separated BLAKE3 fingerprinting scheme for all crates
 - `clap 4.5` (`derive`), `serde` / `serde_json` / `toml`
 - `arroy` for approximate nearest neighbor search
 - `LMDB` for ACID transactions and persistence

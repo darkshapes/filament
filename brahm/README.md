@@ -48,6 +48,14 @@ Standalone compiles to the `target/release/` subfolder.
 - `fila-hash` (domain-separated BLAKE3 fingerprinting)
 - `clap 4.5` (`derive`), `serde` / `serde_json` / `toml`
 
+## Content Fingerprinting
+
+All content hashes use the workspace's single fingerprinting scheme, `fila-hash`
+(domain-separated streaming BLAKE3, 64-char hex). File integrity fingerprints live in the
+`fila:file:v1:` domain — the same domain and digest as `demongrep`'s incremental-index
+hashes, so both tools agree on a file's fingerprint — while symbol IDs use `fila:sym:v1:`.
+`brahm` never hashes directly; it delegates to `fila-hash`.
+
 ## File Structure
 
 ```text

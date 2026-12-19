@@ -1277,6 +1277,8 @@ name = "fila-hash"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "brahm",
+ "demongrep",
  "tempfile",
 ]
 

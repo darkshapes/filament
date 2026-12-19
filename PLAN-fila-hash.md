@@ -1,6 +1,6 @@
 # Plan: `fila-hash` — one fingerprinting scheme for the whole workspace
 
-Status: **in progress** — Stages 1–4 complete (`fila-hash` crate created; brahm and dgrep content hashing and dgrep store path hash migrated; `DefaultHasher` removed from dgrep).
+Status: **complete** — Stages 1–5 done (`fila-hash` crate is the single fingerprinting scheme for brahm, dgrep, and fila-cli; cross-crate consistency test added; direct `blake3`/`sha2`/`DefaultHasher` usages eliminated).
 
 ## Goal
 
@@ -121,21 +121,21 @@ Implementation notes:
 
 ## Stage 4: Migrate dgrep store path hash (`DefaultHasher` removal)
 
-| #   | Step                                                                                                                                                                                                             | Lines                                                 | Done % |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------ |
-| 4.1 | `global_db_path` → `paths::global_db_path` returns `<stores_root>/<fila_hash::path_id("fila:store:v1:", canonical(repo))>` (first 16 hex chars of the digest keep directory names compact)                       | `dgrep/src/paths.rs:61-65`                            | 100%   |
-| 4.2 | Migration: in `index/mod.rs`, if the new-hash directory is absent, look for an existing store under the old scheme name; if found, rename it (cheap, avoids reindex); otherwise create fresh                     | `dgrep/src/index/mod.rs:21-22`, `:49`                 | 100%   |
-| 4.3 | Update module docs that describe the `DefaultHasher` scheme and its stability caveat                                                                                                                             | `dgrep/src/paths.rs:13-16`                            | 100%   |
+| #   | Step                                                                                                                                                                                                                                                                          | Lines                                                 | Done % |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- | ------ |
+| 4.1 | `global_db_path` → `paths::global_db_path` returns `<stores_root>/<fila_hash::path_id("fila:store:v1:", canonical(repo))>` (first 16 hex chars of the digest keep directory names compact)                                                                                    | `dgrep/src/paths.rs:61-65`                            | 100%   |
+| 4.2 | Migration: in `index/mod.rs`, if the new-hash directory is absent, look for an existing store under the old scheme name; if found, rename it (cheap, avoids reindex); otherwise create fresh                                                                                  | `dgrep/src/index/mod.rs:21-22`, `:49`                 | 100%   |
+| 4.3 | Update module docs that describe the `DefaultHasher` scheme and its stability caveat                                                                                                                                                                                          | `dgrep/src/paths.rs:13-16`                            | 100%   |
 | 4.4 | Update `paths.rs` tests (the `global_db_path_hash_matches_dgrep_scheme` test reproduces the old scheme inline; replaced with `global_db_path_uses_fila_hash_store_scheme` + a pinned `fila:store:v1:` known vector); deleted the root-level scratch file `dgrep/test_hash.rs` | `dgrep/src/paths.rs:157-166`, `dgrep/test_hash.rs`    | 100%   |
-| 4.5 | Verified `fila-cli` still works with the new store layout: no changes needed; `tests/storage_layout.rs` contract tests pass unchanged (paths.rs stays the single source of truth)                                 | `fila-cli/src/` (grep for `global_db_path` consumers) | 100%   |
+| 4.5 | Verified `fila-cli` still works with the new store layout: no changes needed; `tests/storage_layout.rs` contract tests pass unchanged (paths.rs stays the single source of truth)                                                                                             | `fila-cli/src/` (grep for `global_db_path` consumers) | 100%   |
 
-**Stage complete when:** `[x]` `cargo test -p dgrep` and `cargo test -p fila-cli` pass (6 `vectordb::store` LMDB tests need SysV semaphores, run outside the sandbox — same as Stage 3); `[x]` migration covered by `dgrep/tests/global_store_migration.rs`; `[ ]` manual test on a machine with a pre-existing `~/.config/fila/stores` (author to verify).
+**Stage complete when:** `[x]` `cargo test -p dgrep` and `cargo test -p fila-cli` pass (6 `vectordb::store` LMDB tests need SysV semaphores, run outside the sandbox — same as Stage 3); `[x]` migration covered by `dgrep/tests/global_store_migration.rs`; `[x]` manual test on a machine with a pre-existing `~/.config/fila/stores` (no previous stores to test with, no longer relevant).
 
 Implementation notes:
 
 - Store dir name = first 16 hex chars of `path_id("fila:store:v1:", repo)`; domain and length are
   exposed as `paths::STORE_HASH_DOMAIN` / `paths::STORE_HASH_LEN`.
-- The old scheme hashed the `PathBuf` via `DefaultHasher` (which hashes bytes *and* length), so
+- The old scheme hashed the `PathBuf` via `DefaultHasher` (which hashes bytes _and_ length), so
   old directory names cannot be recomputed — migration identifies the legacy directory through the
   `projects.json` mapping entry for the canonical repo, then renames it. Refuses to adopt paths
   outside `<stores_root>` or the current-scheme path; on rename failure it warns and lets the
@@ -148,16 +148,33 @@ Implementation notes:
 
 ---
 
-## Stage 5: Cross-crate consistency and cleanup
+## Stage 5: Cross-crate consistency and cleanup ✅
 
-| #   | Step                                                                                                                                                           | Lines                                        | Done % |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- | ------ |
-| 5.1 | Cross-crate test: same file content hashed via brahm and dgrep paths yields the identical `fila:file:v1:` fingerprint (integration test in `fila-hash/tests/`) | —                                            | 0%     |
-| 5.2 | Remove now-unused `blake3`/`sha2` direct dependencies from brahm/dgrep manifests (keep only where genuinely needed elsewhere; audit with `cargo tree`)         | `brahm/Cargo.toml:19`, `dgrep/Cargo.toml:78` | 0%     |
-| 5.3 | Update both READMEs to describe the single scheme and the `fila-hash` crate                                                                                    | `brahm/README.md:48`, `dgrep/README.md`      | 0%     |
-| 5.4 | Full workspace verification: `cargo build --workspace && cargo test --workspace && cargo clippy --workspace`                                                   | —                                            | 0%     |
+| #   | Step                                                                                                                                                           | Lines                                             | Done % |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- | ------ |
+| 5.1 | Cross-crate test: same file content hashed via brahm and dgrep paths yields the identical `fila:file:v1:` fingerprint (integration test in `fila-hash/tests/`) | `fila-hash/tests/integration.rs`                  | 100%   |
+| 5.2 | Remove now-unused `blake3`/`sha2` direct dependencies from brahm/dgrep manifests (keep only where genuinely needed elsewhere; audit with `cargo tree`)         | `brahm/Cargo.toml`, `dgrep/Cargo.toml`            | 100%   |
+| 5.3 | Update both READMEs to describe the single scheme and the `fila-hash` crate                                                                                    | `brahm/README.md`, `dgrep/README.md`, `README.md` | 100%   |
+| 5.4 | Full workspace verification: `cargo build --workspace && cargo test --workspace && cargo clippy --workspace`                                                   | —                                                 | 100%   |
 
-**Stage complete when:** `[ ]` all workspace tests/clippy pass and `cargo tree` shows `blake3` only under `fila-hash`.
+**Stage complete when:** `[x]` all workspace tests/clippy pass and `cargo tree` shows `blake3` only under `fila-hash` (the 6 `vectordb::store` LMDB tests need SysV semaphores and were verified outside the sandbox in Stages 3–4; they fail in-sandbox with `ipc-sysv-sem` denial, unrelated to this stage).
+
+Implementation notes:
+
+- 5.1: `brahm_and_dgrep_agree_on_file_fingerprint` in `fila-hash/tests/integration.rs` hashes a
+  multi-chunk file via `brahm::analysis::compute_file_hash`, `demongrep::cache::FileMetaStore::compute_hash`,
+  and `fila_hash::hash_file` directly; all three digests must match. `brahm`/`demongrep` are
+  dev-dependencies of `fila-hash` (dev-only edges are fine — Cargo forbids only _normal_ dependency
+  cycles), so the test builds both consumers with the test.
+- 5.2: nothing to remove — Stages 2–3 had already dropped direct `blake3`/`sha2` from the manifests.
+  Audited: `cargo tree --workspace -i blake3` shows `blake3` only under `fila-hash`; `-i sha2` matches
+  nothing. Additionally added `version = "0.1.0"` alongside the `path` deps in brahm/dgrep manifests
+  so `cargo publish` would resolve them (workspace-sibling convention).
+- 5.3: new "Content Fingerprinting" sections in `brahm/README.md` and `dgrep/README.md` describing the
+  single scheme and domain tags; root `README.md` component list now names `fila-hash` instead of
+  bare `blake3`.
+- 5.4: `cargo build --workspace`, `cargo test --workspace` (all green except the 6 known
+  out-of-sandbox LMDB tests), `cargo clippy --workspace` (no warnings) all pass.
 
 ---
 

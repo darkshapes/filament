@@ -69,6 +69,16 @@ Line-based
 - ONNX Runtime (CPU-optimized)
 - arroy for approximate nearest neighbor search
 - LMDB for ACID transactions and persistence
+- fila-hash (domain-separated BLAKE3 fingerprinting)
+
+## Content Fingerprinting
+
+All content hashes use the workspace's single fingerprinting scheme, `fila-hash`
+(domain-separated streaming BLAKE3, 64-char hex). Incremental-index file hashes live in
+the `fila:file:v1:` domain — the same domain and digest as `brahm`'s file integrity
+fingerprints — chunk hashes (dedup, metadata) use `fila:chunk:v1:`, and global store
+directory names are derived from `fila:store:v1:`. `demongrep` never hashes directly;
+it delegates to `fila-hash`.
 
 - Query embedding → Vector search → BM25 search → RRF fusion → (Optional) Graph → (Optional) Reranking
 

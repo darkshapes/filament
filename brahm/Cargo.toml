@@ -16,7 +16,8 @@ serde_json = "1.0"
 toml = "0.8"
 walkdir = "2.5"
 globset = "0.4"
-fila-hash = { path = "../fila-hash" }
+# Filament workspace sibling (../fila-hash), shared with dgrep/fila-cli.
+fila-hash = { path = "../fila-hash", version = "0.1.0" }
 thiserror = "2.0"
 
 tracing = "0.1"
