@@ -87,7 +87,7 @@ File structure:
 filament/
 ├── agents/
 ├── brahm/      # `DDharm007/brahm` graph analysis components
-├── dgrep/      # `yxanul/demongrep` with mcp and model option complexity removed
+├── dgrep/      # `yxanul/demongrep` with the MCP server and model option complexity removed
 ├── fila-cli/   # `fila` command launching
 ├── fila-hash/  # domain-separated BLAKE3 hash fingerprinting scheme
 ├── fila-core/  # filament crate shared integration (forthcoming)
@@ -111,10 +111,16 @@ See [CONFIG.md](docs/CONFIG.md) and [FILA-TOML.md](docs/FILA-TOML.md)
 
 See [CONTRIBUTING.md](CONTRIBUTING.md)
 
+Code assisted using:
+
+- https://hf.co/ggml-org/Qwen4-35B-A3B-GGUF
+- https://hf.co/ggml-org/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF
+
 ## Acknowledgements:
 
 - https://github.com/yxanul/demongrep
 - https://github.com/DDharm007/brahm
 - https://github.com/Mirrowel/Anvil/
+- https://github.com/flupkede/codesearch
 - https://github.com/esanmohammad/Anvil
 - https://github.com/HackerInRed/SimpliCheck

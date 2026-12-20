@@ -12,7 +12,7 @@ use tempfile::tempdir;
 
 #[test]
 fn test_01_fixture_d_accuracy_and_recall() {
-    let fixture_path = Path::new("fixtures/fixture_d_mixed");
+    let fixture_path = Path::new("tests/fixtures/fixture_d_mixed");
     let stage1 = run_repository_analysis(fixture_path, BrahmConfig::default()).unwrap();
     let bundle = ArchitectureEngine::new()
         .analyze(fixture_path, &stage1)
@@ -197,7 +197,7 @@ fn test_03_secret_protection_stage02() {
 
 #[test]
 fn test_04_deterministic_execution() {
-    let fixture_path = Path::new("fixtures/fixture_d_mixed");
+    let fixture_path = Path::new("tests/fixtures/fixture_d_mixed");
     let stage1 = run_repository_analysis(fixture_path, BrahmConfig::default()).unwrap();
     let engine = ArchitectureEngine::new();
 
@@ -229,10 +229,10 @@ fn test_04_deterministic_execution() {
 #[test]
 fn test_05_cross_fixture_stage02_performance() {
     for fixture in [
-        "fixtures/fixture_a_react",
-        "fixtures/fixture_b_fullstack",
-        "fixtures/fixture_c_multilingual",
-        "fixtures/fixture_d_mixed",
+        "tests/fixtures/fixture_a_react",
+        "tests/fixtures/fixture_b_fullstack",
+        "tests/fixtures/fixture_c_multilingual",
+        "tests/fixtures/fixture_d_mixed",
     ] {
         let p = Path::new(fixture);
         let stage1 = run_repository_analysis(p, BrahmConfig::default()).unwrap();

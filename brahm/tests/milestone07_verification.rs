@@ -15,7 +15,7 @@ use tempfile::tempdir;
 
 #[test]
 fn test_01_fixture_a_react_project() {
-    let fixture_path = Path::new("fixtures/fixture_a_react");
+    let fixture_path = Path::new("tests/fixtures/fixture_a_react");
     let config = BrahmConfig::default();
     let report =
         run_repository_analysis(fixture_path, config).expect("Fixture A analysis must succeed");
@@ -39,7 +39,7 @@ fn test_01_fixture_a_react_project() {
 
 #[test]
 fn test_02_fixture_b_fullstack_project() {
-    let fixture_path = Path::new("fixtures/fixture_b_fullstack");
+    let fixture_path = Path::new("tests/fixtures/fixture_b_fullstack");
     let config = BrahmConfig::default();
     let report =
         run_repository_analysis(fixture_path, config).expect("Fixture B analysis must succeed");
@@ -77,7 +77,7 @@ fn test_02_fixture_b_fullstack_project() {
 
 #[test]
 fn test_03_fixture_c_multilingual_project() {
-    let fixture_path = Path::new("fixtures/fixture_c_multilingual");
+    let fixture_path = Path::new("tests/fixtures/fixture_c_multilingual");
     let config = BrahmConfig::default();
     let report =
         run_repository_analysis(fixture_path, config).expect("Fixture C analysis must succeed");

@@ -1,7 +1,6 @@
 // Allow dead code - this is a library with public APIs for future use
 #![allow(dead_code)]
 
-pub mod bench;
 pub mod cache;
 pub mod chunker;
 pub mod config;
@@ -10,8 +9,6 @@ pub mod embed;
 pub mod file;
 pub mod fts;
 pub mod index;
-#[cfg(feature = "server")]
-pub mod mcp;
 pub mod output;
 pub mod paths;
 pub mod rerank;

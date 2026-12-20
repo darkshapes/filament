@@ -57,18 +57,22 @@ high
 - ~~brahm binary and dgrep binary should not publish alongside `fila`~~ (done, removed — `fila` is the only binary)
 - ~~consolidate all file fingerprint hash to BLAKE3 standard used in `brahm` through new `fila-hash` crate~~ (done)
 - ~~Merge shared deps into fila-core where possible~~ (done)
-- Move select configuration options to fila.toml
-- trim brahm- reports, fixtures, docker?
-- trim dgrep- benchmarks, ex, mcp, server, `RUST_LOG`? (Deduplicate reindex (`FileMetaStore::check_file` vs `VectorStore::check_file_needs_reindex`))
+- ~~Move select configuration options to fila.toml~~ (done)
+- ~~trim brahm- reports, fixtures, docker?~~ (done — reports deleted, fixtures moved to `brahm/tests/fixtures/`; further fixture prune recorded in PLAN-trim.md stage 2b)
+- ~~trim dgrep- benchmarks, examples, mcp, server, `RUST_LOG`?~~ (done — benchmarks, examples, MCP, `bench` stub, and `test_incr` removed; `server`/`watch` deliberately kept behind the `server` feature; `RUST_LOG` kept as the only diagnostic lever)
+- dedup reindex check: `FileMetaStore::check_file` (dgrep/src/cache/file_meta.rs) and `VectorStore::check_file_needs_reindex` (dgrep/src/vectordb/store.rs) are the same two-level mtime/size/hash check against two backends
+- prune `brahm/.dockerignore` and the inert fixture manifests/credentials listed in PLAN-trim.md stage 2b
 - agent SKILL.md file instruct `fila` command usage
 - align tree-sitter suppport between brahm and dgrep
 - collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
+- dgrep/src/server/mod.rs:25-48 and :176-182 privately redefine DatabaseEntry, DatabaseType, CombinedStats. Should reuse crate::database's public?
+- DatabaseType::name() unused
 - Finish renaming`demongrep` to `dgrep`
 - switch fastembed to rustic-ai/uni-xervo/ for gpu support and modern models
 - review anvil methodology for ideas
 
 low
-1 - collapse --watch update server launch at index/search time? auto shutdown after 15 min?
+1 - wire `serve()`/`FileWatcher` (already kept behind dgrep's `server` feature) into `fila` subcommands; decide feature pass-through vs default, and an idle-shutdown policy (e.g. auto shutdown after 15 min?)
 2 - tree sitter expansion: go, java, c#, php, ruby,swift, kotlin
 3 - color search results, html server highlighting?
 4 - parallelize embedding, `rayon`, thread pool, batching `DEMONGREP_BATCH_SIZE,

@@ -12,7 +12,7 @@ use tempfile::tempdir;
 
 #[test]
 fn test_01_architecture_engine_on_fixture_b_fullstack() {
-    let fixture_path = Path::new("fixtures/fixture_b_fullstack");
+    let fixture_path = Path::new("tests/fixtures/fixture_b_fullstack");
     let stage1 = run_repository_analysis(fixture_path, BrahmConfig::default()).unwrap();
 
     let engine = ArchitectureEngine::new();
@@ -55,7 +55,7 @@ fn test_01_architecture_engine_on_fixture_b_fullstack() {
 
 #[test]
 fn test_02_architecture_engine_on_fixture_c_multilingual() {
-    let fixture_path = Path::new("fixtures/fixture_c_multilingual");
+    let fixture_path = Path::new("tests/fixtures/fixture_c_multilingual");
     let stage1 = run_repository_analysis(fixture_path, BrahmConfig::default()).unwrap();
 
     let engine = ArchitectureEngine::new();
@@ -87,7 +87,7 @@ fn test_02_architecture_engine_on_fixture_c_multilingual() {
 
 #[test]
 fn test_03_dispatch_all_stage02_artifacts() {
-    let fixture_path = Path::new("fixtures/fixture_b_fullstack");
+    let fixture_path = Path::new("tests/fixtures/fixture_b_fullstack");
     let stage1 = run_repository_analysis(fixture_path, BrahmConfig::default()).unwrap();
     let bundle = ArchitectureEngine::new()
         .analyze(fixture_path, &stage1)
@@ -123,7 +123,7 @@ fn test_03_dispatch_all_stage02_artifacts() {
 
 #[test]
 fn test_04_architecture_markdown_sections_and_facts_vs_inferences() {
-    let fixture_path = Path::new("fixtures/fixture_a_react");
+    let fixture_path = Path::new("tests/fixtures/fixture_a_react");
     let stage1 = run_repository_analysis(fixture_path, BrahmConfig::default()).unwrap();
     let bundle = ArchitectureEngine::new()
         .analyze(fixture_path, &stage1)

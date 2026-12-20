@@ -19,6 +19,7 @@ fn fixture_dir(name: &str) -> PathBuf {
         .parent()
         .unwrap()
         .join("brahm")
+        .join("tests")
         .join("fixtures")
         .join(name)
 }

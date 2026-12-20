@@ -44,7 +44,6 @@ brahm/
 ├── tests/                      # Integration suites & Unit tests
 ├── demo/                       # Demonstration fixtures
 ├── experiments/                # Controlled experiment workspaces
-├── reports/                    # Issue Register, E2E Validation, Rating & Scorecard
 ├── scripts/                    # Clean-environment reproduction script
 └── docs/                       # Architecture, CLI Reference, Security Model
 ```

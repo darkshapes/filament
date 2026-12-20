@@ -17,6 +17,3 @@ target/
 *.sublime-workspace
 .DS_Store
 Thumbs.db
-
-# Reports output (unless specifically committed as sample fixtures)
-reports/output/
