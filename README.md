@@ -76,6 +76,9 @@ Options:
   -V, --version  Print version
 ```
 
+> [!NOTE]
+> Repositories should gitignore `.fila.db` files and, optionally, commit a `.filaignore` with extra exclusion patterns.
+
 ## Components
 
 File structure:
@@ -100,28 +103,9 @@ External dependencies:
 - `arroy` approximate nearest neighbor search
 - `LMDB` for ACID transactions and persistence
 
-## Storage
+## Configuration
 
-| Item            | Location                       |
-| --------------- | ------------------------------ |
-| Embedding Index | `<repo>/.fila.db`              |
-| Global Index    | `~/.config/fila/stores/<hash>` |
-| Project map     | `~/.config/fila/projects.json` |
-| Model artifacts | `~/.cache/huggingface`         |
-
-Environment overrides:
-
-- `FILAMENT_HOME` — global stores and `projects.json` (useful for CI or multiple configurations)
-- `FILAMENT_MODEL_CACHE` — relocate the model cache root
-- `HF_HOME` — respected by huggingface_hub; takes precedence over `FILAMENT_MODEL_CACHE`
-
-Repositories can pin project-wide settings (scan exclusions, embedding model,
-retrieval tuning) in a `fila.toml`; see the
-[`fila.toml` reference](fila-cli/docs/fila-toml.md). `fila config init`
-writes one, `fila config show` prints the effective configuration with
-per-key sources.
-
-Repositories should gitignore `.fila.db` files and, optionally, commit a `.filaignore` with extra exclusion patterns.
+See [CONFIG.md](docs/CONFIG.md) and [FILA-TOML.md](docs/FILA-TOML.md)
 
 ## Development
 
