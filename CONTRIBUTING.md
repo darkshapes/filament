@@ -8,7 +8,29 @@ Read [Code of Conduct](./CODE_OF_CONDUCT.md).
 We reserve the right to be in/flexible about our rules.
 Ask questions or suggest improvements to the Code in advance.
 Do not participate until you find the Code acceptable.
+
 Please be respectful!
+
+### Code Assistance
+
+Disclose and contain AI-generated comments, issues, and PR content within headings
+or code blocks. All AI contributions should be simplified, and involve a human
+who explains the implementation and relevance and can take responsibility for the
+work. Do not respond to comments and questions by pasting raw or lightly reviewed
+AI-generated text.
+
+Be aware that contributions are likely to be rejected if they include:
+
+- Fully autonomous submissions with no meaningful human involvement.
+- Verbose automated code comments
+- Generic documentation language or cliches
+- Excessive code changes or code duplication
+- Overly coupled code/no separation of concerns
+- Dozens of .md files
+
+If you need guidance for meeting this criteria feel free to contact us.
+
+Let's have pride in what we make together!
 
 ### Instructions
 
@@ -19,6 +41,7 @@ Validate inputs and external state early. Extract common logic, prefer simple so
 Rust Tools:
 
 ```sh
+cargo fmt
 cargo check
 cargo clippy
 
@@ -31,26 +54,11 @@ cd fila-cli && cargo test
 
 Use simple and concise language - Explain Like I'm 5 (ELI5) - as much as possible.
 
-### Code Assistance
-
-Be aware that PRs are likely to be rejected if they include:
-
-- Verbose automated code comments
-- Generic documentation language or cliches
-- Excessive code changes
-- Unnecessary code duplication
-- Overly coupled code/no separation of concerns
-- Dozens of .md files
-
-If you need guidance for these issues feel free to ask us for advice and reference material.
-
-Let's have pride in what we make together!
-
 ### TODO
 
 > [!IMPORTANT]
 >
-> It is safe to assume current usage of this software is zero. Resultingly, breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
+> Through 2026 it is safe to assume current usage of this software is zero. Resultingly, breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
 
 high
 
@@ -65,15 +73,19 @@ high
 - prune `brahm/.dockerignore` and the inert fixture manifests/credentials listed in PLAN-trim.md stage 2b
 - align tree-sitter support between brahm and dgrep
 - collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
+- switch fastembed to rustic-ai/uni-xervo/ for gpu support and modern models
 - find way to integrate 'calling' into library
 - dgrep/src/server/mod.rs:25-48 and :176-182 privately redefine DatabaseEntry, DatabaseType, CombinedStats. Should reuse crate::database's public?
 - DatabaseType::name() unused
 
 med
 
+- line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
+- dgrep's `output::set_quiet` is global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it. review this
+- brahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
+  field came from. `fila report` keeps the layers separate within one document. mind the drift
 - Finish renaming`demongrep` to `dgrep`
-- switch fastembed to rustic-ai/uni-xervo/ for gpu support and modern models
-- review anvil methodology for ideas
+- review anvil methodology for optimization ideas
 
 low
 
@@ -93,62 +105,3 @@ rm ~/.local/bin/fila && \
 cargo build --workspace --release && \mess
 ln target/release/fila ~/.local/bin/fila
 ```
-
-- line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
-- dgrep's `output::set_quiet` is process-global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it
-- brahm reports are repo-level (summary), dgrep results are chunk-level (index), artifact (2.5) must not blur which layer each
-  field came from. `fila report` keeps the layers separate within one document
-
-Below this is Qwen4 output. Apologies in advance:
-
-//! Design note why the user-tier
-//! `$FILAMENT_HOME/config.toml` is deferred even under `index --global`.
-
-# user-tier config (`$FILAMENT_HOME/config.toml`): deferred
-
-Status: consciously deferred (rationale recorded per the plan's verifiable
-state). Revisit only if repo-tier config proves insufficient.
-
-## What was evaluated
-
-`index --global` writes the store to `<config_dir>/stores/<hash(repo)>` where
-`config_dir` is `$FILAMENT_HOME` or `~/.config/fila` (`dgrep/src/paths.rs`).
-The question was whether that flow needs a user-tier config file for cache
-directories (state root, model cache), which today are env-var-driven only
-(`FILAMENT_HOME`, `FILAMENT_MODEL_CACHE`, `HF_HOME`).
-
-## Ramifications of adding one
-
-1. **`index --global` does not need it.** The store path is derived from
-   `paths::config_dir()` at call time; every consumer (index, search
-   discovery, `clear`) resolves it the same way. A config file consulted only
-   for `--global` runs would be invisible to plain `fila search`, which also
-   discovers global stores — so the setting would have to be global anyway,
-   which is exactly what the env vars already are.
-
-2. **Layering cost.** A user-tier file inserts a fourth precedence tier
-   (user config < repo config < env? or env < user config?) between
-   `dgrep::paths` (which has no config-loading ability — it is the leaf that
-   `fila-cli`, `brahm`, and `dgrep` all depend on) and the env vars. Making
-   `paths::config_dir()`/`model_cache_dir()` read a TOML file would either
-   invert the dependency (paths → a config parser) or move resolution into
-   every caller. The env-var mechanism exists precisely to keep this leaf
-   dependency-free.
-
-3. **Drift risk is the opposite of the repo-tier case.** The repo-tier config
-   pins settings that must not drift _within a repo_. User-tier settings drift
-   _across_ repos by design (one machine, many projects); env vars are the
-   established, scriptable mechanism for that (`FILAMENT_HOME` for CI, per
-   the README).
-
-4. **No insufficiency observed.** `config show` already reports every env var
-   and both resolved cache dirs (`state_root`, `model_cache`) with sources,
-   which covers the debugging story. Nothing in Stage 4's wiring surfaced a
-   repo-tier limitation that a user-tier file would fix.
-
-## Decision
-
-Keep cache directories env-var-driven. No `config.toml` under
-`$FILAMENT_HOME`. If a future need emerges (e.g. persistent per-user model
-preference), the right shape is a `fila config --user` view over the same
-env vars first — a file only if env vars prove insufficient for scripting.

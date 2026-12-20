@@ -113,14 +113,19 @@ See [CONTRIBUTING.md](CONTRIBUTING.md)
 
 Code assisted using:
 
-- https://hf.co/ggml-org/Qwen4-35B-A3B-GGUF
-- https://hf.co/ggml-org/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF
+- https://hf.co/ggml-org/Qwen4-35B-A3B-GGUF (local)
+- https://hf.co/ggml-org/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF (local)
 
-## Acknowledgements:
+## Gratitude
 
-- https://github.com/yxanul/demongrep
-- https://github.com/DDharm007/brahm
+- https://github.com/yxanul/demongrep dgrep library
+- https://github.com/DDharm007/brahm brahm
 - https://github.com/Mirrowel/Anvil/
+
+## Acknowledgements
+
 - https://github.com/flupkede/codesearch
+- https://github.com/Ryandonofrio3/osgrep
+- https://github.com/mixedbread-ai/mgrep
 - https://github.com/esanmohammad/Anvil
 - https://github.com/HackerInRed/SimpliCheck

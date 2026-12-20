@@ -1,6 +1,6 @@
-# demongrep
+# dgrep
 
-`demongrep` is a comprehensive local-first semantic search for code featuring AST-aware chunking, hybrid vector search (vector similarity/bm25/rrf fusion), reranking, adjacent code capture, and high performance. It is a library crate; the user-facing CLI is `fila` (`fila-cli`) in the filament workspace.
+`dgrep` is a comprehensive local-first semantic search library for code featuring AST-aware chunking, hybrid vector search (vector similarity/bm25/rrf fusion), reranking, adjacent code capture, and high performance. It is a distilled version of the `demongrep` search package, a spiritual successor of `osgrep` and `mgrep`.
 
 ## Setup
 
@@ -17,13 +17,12 @@ sudo dnf install -y gcc protobuf-compiler openssl-devel pkg-config rustup
 brew install protobuf openssl pkgconf rustup
 ```
 
-Build from source (from the filament workspace root):
+Build from source:
 
 ```bash
-git clone https://github.com/exdysa/filament.git
-cd filament
-
-cargo build --release --locked -p fila
+git clone https://github.com/exdysa/dgrep.git
+cd dgrep
+cargo build
 ```
 
 ## Language Chunking Support
@@ -59,40 +58,20 @@ Line-based
 | HTML     | `.html`, `.htm`                   |
 | CSS      | `.css`, `.scss`, `.sass`, `.less` |
 
----
-
 # Component Libraries
 
-- tree-sitter
-- ONNX Runtime (CPU-optimized)
-- arroy for approximate nearest neighbor search
-- LMDB for ACID transactions and persistence
-- fila-hash (domain-separated BLAKE3 fingerprinting)
-
-## Content Fingerprinting
-
-All content hashes use the workspace's single fingerprinting scheme, `fila-hash`
-(domain-separated streaming BLAKE3, 64-char hex). Incremental-index file hashes live in
-the `fila:file:v1:` domain — the same domain and digest as `brahm`'s file integrity
-fingerprints — chunk hashes (dedup, metadata) use `fila:chunk:v1:`, and global store
-directory names are derived from `fila:store:v1:`. `demongrep` never hashes directly;
-it delegates to `fila-hash`.
+- `tree-sitter`
+- `fila-hash` (domain-separated BLAKE3 fingerprinting)
+- `ort` ONNX Runtime (CPU-optimized)
+- `arroy` for approximate nearest neighbor search
+- `LMDB` for ACID transactions and persistence
 
 - Query embedding → Vector search → BM25 search → RRF fusion → (Optional) Graph → (Optional) Reranking
 
----
+## File Structure
 
-## Development
-
-```sh
-cargo fmt
-cargo clippy
-cargo test
-```
-
-Debug environment
-
-```bash
-RUST_LOG=demongrep=debug fila search "query"
-RUST_LOG=demongrep::embed=trace fila index
+```text
+dgrep/
+├── src/                        # Engine
+└── tests/                      # Integration suites & Unit tests
 ```

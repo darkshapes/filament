@@ -1,12 +1,14 @@
 # brahm
 
-`brahm` is a local-first deterministic code intelligence system for CLI written purely in Rust and notably absent of LLM/AI runtime dependencies. This crate isolates the structural and cryptographic read-only scanner components, which produce deterministic architecture, symbol, dependency, and route intelligence. The countermeasures of the original crate have been decoupled and will live in another repository.
+`brahm` (Bare Repository Analyzer & Hierarchy Monitor) is a local-first deterministic code intelligence library written purely in Rust and notably absent of ML runtime dependencies. It performs repository analysis, software architecture mapping, and integrity fingerprinting that produces graphs of architecture, symbol, dependency, calls, and route intelligence.
 
-The software analyzes a production repository with BLAKE3 attestation of read-only state, producing a deterministic structural baseline that can be shared for review without exposing runtime behavior or execution semantics.
+It has been distilled from the BRAHM (Blind Reverse-engineering & Adversarial Honeypot Mechanism) cybersecurity suite Stages 01-02. This crate isolates the structural and cryptographic read-only scanner components. The Stage 03-07 cybersecurity countermeasures of the original crate have been removed.
+
+The software analyzes a production repository with BLAKE3 attestation of read-only state, producing a structural baseline that can be shared for review. Though it is designed not to expose runtime behavior or execution semantics, the capability is of a lower priority for this library.
 
 ```mermaid
 flowchart LR
-    U["User Repository (Read-Only Source)"] -->|"fila-cli report <path>"| S1["Stage 01: Scanner & BLAKE3 Baseline"]
+    U["User Repository (Read-Only Source)"] -->| S1["Stage 01: Scanner & BLAKE3 Baseline"]
     S1 -->|"Repository Report + Baseline Seal"| S2["Stage 02: Tree-sitter AST, Symbols & Architecture"]
     S2 -->|"Architecture + Symbol + Dependency Reports"| Out["Audit Artifacts (JSON / Markdown / Terminal)"]
 ```
@@ -16,10 +18,15 @@ flowchart LR
 | **Stage 01** | Repository Analyzer | Recursive filesystem scanner, 25+ language detection, framework/manifest checks, sensitive file protection (`.env`, `.pem`, `id_rsa`), BLAKE3 hashing, JSON/MD/terminal reports.                                                                                                       |
 | **Stage 02** | Code Intelligence   | Tree-sitter `0.25` AST parsing (Rust, TypeScript/JavaScript, Python, Go, Java, C/C++), BLAKE3 symbol indexing, dependency/cycle detection, REST routes (`Express` incl. middleware, Next.js, FastAPI/Flask, Axum, Actix, Gin, Spring), SQL DDL schemas, `petgraph` DAG + blast radius. |
 
-## Usage
+## Setup
 
-`brahm` is a library crate; the user-facing CLI is `fila-cli` in the filament
-workspace (`cargo run -p fila-cli -- report <path>`).
+Build from source:
+
+```bash
+git clone https://github.com/exdysa/brahm.git
+cd brahm
+cargo build
+```
 
 ## Component Libraries
 
@@ -28,22 +35,10 @@ workspace (`cargo run -p fila-cli -- report <path>`).
 - `fila-hash` (domain-separated BLAKE3 fingerprinting)
 - `clap 4.5` (`derive`), `serde` / `serde_json` / `toml`
 
-## Content Fingerprinting
-
-All content hashes use the workspace's single fingerprinting scheme, `fila-hash`
-(domain-separated streaming BLAKE3, 64-char hex). File integrity fingerprints live in the
-`fila:file:v1:` domain — the same domain and digest as `demongrep`'s incremental-index
-hashes, so both tools agree on a file's fingerprint — while symbol IDs use `fila:sym:v1:`.
-`brahm` never hashes directly; it delegates to `fila-hash`.
-
 ## File Structure
 
 ```text
 brahm/
-├── src/                        # Engine & CLI
-├── tests/                      # Integration suites & Unit tests
-├── demo/                       # Demonstration fixtures
-├── experiments/                # Controlled experiment workspaces
-├── scripts/                    # Clean-environment reproduction script
-└── docs/                       # Architecture, CLI Reference, Security Model
+├── src/                        # Engine
+└── tests/                      # Integration suites & Unit tests
 ```
