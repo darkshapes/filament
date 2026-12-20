@@ -58,20 +58,25 @@ high
 - ~~consolidate all file fingerprint hash to BLAKE3 standard used in `brahm` through new `fila-hash` crate~~ (done)
 - ~~Merge shared deps into fila-core where possible~~ (done)
 - ~~Move select configuration options to fila.toml~~ (done)
-- ~~trim brahm- reports, fixtures, docker?~~ (done — reports deleted, fixtures moved to `brahm/tests/fixtures/`; further fixture prune recorded in PLAN-trim.md stage 2b)
-- ~~trim dgrep- benchmarks, examples, mcp, server, `RUST_LOG`?~~ (done — benchmarks, examples, MCP, `bench` stub, and `test_incr` removed; `server`/`watch` deliberately kept behind the `server` feature; `RUST_LOG` kept as the only diagnostic lever)
+- ~~trim brahm- reports, fixtures, docker?~~ (done — fixtures moved to `brahm/tests/fixtures/`)
+- ~~trim dgrep- benchmarks, examples, mcp, server, `RUST_LOG`?~~ (done — `server`/`watch` saved for later `RUST_LOG` kept for diagnostics)
 - dedup reindex check: `FileMetaStore::check_file` (dgrep/src/cache/file_meta.rs) and `VectorStore::check_file_needs_reindex` (dgrep/src/vectordb/store.rs) are the same two-level mtime/size/hash check against two backends
+- agent SKILL.md file instruct `fila` command usage OR consider CLI option
 - prune `brahm/.dockerignore` and the inert fixture manifests/credentials listed in PLAN-trim.md stage 2b
-- agent SKILL.md file instruct `fila` command usage
-- align tree-sitter suppport between brahm and dgrep
+- align tree-sitter support between brahm and dgrep
 - collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
+- find way to integrate 'calling' into library
 - dgrep/src/server/mod.rs:25-48 and :176-182 privately redefine DatabaseEntry, DatabaseType, CombinedStats. Should reuse crate::database's public?
 - DatabaseType::name() unused
+
+med
+
 - Finish renaming`demongrep` to `dgrep`
 - switch fastembed to rustic-ai/uni-xervo/ for gpu support and modern models
 - review anvil methodology for ideas
 
 low
+
 1 - wire `serve()`/`FileWatcher` (already kept behind dgrep's `server` feature) into `fila` subcommands; decide feature pass-through vs default, and an idle-shutdown policy (e.g. auto shutdown after 15 min?)
 2 - tree sitter expansion: go, java, c#, php, ruby,swift, kotlin
 3 - color search results, html server highlighting?
@@ -89,30 +94,12 @@ cargo build --workspace --release && \mess
 ln target/release/fila ~/.local/bin/fila
 ```
 
-`fila` is the only executable in the workspace; `brahm` and `demongrep` are
-library crates.
-
-Does enriched indexing (2.4) invalidate existing dgrep indexes? (Likely yes — needs an
-index version bump; confirm `PREFIX_VERSION`-style mechanism in `dgrep/src/embed`.)
-
 - line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
 - dgrep's `output::set_quiet` is process-global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it
-- brahm reports are repo-level, dgrep results are chunk-level, artifact (2.5) must not blur which layer each
+- brahm reports are repo-level (summary), dgrep results are chunk-level (index), artifact (2.5) must not blur which layer each
   field came from. `fila report` keeps the layers separate within one document
-  (`summary` = repo-level, `index` = store-level).
 
-### Query & Document Prefixes
-
-Some retrieval models are trained with task prefixes and lose accuracy without them. demongrep adds them automatically:
-
-| Models                                                                            | Query prefix                                                | Document prefix     |
-| --------------------------------------------------------------------------------- | ----------------------------------------------------------- | ------------------- |
-| Nomic (`nomic-v1`, `nomic-v1.5`, `nomic-v1.5-q`), ModernBERT (`modernbert-large`) | `search_query: `                                            | `search_document: ` |
-| E5 (`e5-multilingual`)                                                            | `query: `                                                   | `passage: `         |
-| BGE (`bge-*`), MxBai (`mxbai-large`)                                              | `Represent this sentence for searching relevant passages: ` | _(none)_            |
-| MiniLM, Jina Code                                                                 | _(none)_                                                    | _(none)_            |
-
-If you built a Nomic, E5 or ModernBERT index before prefixes were added, `fila search` will warn you. Run `fila index` to rebuild it.
+Below this is Qwen4 output. Apologies in advance:
 
 //! Design note why the user-tier
 //! `$FILAMENT_HOME/config.toml` is deferred even under `index --global`.
