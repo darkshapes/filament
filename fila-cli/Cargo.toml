@@ -21,19 +21,19 @@ demongrep = { path = "../dgrep" }
 fastembed = "5.0"
 hf-hub = "0.5.0"
 
-anyhow = "1.0"
+anyhow = { workspace = true }
 
 clap = { workspace = true }
 chrono = { workspace = true }
-dirs = "5.0"
+dirs = { workspace = true }
 serde = { workspace = true }
 # preserve_order keeps `schema_version` as the first key of every JSON document.
 serde_json = { workspace = true, features = ["preserve_order"] }
-toml = "0.8"
+toml = { workspace = true }
 # Comment-preserving TOML editing for `fila config init`'s idempotent merge.
 # Same 0.22.x the `toml` crate already resolves — no new lockfile entries.
 toml_edit = "0.22"
-tokio = { version = "1.40", features = ["rt-multi-thread", "macros"] }
+tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true, features = ["fmt"] }
 

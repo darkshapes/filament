@@ -7,22 +7,22 @@
 high -
 
 - consolidate toml, anyhow, dirs, tokio
-- prune `brahm/.dockerignore` and inert fixture manifests/credentials
+- prune `grahm/.dockerignore` and inert fixture manifests/credentials
 - dgrep/src/server/mod.rs:25-48 and :176-182 privately redefine DatabaseEntry, DatabaseType, CombinedStats. Should reuse crate::database's public?
 - DatabaseType::name() unused
 - Finish renaming`demongrep` to `dgrep` and `brahm` to `grahm`
 
 high +
 
-- agent SKILL.md file instruct `fila` command usage OR consider CLI option
-- async parallelization of `dgrep` and `grahm`
 - collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
 - collapse `server`/`watch` and scan options into a command
-- switch fastembed to rustic-ai/uni-xervo/ or for gpu support and modern models
 - find way to integrate 'calling' into library
+- agent SKILL.md file instruct `fila` command usage OR consider CLI option
+- parallelization or concurrency or async of `dgrep` and `grahm`
 
 med
 
+- switch fastembed to rustic-ai/uni-xervo/ or for gpu support and modern models
 - line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
 - dgrep's `output::set_quiet` is global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it. review this
 - brahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each

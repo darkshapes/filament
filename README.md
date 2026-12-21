@@ -6,7 +6,7 @@
 
 # filament
 
-`filament` makes code easier to search. Quickly reveal dependencies and find relevant code directly from the command line. For autonomous work, eliminate wasteful `grep`/`read`/`sed` probing. By building a hybrid graph and semantic vector store of a codebase, `filament` improves overall retrieval efficiency, performance and accuracy. It does not a require network connection, does not provide telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
+`filament` makes code easier to search. Quickly reveal dependencies and find relevant code directly from the command line. For autonomous work, eliminate wasteful `grep`/`read`/`sed` probing. By building a hybrid graph and semantic vector store of a codebase, `filament` improves overall retrieval efficiency, performance and accuracy while providing a natural language tool useful for both manual CLI or automated assistant use. It does not a require network connection, does not provide telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
 
 ## Setup
 

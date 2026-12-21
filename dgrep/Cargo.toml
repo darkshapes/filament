@@ -17,9 +17,8 @@ path = "src/lib.rs"
 
 [dependencies]
 # I/O
-tokio = { version = "1.40", features = ["full"] }
-anyhow = "1.0"
-thiserror = { workspace = true }
+tokio = { workspace = true }
+anyhow = { workspace = true }
 
 # ML & Embeddings
 fastembed = "5.0"
@@ -53,7 +52,7 @@ uuid = { version = "1.11", features = ["v4", "serde"] }
 chrono = { workspace = true }
 colored = "2.1"
 indicatif = "0.17"
-dirs = "5.0"
+dirs = { workspace = true }
 num_cpus = "1.16"
 async-trait = "0.1"
 # Vector database
