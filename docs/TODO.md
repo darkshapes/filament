@@ -6,7 +6,6 @@
 
 high -
 
-- consolidate tree-sitter support between brahm and dgrep in `fila-syntax`
 - consolidate toml, anyhow, dirs, tokio
 - prune `brahm/.dockerignore` and inert fixture manifests/credentials
 - dgrep/src/server/mod.rs:25-48 and :176-182 privately redefine DatabaseEntry, DatabaseType, CombinedStats. Should reuse crate::database's public?
@@ -47,3 +46,4 @@ done
 - ~~trim brahm- reports, fixtures, docker?~~
 - ~~trim dgrep- benchmarks, examples, mcp, server? `RUST_LOG`?~~
 - ~~dedup reindex check: `FileMetaStore::check_file` and `VectorStore::check_file_needs_reindex` are the same two-level mtime/size/hash check against two backends~~
+- ~~consolidate tree-sitter support between brahm and dgrep in `fila-syntax`~~

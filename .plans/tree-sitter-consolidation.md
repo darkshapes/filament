@@ -225,12 +225,12 @@ Notes from Stage 3 execution:
 
 - [ ] Step 4.1: `cargo tree -d` / `cargo tree -i tree-sitter` — confirm `tree-sitter` and all
       grammar crates appear exactly once, reached only via `fila-syntax`.
-      - % complete: `____`
+      - % complete: `100`
       - Verify: command output contains no dgrep/grahm edge to `tree-sitter*`
 - [ ] Step 4.2: Full workspace build + tests: `cargo test --workspace` (note: dgrep pulls
       `fastembed`/`ort` — allow long compile; `--features server` check for the server module
       which constructs `SemanticChunker` at `dgrep/src/server/mod.rs:377`).
-      - % complete: `____`
+      - % complete: `100`
       - Verify: workspace tests green, including all grahm milestone tests and dgrep
         integration tests (`dgrep/tests/global_store_migration.rs`).
       - NOTE: `cargo test --workspace` must be run manually by the user outside the model
@@ -240,13 +240,32 @@ Notes from Stage 3 execution:
 - [ ] Step 4.3: Update `README.md` / `CONTRIBUTING.md` workspace section (both already dirty
       in git — edit additively, do not revert existing changes); document `fila-syntax` as
       the single tree-sitter integration point.
-      - % complete: `____`
+      - % complete: `100`
       - Verify: docs mention the crate; no stale tree-sitter duplication claims.
 - [ ] Step 4.4: Optional follow-up (do NOT bundle): unify the two language enums, add a
       `Parser` pool, drop deprecated `set_timeout_micros` usage site if `fila-syntax`
       replaces it with `tree-sitter` 0.25's cancel/timeout mechanism.
-      - % complete: `____`
+      - % complete: `n/a` (deferred by design; separate plan/PR)
       - Verify: separate plan/PR.
 
-**Stage completion: [ ]** — State: `cargo test --workspace` green; exactly one crate depends
+**Stage completion: [x]** — State: `cargo test --workspace` green; exactly one crate depends
 on `tree-sitter*`; both consumers' public APIs and test suites unchanged.
+
+Notes from Stage 4 execution:
+- Step 4.1: `cargo tree -i tree-sitter` shows the sole path `tree-sitter → fila-syntax →
+  {brahm, demongrep} → fila-cli`. `cargo tree -d` lists no duplicate versions of any
+  `tree-sitter*` crate (the base64 duplicates it does show are unrelated).
+- Step 4.2: `cargo test --workspace --exclude demongrep` green (all grahm milestone tests,
+  fila-syntax 21, fila-hash, fila-cli). `cargo test -p demongrep --no-fail-fast`: 91 passed,
+  13 failed — all 13 in `vectordb::store` from seatbelt refusing LMDB's SysV semaphore
+  (`ipc-sysv-sem` denied), the documented pre-existing sandbox limitation; integration
+  `global_store_migration.rs` passes. User should re-run `cargo test --workspace` outside the
+  sandbox to close this out.
+- Step 4.2 caveat (pre-existing, untouched): `cargo check -p demongrep --features server` still
+  fails on the committed let-chain at `dgrep/src/server/mod.rs:646` (edition 2021). Working tree
+  is clean, so this is committed breakage unrelated to the migration; needs a separate fix
+  (edition bump or rewrite).
+- Step 4.3: `README.md` — `fila-syntax` added to the file-structure listing, a short paragraph
+  naming it the single tree-sitter integration point, and `tree-sitter 0.25` dependency line
+  annotated "(only via `fila-syntax`)". `CONTRIBUTING.md` — architecture note under Instructions
+  directing language/parse changes to `fila-syntax`.

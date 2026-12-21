@@ -86,18 +86,19 @@ File structure:
 
 ```text
 filament/
-├── grahm/      # ast parse and repo analysis distilled from `DDharm007/brahm`
-├── dgrep/      # vector search and database distilled from `yxanul/demongrep`
-├── docs/       # Specific configuration details and settings descriptions
-├── fila-cli/   # `fila` terminal command line interface
-├── fila-hash/  # domain-separated BLAKE3 hash fingerprinting
-├── README.md   # <--  you are here
+├── grahm/        # ast parse and repo analysis distilled from `DDharm007/brahm`
+├── dgrep/        # vector search and database distilled from `yxanul/demongrep`
+├── docs/         # Specific configuration details and settings descriptions
+├── fila-cli/     # `fila` terminal command line interface
+├── fila-hash/    # domain-separated BLAKE3 hash fingerprinting
+├── fila-syntax/  # tree-sitter integration: grammars, parsing, parsed-tree helpers
+├── README.md     # <--  you are here
 ```
 
 External dependencies:
 
 - Rust 2021, min ver `1.80`
-- `tree-sitter 0.25`
+- `tree-sitter 0.25` (only via `fila-syntax`)
 - `petgraph 0.8.3`
 - `clap 4.5` (`derive`), `serde` / `serde_json` / `toml`
 - `arroy` approximate nearest neighbor search
