@@ -643,14 +643,16 @@ async fn handle_file_deleted(state: &ServerState, path: &PathBuf) -> Result<()> 
         store.remove_file_metadata(path)?
     };
 
-    if let Some(chunk_ids) = chunk_ids && !chunk_ids.is_empty() {
-        println!(
-            "    Removing: {} ({} chunks)",
-            path.display(),
-            chunk_ids.len()
-        );
-        let mut store = local_store.write().await;
-        store.delete_chunks(&chunk_ids)?;
+    if let Some(chunk_ids) = chunk_ids {
+        if !chunk_ids.is_empty() {
+            println!(
+                "    Removing: {} ({} chunks)",
+                path.display(),
+                chunk_ids.len()
+            );
+            let mut store = local_store.write().await;
+            store.delete_chunks(&chunk_ids)?;
+        }
     }
 
     Ok(())

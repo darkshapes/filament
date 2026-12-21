@@ -261,10 +261,10 @@ Notes from Stage 4 execution:
   (`ipc-sysv-sem` denied), the documented pre-existing sandbox limitation; integration
   `global_store_migration.rs` passes. User should re-run `cargo test --workspace` outside the
   sandbox to close this out.
-- Step 4.2 caveat (pre-existing, untouched): `cargo check -p demongrep --features server` still
-  fails on the committed let-chain at `dgrep/src/server/mod.rs:646` (edition 2021). Working tree
-  is clean, so this is committed breakage unrelated to the migration; needs a separate fix
-  (edition bump or rewrite).
+- Step 4.2 caveat (pre-existing): `cargo check -p demongrep --features server` failed on a
+  committed let-chain at `dgrep/src/server/mod.rs:646` (let chains need edition 2024; dgrep is
+  2021). Fixed after Stage 4 by rewriting to the nested-`if` 2021 equivalent; the server
+  feature now checks clean. Edition bump deferred (not warranted for one construct).
 - Step 4.3: `README.md` — `fila-syntax` added to the file-structure listing, a short paragraph
   naming it the single tree-sitter integration point, and `tree-sitter 0.25` dependency line
   annotated "(only via `fila-syntax`)". `CONTRIBUTING.md` — architecture note under Instructions
