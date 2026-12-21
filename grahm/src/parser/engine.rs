@@ -59,9 +59,8 @@ impl LanguageParser for TreeSitterEngine {
         lang: SupportedLanguage,
         config: &ParserConfig,
     ) -> Result<ParsedSource, ParserError> {
-        let parsed =
-            parse_source(source, lang.language_id(), &parse_options(config))
-        .map_err(|e| ParserError::from_parse(e, None))?;
+        let parsed = parse_source(source, lang.language_id(), &parse_options(config))
+            .map_err(|e| ParserError::from_parse(e, None))?;
 
         if parsed.has_errors() && !config.allow_partial_parse {
             return Err(ParserError::ParseFailed {

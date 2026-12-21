@@ -45,11 +45,11 @@ impl Paths {
         let state_root = std::env::var_os("FILAMENT_HOME")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
-            .unwrap_or_else(|| home_dir().join(".config").join("fila"));
+            .unwrap_or_else(|| Self::default_state_root(&home_dir()));
         let model_cache = std::env::var_os("FILAMENT_MODEL_CACHE")
             .filter(|v| !v.is_empty())
             .map(PathBuf::from)
-            .unwrap_or_else(|| home_dir().join(".cache").join("huggingface").join("hub"));
+            .unwrap_or_else(|| Self::default_model_cache(&home_dir()));
         Self {
             state_root,
             model_cache,
@@ -62,6 +62,17 @@ impl Paths {
             state_root,
             model_cache,
         }
+    }
+
+    /// The default state root (`~/.config/fila`) for a home directory.
+    pub fn default_state_root(home: &Path) -> PathBuf {
+        home.join(".config").join("fila")
+    }
+
+    /// The default model cache root (`~/.cache/huggingface/hub`) for a home
+    /// directory, mirroring the huggingface-hub layout.
+    pub fn default_model_cache(home: &Path) -> PathBuf {
+        home.join(".cache").join("huggingface").join("hub")
     }
 
     pub fn state_root(&self) -> &Path {
@@ -89,44 +100,16 @@ impl Paths {
     }
 }
 
-/// State root: `$FILAMENT_HOME` if set and non-empty, else `~/.config/fila`.
-pub fn config_dir() -> PathBuf {
-    Paths::from_env().state_root().to_path_buf()
-}
-
-/// Root directory holding global index stores (`<config_dir>/stores`).
-pub fn global_stores_root() -> PathBuf {
-    Paths::from_env().global_stores_root()
-}
-
-/// `<config_dir>/projects.json`
-pub fn mapping_file() -> PathBuf {
-    Paths::from_env().mapping_file()
-}
-
-/// Root for embedding/reranker model downloads: `$FILAMENT_MODEL_CACHE`
-/// if set and non-empty, else `~/.cache/huggingface/hub` (standard HF cache).
-pub fn model_cache_dir() -> PathBuf {
-    Paths::from_env().model_cache().to_path_buf()
-}
-
 /// Local (per-repo) index DB: `<repo>/.fila.db`. `repo` is canonicalized when
 /// possible; a non-canonical or non-existent path is used as given.
 pub fn local_db_path(repo: &Path) -> PathBuf {
     canonical(repo).join(LOCAL_DB_NAME)
 }
 
-/// Global index DB for a repo: `<global_stores_root>/<hash(canonical repo)>`.
-/// `repo` is canonicalized before hashing; a non-canonical or non-existent
-/// path is hashed as given (matches historical call-site behavior).
-pub fn global_db_path(repo: &Path) -> PathBuf {
-    Paths::from_env().global_db_path(repo)
-}
-
-/// True if `p` is a global store, i.e. its parent is `<config_dir>/stores`.
-pub fn is_global_db_path(p: &Path) -> bool {
+/// True if `p` is a global store, i.e. its parent is `<state_root>/stores`.
+pub fn is_global_db_path(paths: &Paths, p: &Path) -> bool {
     p.parent()
-        .is_some_and(|parent| parent == global_stores_root())
+        .is_some_and(|parent| parent == paths.global_stores_root())
 }
 
 /// True if `p` is a local per-repo index DB (filename `.fila.db`).
@@ -145,64 +128,48 @@ fn home_dir() -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Mutex;
-
-    // Env vars are process-wide; serialize the tests that touch them.
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
-
-    struct EnvGuard {
-        _lock: std::sync::MutexGuard<'static, ()>,
-    }
-
-    impl EnvGuard {
-        fn set(vars: &[(&str, &Path)]) -> Self {
-            let lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-            for (key, value) in vars {
-                unsafe { std::env::set_var(key, value) };
-            }
-            Self { _lock: lock }
-        }
-    }
-
-    impl Drop for EnvGuard {
-        fn drop(&mut self) {
-            unsafe {
-                std::env::remove_var("FILAMENT_HOME");
-                std::env::remove_var("FILAMENT_MODEL_CACHE");
-            }
-        }
-    }
+    use serial_test::serial;
 
     #[test]
-    fn config_dir_and_stores_follow_filament_home() {
+    fn paths_derive_from_state_root() {
         let tmp = tempfile::tempdir().unwrap();
-        let _guard = EnvGuard::set(&[("FILAMENT_HOME", tmp.path())]);
+        let paths = Paths::new(tmp.path().to_path_buf(), tmp.path().join("models"));
 
-        assert_eq!(config_dir(), tmp.path());
-        assert_eq!(global_stores_root(), tmp.path().join("stores"));
-        assert_eq!(mapping_file(), tmp.path().join("projects.json"));
+        assert_eq!(paths.state_root(), tmp.path());
+        assert_eq!(paths.global_stores_root(), tmp.path().join("stores"));
+        assert_eq!(paths.mapping_file(), tmp.path().join("projects.json"));
     }
 
+    /// The only test that touches the process env: `#[serial]` keeps it away
+    /// from every other test in this binary, so no mutex is needed.
     #[test]
-    fn empty_filament_home_falls_back_to_default_root() {
-        // Only asserts the fallback shape; does not touch the real home dir.
-        let _guard = EnvGuard::set(&[("FILAMENT_HOME", Path::new(""))]);
-        assert_eq!(config_dir(), home_dir().join(".config").join("fila"));
-    }
-
-    #[test]
-    fn model_cache_dir_uses_override_then_hf_default() {
+    #[serial]
+    fn from_env_overrides_and_fallbacks() {
+        // Override wins for both roots.
         let tmp = tempfile::tempdir().unwrap();
         let cache = tmp.path().join("models");
-        let _guard = EnvGuard::set(&[("FILAMENT_MODEL_CACHE", &cache)]);
-        assert_eq!(model_cache_dir(), cache);
+        unsafe {
+            std::env::set_var("FILAMENT_HOME", tmp.path());
+            std::env::set_var("FILAMENT_MODEL_CACHE", &cache);
+        }
+        let paths = Paths::from_env();
+        assert_eq!(paths.state_root(), tmp.path());
+        assert_eq!(paths.model_cache(), cache);
 
-        drop(_guard);
-        let _guard2 = EnvGuard::set(&[("FILAMENT_MODEL_CACHE", Path::new(""))]);
-        assert_eq!(
-            model_cache_dir(),
-            home_dir().join(".cache").join("huggingface").join("hub")
-        );
+        // Empty overrides fall back to the home defaults; the assertion
+        // compares shapes only and never touches the real home directory.
+        unsafe {
+            std::env::set_var("FILAMENT_HOME", "");
+            std::env::set_var("FILAMENT_MODEL_CACHE", "");
+        }
+        let paths = Paths::from_env();
+        assert_eq!(paths.state_root(), Paths::default_state_root(&home_dir()));
+        assert_eq!(paths.model_cache(), Paths::default_model_cache(&home_dir()));
+
+        unsafe {
+            std::env::remove_var("FILAMENT_HOME");
+            std::env::remove_var("FILAMENT_MODEL_CACHE");
+        }
     }
 
     #[test]
@@ -212,15 +179,14 @@ mod tests {
         let path = local_db_path(tmp.path());
         assert_eq!(path, repo.join(".fila.db"));
         assert!(is_local_db_path(&path));
-        assert!(!is_global_db_path(&path));
+        let paths = Paths::new(tmp.path().to_path_buf(), tmp.path().join("models"));
+        assert!(!is_global_db_path(&paths, &path));
     }
 
     #[test]
     fn global_db_path_uses_fila_hash_store_scheme() {
         let tmp = tempfile::tempdir().unwrap();
         let repo = tmp.path().canonicalize().unwrap();
-        let _guard = EnvGuard::set(&[("FILAMENT_HOME", tmp.path())]);
-
         // Known vector for the store domain (verified against blake3 1.8.7);
         // the directory name is the first 16 hex chars.
         assert_eq!(
@@ -228,44 +194,45 @@ mod tests {
             "44f0542efcc69ad3"
         );
 
+        let paths = Paths::new(tmp.path().to_path_buf(), tmp.path().join("models"));
         let expected = tmp
             .path()
             .join("stores")
             .join(&fila_hash::path_id(STORE_HASH_DOMAIN, &repo)[..STORE_HASH_LEN]);
 
-        assert_eq!(global_db_path(&repo), expected);
+        assert_eq!(paths.global_db_path(&repo), expected);
     }
 
     #[test]
     fn classification_by_parent_and_filename() {
         let tmp = tempfile::tempdir().unwrap();
-        let _guard = EnvGuard::set(&[("FILAMENT_HOME", tmp.path())]);
+        let paths = Paths::new(tmp.path().to_path_buf(), tmp.path().join("models"));
 
-        let global = global_db_path(tmp.path());
-        assert!(is_global_db_path(&global));
+        let global = paths.global_db_path(tmp.path());
+        assert!(is_global_db_path(&paths, &global));
         assert!(!is_local_db_path(&global));
 
         // A file that merely lives under a directory named "stores" is not global.
         let impostor = tmp.path().join("elsewhere").join("stores").join("abc123");
-        assert!(!is_global_db_path(&impostor));
+        assert!(!is_global_db_path(&paths, &impostor));
 
         assert!(!is_local_db_path(Path::new("/repo/.demongrep.db")));
     }
 
     #[test]
-    fn global_index_search_clear_round_trip_under_filament_home() {
+    fn global_index_search_clear_round_trip_under_injected_paths() {
         let tmp = tempfile::tempdir().unwrap();
-        let _guard = EnvGuard::set(&[("FILAMENT_HOME", tmp.path())]);
+        let paths = Paths::new(tmp.path().to_path_buf(), tmp.path().join("models"));
 
         let repo = tempfile::tempdir().unwrap();
         let repo = repo.path().canonicalize().unwrap();
 
         // Simulate `index --global` side effects (get_index_db_path's contract).
-        let db = global_db_path(&repo);
-        std::fs::create_dir_all(global_stores_root()).unwrap();
+        let db = paths.global_db_path(&repo);
+        std::fs::create_dir_all(paths.global_stores_root()).unwrap();
         std::fs::create_dir_all(&db).unwrap();
         std::fs::write(
-            mapping_file(),
+            paths.mapping_file(),
             serde_json::to_string_pretty(&std::collections::HashMap::from([(
                 repo.to_string_lossy().to_string(),
                 db.to_string_lossy().to_string(),
@@ -275,21 +242,12 @@ mod tests {
         .unwrap();
 
         // Search must find the global store and classify it as global.
-        let found = crate::index::get_search_db_paths(Some(repo.clone())).unwrap();
+        let found = crate::index::get_search_db_paths(&paths, Some(repo.clone())).unwrap();
         assert_eq!(found, vec![db.clone()], "global store must be discoverable");
-        assert!(is_global_db_path(&found[0]));
+        assert!(is_global_db_path(&paths, &found[0]));
 
-        // Everything lives under the redirected root...
-        assert!(global_stores_root().starts_with(tmp.path()));
-        assert!(mapping_file().starts_with(tmp.path()));
-
-        // ...and nothing was written to the deprecated pre-unification location.
-        if let Some(home) = dirs::home_dir() {
-            assert!(!home
-                .join(".demongrep")
-                .join("stores")
-                .join(db.file_name().unwrap())
-                .exists());
-        }
+        // Everything lives under the injected root...
+        assert!(paths.global_stores_root().starts_with(tmp.path()));
+        assert!(paths.mapping_file().starts_with(tmp.path()));
     }
 }

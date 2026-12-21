@@ -2,7 +2,7 @@
 //!
 //! Nothing in this module writes to stdout; presentation is `crate::render`'s job and
 //! disk writes are the vector store's own (`.fila.db` next to the indexed repo, or the
-//! shared store under `demongrep::paths::config_dir()`).
+//! shared store under the injected [`Paths`]).
 
 use std::collections::HashMap;
 use std::fs;
@@ -65,14 +65,13 @@ pub struct IndexProducts {
 }
 
 /// Index a repository into its vector store and return the products.
-pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
-    let paths = Paths::from_env();
+pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
     let project_path = req.path.clone().unwrap_or_else(|| PathBuf::from("."));
     let canonical = fs::canonicalize(&project_path)
         .with_context(|| format!("path '{}' does not exist", project_path.display()))?;
 
     let local_db = demongrep::paths::local_db_path(&canonical);
-    let global_db = demongrep::paths::global_db_path(&canonical);
+    let global_db = paths.global_db_path(&canonical);
     let global_exists = global_db.exists();
 
     if local_db.exists() && global_exists {
@@ -97,7 +96,7 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
 
     let model = req.model.unwrap_or_default();
     let db_path = if req.global {
-        create_global_store(&canonical)?
+        create_global_store(paths, &canonical)?
     } else {
         local_db.clone()
     };
@@ -193,8 +192,8 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
     }
 
     // Phase 3: embeddings (preflight: no implicit model download)
-    crate::model::ensure_cached(model.into())?;
-    let mut embedding_service = EmbeddingService::with_model_and_paths(model, &paths)?;
+    crate::model::ensure_cached(model.into(), paths)?;
+    let mut embedding_service = EmbeddingService::with_model_and_paths(model, paths)?;
     let embedded_chunks = if all_chunks.is_empty() {
         vec![]
     } else {
@@ -307,13 +306,13 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
 
 /// Create the global store directory and record the project mapping, mirroring dgrep's
 /// `get_index_db_path` side effects (the mapping keeps `demongrep list` working).
-/// Locations come from `demongrep::paths` so fila-cli and dgrep never diverge.
-fn create_global_store(canonical_repo: &Path) -> Result<PathBuf> {
-    let db_path = demongrep::paths::global_db_path(canonical_repo);
-    fs::create_dir_all(demongrep::paths::global_stores_root())?;
+/// Locations come from the injected [`Paths`] so fila-cli and dgrep never diverge.
+fn create_global_store(paths: &Paths, canonical_repo: &Path) -> Result<PathBuf> {
+    let db_path = paths.global_db_path(canonical_repo);
+    fs::create_dir_all(paths.global_stores_root())?;
     fs::create_dir_all(&db_path)?;
 
-    let mapping_file = demongrep::paths::mapping_file();
+    let mapping_file = paths.mapping_file();
     if let Some(parent) = mapping_file.parent() {
         fs::create_dir_all(parent)?;
     }
@@ -402,10 +401,13 @@ fn no_database(path: &Path) -> anyhow::Error {
 }
 
 /// Run a semantic search and return the ranked results.
-pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchProducts> {
-    let paths = Paths::from_env();
+pub async fn search(
+    req: &SearchRequest,
+    paths: &Paths,
+    with_timings: bool,
+) -> Result<SearchProducts> {
     let search_root = req.path.clone().unwrap_or_else(|| PathBuf::from("."));
-    let db_paths = get_search_db_paths(Some(search_root.clone()))
+    let db_paths = get_search_db_paths(paths, Some(search_root.clone()))
         .with_context(|| format!("could not resolve path '{}'", search_root.display()))?;
     if db_paths.is_empty() {
         return Err(no_database(&search_root));
@@ -428,10 +430,10 @@ pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchPro
         }
     }
     let (model_type, dimensions) = resolve_index_model(&db_paths[0], req.model)?;
-    crate::model::ensure_cached(model_type.into())?;
+    crate::model::ensure_cached(model_type.into(), paths)?;
 
     let total_start = Instant::now();
-    let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, &paths)?;
+    let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
     let embed_start = Instant::now();
     let query_embedding = embedding_service.embed_query(&req.query)?;
     let embed_duration = embed_start.elapsed();
@@ -442,7 +444,7 @@ pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchPro
     for db_path in &db_paths {
         let db_start = Instant::now();
         if req.sync {
-            sync_store(db_path, model_type)?;
+            sync_store(db_path, model_type, paths)?;
         }
 
         let store = VectorStore::new(db_path, dimensions)?;
@@ -496,7 +498,7 @@ pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchPro
     let results = dedupe_and_sort(all_results);
     let (results, rerank_duration) = if req.rerank {
         let start = Instant::now();
-        let out = neural_rerank(&req.query, results, &paths)?;
+        let out = neural_rerank(&req.query, results, paths)?;
         (out, start.elapsed())
     } else {
         (results, Duration::ZERO)
@@ -605,13 +607,13 @@ fn apply_path_filter(results: Vec<SearchResult>, filter: Option<&str>) -> Vec<Se
 }
 
 /// Re-embed changed files in an existing store, mirroring `demongrep search --sync`.
-fn sync_store(db_path: &Path, model_type: ModelType) -> Result<()> {
+fn sync_store(db_path: &Path, model_type: ModelType, paths: &Paths) -> Result<()> {
     let project_root = db_path.parent().unwrap_or(Path::new("."));
 
     let walker = FileWalker::new(project_root.to_path_buf());
     let (files, _) = walker.walk()?;
 
-    let mut embedding_service = EmbeddingService::with_model(model_type)?;
+    let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
     let mut chunker = SemanticChunker::new(100, 2000, 10);
     let mut store = VectorStore::new(db_path, model_type.dimensions())?;
 
@@ -669,9 +671,9 @@ pub struct StatsProducts {
 }
 
 /// Report store statistics for the database backing `path`.
-pub async fn stats(path: Option<PathBuf>) -> Result<StatsProducts> {
+pub async fn stats(path: Option<PathBuf>, paths: &Paths) -> Result<StatsProducts> {
     let search_root = path.unwrap_or_else(|| PathBuf::from("."));
-    let db_paths = get_search_db_paths(Some(search_root.clone()))?;
+    let db_paths = get_search_db_paths(paths, Some(search_root.clone()))?;
     let db_path = db_paths
         .first()
         .ok_or_else(|| no_database(&search_root))?

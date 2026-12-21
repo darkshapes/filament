@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 
 use crate::embed::ModelType;
 use crate::index::get_search_db_paths;
+use crate::paths::Paths;
 use crate::vectordb::{SearchResult, VectorStore};
 
 /// Type of database (local or global)
@@ -79,8 +80,8 @@ pub struct DatabaseManager {
 
 impl DatabaseManager {
     /// Load all available databases for a given path
-    pub fn load(path: Option<PathBuf>) -> Result<Self> {
-        let db_paths = get_search_db_paths(path)?;
+    pub fn load(paths: &Paths, path: Option<PathBuf>) -> Result<Self> {
+        let db_paths = get_search_db_paths(paths, path)?;
 
         if db_paths.is_empty() {
             return Err(anyhow!("No databases found"));

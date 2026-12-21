@@ -13,6 +13,8 @@ high -
 
 high +
 
+- https://github.com/lightonai/fastkmeans-rs
+- switch fastembed to rustic-ai/uni-xervo/ or protortyp/ rerank-mini for gpu support and modern models (fastembed directml is windows only)
 - collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
 - collapse `server`/`watch` and scan options into a command
 - find way to integrate 'calling' into library
@@ -21,7 +23,6 @@ high +
 
 med
 
-- switch fastembed to rustic-ai/uni-xervo/ or for gpu support and modern models (fastembed only supports directml on windows for some reason)
 - line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
 - dgrep's `output::set_quiet` is global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it. review this
 - brahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
@@ -47,3 +48,4 @@ done
 - ~~dedup reindex check: `FileMetaStore::check_file` and `VectorStore::check_file_needs_reindex` are the same two-level mtime/size/hash check against two backends~~
 - ~~consolidate tree-sitter support between brahm and dgrep in `fila-syntax`~~
 - ~~consolidate toml, anyhow, dirs, tokio, toml_edit~~
+- ~~migrate paths to `fila-cli` and reduce hermetic test complexity~~

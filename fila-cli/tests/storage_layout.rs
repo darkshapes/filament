@@ -6,11 +6,12 @@ mod hermetic;
 
 use std::path::Path;
 
-/// `FILAMENT_HOME` set: global store + mapping live under it, local DB in the repo.
+/// Injected `Paths`: global store + mapping live under the state root, local
+/// DB in the repo.
 #[test]
-fn global_and_local_locations_follow_filament_home() {
+fn global_and_local_locations_follow_injected_paths() {
     let iso = hermetic::isolate();
-    let home = iso.filament_home();
+    let paths = iso.paths();
 
     let repo = tempfile::tempdir().unwrap();
     let repo = repo.path().canonicalize().unwrap();
@@ -19,11 +20,14 @@ fn global_and_local_locations_follow_filament_home() {
     assert_eq!(local, repo.join(".fila.db"));
     assert!(demongrep::paths::is_local_db_path(&local));
 
-    let global = demongrep::paths::global_db_path(&repo);
-    assert_eq!(global.parent().unwrap(), home.join("stores"));
-    assert!(demongrep::paths::is_global_db_path(&global));
+    let global = paths.global_db_path(&repo);
+    assert_eq!(global.parent().unwrap(), paths.global_stores_root());
+    assert!(demongrep::paths::is_global_db_path(paths, &global));
 
-    assert_eq!(demongrep::paths::mapping_file(), home.join("projects.json"));
+    assert_eq!(
+        paths.mapping_file(),
+        paths.state_root().join("projects.json")
+    );
 }
 
 /// The store a repo maps to is stable and classified as global; distinct repos
@@ -37,36 +41,34 @@ fn global_store_path_is_stable_and_unique_per_repo() {
     let a = repo_a.path().canonicalize().unwrap();
     let b = repo_b.path().canonicalize().unwrap();
 
-    let ga = demongrep::paths::global_db_path(&a);
-    assert_eq!(
-        ga,
-        demongrep::paths::global_db_path(&a),
-        "path must be stable"
-    );
+    let paths = _iso.paths();
+
+    let ga = paths.global_db_path(&a);
+    assert_eq!(ga, paths.global_db_path(&a), "path must be stable");
     assert_ne!(
         ga,
-        demongrep::paths::global_db_path(&b),
+        paths.global_db_path(&b),
         "distinct repos need distinct stores"
     );
 }
 
-/// Search discovers the store under the configured root (`FILAMENT_HOME` here)
-/// and only that one.
+/// Search discovers the store under the injected state root and only that one.
 #[test]
 fn search_discovers_store_under_configured_root() {
-    let _iso = hermetic::isolate();
+    let iso = hermetic::isolate();
+    let paths = iso.paths();
 
     let repo = tempfile::tempdir().unwrap();
     let repo = repo.path().canonicalize().unwrap();
 
     // Nothing indexed anywhere yet.
-    let found = demongrep::index::get_search_db_paths(Some(repo.clone())).unwrap();
+    let found = demongrep::index::get_search_db_paths(paths, Some(repo.clone())).unwrap();
     assert!(found.is_empty(), "expected no databases, got {found:?}");
 
-    // Create a store under FILAMENT_HOME; search must find exactly that one.
-    let global = demongrep::paths::global_db_path(&repo);
+    // Create a store under the injected root; search must find exactly that one.
+    let global = paths.global_db_path(&repo);
     std::fs::create_dir_all(&global).unwrap();
-    let found = demongrep::index::get_search_db_paths(Some(repo.clone())).unwrap();
+    let found = demongrep::index::get_search_db_paths(paths, Some(repo.clone())).unwrap();
     assert_eq!(found, vec![global], "new-root store must be discovered");
 }
 
@@ -74,13 +76,14 @@ fn search_discovers_store_under_configured_root() {
 /// guard's Drop already asserts the real one is untouched, this pins the fake.
 #[test]
 fn no_legacy_state_dir_is_created() {
-    let _iso = hermetic::isolate();
+    let iso = hermetic::isolate();
+    let paths = iso.paths();
     let repo = tempfile::tempdir().unwrap();
     let repo = repo.path().canonicalize().unwrap();
 
-    let global = demongrep::paths::global_db_path(&repo);
+    let global = paths.global_db_path(&repo);
     std::fs::create_dir_all(&global).unwrap();
-    let _ = demongrep::index::get_search_db_paths(Some(repo)).unwrap();
+    let _ = demongrep::index::get_search_db_paths(paths, Some(repo)).unwrap();
 
     let legacy = Path::new(hermetic::Hermetic::fake_home()).join(".demongrep");
     assert!(

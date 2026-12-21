@@ -1,7 +1,7 @@
 //! Include extraction for C and C++ source files.
 
-use std::path::Path;
 use fila_syntax::Node;
+use std::path::Path;
 
 use crate::dependencies::types::{ExportStatement, ImportKind, ImportSpecifier, ImportStatement};
 use crate::parser::ParsedSource;

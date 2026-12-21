@@ -4,9 +4,14 @@
 //! skipped by default: indexing needs the ONNX runtime (a macOS semaphore syscall the
 //! dev sandbox denies) plus downloaded model weights. Brahm tests are hermetic.
 //!
-//! Every test runs inside `hermetic::isolate()` (Stage 3.2): `FILAMENT_HOME`,
-//! `FASTEMBED_CACHE_DIR`, and `HOME` point at temp dirs, and the guard asserts the
-//! real `~/.demongrep` is untouched on the way out.
+//! The ml tests additionally pin the injection payoff: with an injected `Paths`
+//! and the hermetic env (`FASTEMBED_CACHE_DIR` pointed away, real `$HOME`
+//! replaced), a full `index` + `search` round trip lands everything under the
+//! isolate and touches no env var and no real home.
+//!
+//! Every test runs inside `hermetic::isolate()`: the dgrep layout is injected as a
+//! `Paths` value (no env mutation), and the guard asserts the real `~/.demongrep`
+//! is untouched on the way out.
 
 mod hermetic;
 
@@ -121,8 +126,8 @@ fn offline_guard_fails_fast_on_empty_cache() {
 
     // Preflight (what index/search/trace run before loading any model) must fail.
     let kind = fila_cli::model::ModelKind::Embed(demongrep::embed::ModelType::default());
-    let err =
-        fila_cli::model::ensure_cached(kind).expect_err("empty cache must fail the preflight");
+    let err = fila_cli::model::ensure_cached(kind, iso.paths())
+        .expect_err("empty cache must fail the preflight");
     let msg = format!("{err:#}");
     assert!(
         msg.contains("fila model download"),
@@ -130,7 +135,7 @@ fn offline_guard_fails_fast_on_empty_cache() {
     );
 
     // Listing also downloads nothing and creates no cache dir.
-    fila_cli::model::list().unwrap();
+    fila_cli::model::list(iso.paths()).unwrap();
     assert!(
         !cache.exists(),
         "list/preflight must not create or populate the cache"
@@ -152,6 +157,12 @@ const TRACKED_VARS: &[&str] = &[
     "FASTEMBED_CACHE_DIR",
     "RUST_LOG",
 ];
+
+/// `Paths` a no-env process would resolve; the env-snapshot tests consume only
+/// `state_root`/`model_cache` from it.
+fn fallback_paths() -> demongrep::paths::Paths {
+    demongrep::paths::Paths::from_env()
+}
 
 /// Clear every tracked var under the env lock; returns the names that were
 /// set, for [`restore_env`].
@@ -185,7 +196,7 @@ fn config_show_end_to_end_all_defaults_without_env() {
         config_file.is_none(),
         "fresh temp dir must have no fila.toml"
     );
-    let env = fila_cli::config::EnvSources::from_environment();
+    let env = fila_cli::config::EnvSources::from_environment(&fallback_paths());
     assert!(!env.active, "no tracked var may be set");
 
     let doc = fila_cli::render::config_show_json_value(&cfg, config_file.as_deref(), &env);
@@ -224,7 +235,7 @@ fn config_show_end_to_end_env_var_flips_sources() {
 
     let (cfg, config_file) =
         fila_cli::config::FilaConfig::find_or_error(repo.path()).expect("no config, no error");
-    let env = fila_cli::config::EnvSources::from_environment();
+    let env = fila_cli::config::EnvSources::from_environment(&fallback_paths());
     assert!(env.active, "FILAMENT_HOME must register as active");
     assert!(env.vars.iter().any(|(name, _)| name == "FILAMENT_HOME"));
     assert_eq!(env.state_root, custom_home);
@@ -271,13 +282,16 @@ mod ml {
         let dir = tempdir().unwrap();
         write_fixture_repo(dir.path());
 
-        let indexed = fila_cli::demongrep::index(&fila_cli::demongrep::IndexRequest {
-            path: Some(dir.path().to_path_buf()),
-            dry_run: false,
-            global: false,
-            model: None,
-            enrich: false,
-        })
+        let indexed = fila_cli::demongrep::index(
+            &fila_cli::demongrep::IndexRequest {
+                path: Some(dir.path().to_path_buf()),
+                dry_run: false,
+                global: false,
+                model: None,
+                enrich: false,
+            },
+            iso.paths(),
+        )
         .await
         .expect("index should succeed");
         assert!(indexed.files_discovered > 0);
@@ -295,7 +309,7 @@ mod ml {
             path: Some(dir.path().to_path_buf()),
             ..fila_cli::demongrep::SearchRequest::new("authenticate a user")
         };
-        let products = fila_cli::demongrep::search(&req, false)
+        let products = fila_cli::demongrep::search(&req, iso.paths(), false)
             .await
             .expect("search should succeed");
         assert!(!products.results.is_empty());
@@ -304,13 +318,15 @@ mod ml {
 
     #[tokio::test]
     async fn search_without_index_errors() {
-        let _iso = hermetic::isolate();
+        let iso = hermetic::isolate();
         let dir = tempdir().unwrap();
         let req = fila_cli::demongrep::SearchRequest {
             path: Some(dir.path().to_path_buf()),
             ..fila_cli::demongrep::SearchRequest::new("anything")
         };
-        let err = fila_cli::demongrep::search(&req, false).await.unwrap_err();
+        let err = fila_cli::demongrep::search(&req, iso.paths(), false)
+            .await
+            .unwrap_err();
         assert!(err.to_string().contains("no demongrep database found"));
     }
 
@@ -321,22 +337,87 @@ mod ml {
         let dir = tempdir().unwrap();
         write_fixture_repo(dir.path());
 
-        let indexed = fila_cli::demongrep::index(&fila_cli::demongrep::IndexRequest {
-            path: Some(dir.path().to_path_buf()),
-            dry_run: false,
-            global: true,
-            model: None,
-            enrich: false,
-        })
+        let indexed = fila_cli::demongrep::index(
+            &fila_cli::demongrep::IndexRequest {
+                path: Some(dir.path().to_path_buf()),
+                dry_run: false,
+                global: true,
+                model: None,
+                enrich: false,
+            },
+            iso.paths(),
+        )
         .await
         .expect("global index should succeed");
 
         assert!(
             indexed.database_path.starts_with(iso.filament_home()),
-            "global store {:?} must live under FILAMENT_HOME {:?}",
+            "global store {:?} must live under the injected state root {:?}",
             indexed.database_path,
             iso.filament_home()
         );
         assert!(iso.filament_home().join("projects.json").exists());
+    }
+
+    /// Stage 5 payoff: an injected `Paths` is the *only* layout source. The
+    /// hermetic env points `FASTEMBED_CACHE_DIR` and `$HOME` away from the
+    /// isolate, so any env-driven or real-home write would fail these asserts.
+    #[tokio::test]
+    async fn injected_paths_ignore_env_and_real_home() {
+        let iso = hermetic::isolate();
+        let dir = tempdir().unwrap();
+        write_fixture_repo(dir.path());
+
+        // Precondition: the ambient env must not offer a layout the test could
+        // accidentally rely on instead of the injected `Paths`.
+        assert!(std::env::var_os("FILAMENT_HOME").is_none());
+        assert!(std::env::var_os("FILAMENT_MODEL_CACHE").is_none());
+
+        let indexed = fila_cli::demongrep::index(
+            &fila_cli::demongrep::IndexRequest {
+                path: Some(dir.path().to_path_buf()),
+                dry_run: false,
+                global: false,
+                model: None,
+                enrich: false,
+            },
+            iso.paths(),
+        )
+        .await
+        .expect("index should succeed");
+
+        let req = fila_cli::demongrep::SearchRequest {
+            path: Some(dir.path().to_path_buf()),
+            ..fila_cli::demongrep::SearchRequest::new("authenticate a user")
+        };
+        let products = fila_cli::demongrep::search(&req, iso.paths(), false)
+            .await
+            .expect("search should succeed");
+        assert!(!products.results.is_empty());
+
+        // Weights landed in the injected model cache — not the legacy
+        // `FASTEMBED_CACHE_DIR`, not the fake `$HOME`, not the repo.
+        assert!(
+            std::fs::read_dir(iso.model_cache_dir())
+                .unwrap()
+                .next()
+                .is_some(),
+            "model weights should populate the injected model cache"
+        );
+        assert!(
+            std::fs::read_dir(iso.cache_dir()).unwrap().next().is_none(),
+            "FASTEMBED_CACHE_DIR must be ignored when Paths is injected"
+        );
+        let fake_home_entries: Vec<_> = std::fs::read_dir(hermetic::Hermetic::fake_home())
+            .unwrap()
+            .flatten()
+            .filter(|e| e.file_name() != ".demongrep")
+            .collect();
+        assert!(
+            fake_home_entries.is_empty(),
+            "nothing may land in the fake HOME: {fake_home_entries:?}"
+        );
+        assert!(!dir.path().join(".fastembed_cache").exists());
+        assert_eq!(indexed.database_path, dir.path().join(".fila.db"));
     }
 }

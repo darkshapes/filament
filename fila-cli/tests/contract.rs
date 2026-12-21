@@ -552,7 +552,7 @@ fn assert_single_line_document(doc: &serde_json::Value) {
 
 #[test]
 fn every_document_is_one_line_one_document() {
-    let _iso = hermetic::isolate();
+    let iso = hermetic::isolate();
     assert_single_line_document(&render::search_json_value(&search_products()));
     assert_single_line_document(&render::index_json_value(&index_products()).unwrap());
     assert_single_line_document(&render::report_json_value(&summary(), None).unwrap());
@@ -573,7 +573,7 @@ fn every_document_is_one_line_one_document() {
     assert_single_line_document(&render::config_show_json_value(
         &default_config(),
         None,
-        &fila_cli::config::EnvSources::from_environment(),
+        &fila_cli::config::EnvSources::from_environment(iso.paths()),
     ));
 }
 
@@ -583,8 +583,8 @@ fn every_document_is_one_line_one_document() {
 
 #[test]
 fn model_list_document_pins_key_sets() {
-    let _iso = hermetic::isolate();
-    let entries = fila_cli::model::list().unwrap();
+    let iso = hermetic::isolate();
+    let entries = fila_cli::model::list(iso.paths()).unwrap();
     let doc = render::model_list_json_value(std::path::Path::new("/cache"), false, &entries);
     assert_doc_keys(&doc, &["cache_dir", "offline", "models"]);
 

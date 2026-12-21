@@ -9,6 +9,7 @@ use crate::embed::{EmbeddingService, ModelType};
 use crate::file::FileWalker;
 use crate::fts::FtsStore;
 use crate::index::get_search_db_paths;
+use crate::paths::Paths;
 use crate::rerank::{rrf_fusion, vector_only, FusedResult, NeuralReranker};
 use crate::vectordb::VectorStore;
 
@@ -71,6 +72,7 @@ fn read_prefix_version(db_path: &Path) -> u64 {
 /// Search the codebase (searches both local and global databases)
 #[allow(clippy::too_many_arguments)]
 pub async fn search(
+    paths: &Paths,
     query: &str,
     max_results: usize,
     per_file: usize,
@@ -88,7 +90,7 @@ pub async fn search(
     rerank_top: usize,
 ) -> Result<()> {
     // Get all database paths (local + global)
-    let db_paths = get_search_db_paths(path.clone())?;
+    let db_paths = get_search_db_paths(paths, path.clone())?;
 
     if db_paths.is_empty() {
         println!("{}", "⛌ No database found!".red());
@@ -149,7 +151,7 @@ pub async fn search(
 
     // Initialize embedding service once (shared across all databases)
     let start = Instant::now();
-    let mut embedding_service = EmbeddingService::with_model(model_type)?;
+    let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
     let model_load_duration = start.elapsed();
 
     // Embed query once
@@ -169,7 +171,7 @@ pub async fn search(
                 };
                 println!("{}", format!("⧖ Syncing {} database...", db_type).yellow());
             }
-            sync_database(&db_path, model_type)?;
+            sync_database(paths, &db_path, model_type)?;
         }
 
         // Load this database
@@ -253,7 +255,7 @@ pub async fn search(
     let mut rerank_duration = Duration::ZERO;
     if rerank && !results.is_empty() {
         let start = Instant::now();
-        match NeuralReranker::new() {
+        match NeuralReranker::with_paths(paths) {
             Ok(mut reranker) => {
                 let documents: Vec<String> = results.iter().map(|r| r.content.clone()).collect();
                 let rrf_scores: Vec<f32> = results.iter().map(|r| r.score).collect();
@@ -435,7 +437,7 @@ pub async fn search(
 }
 
 /// Sync database by re-indexing changed files
-fn sync_database(db_path: &Path, model_type: ModelType) -> Result<()> {
+fn sync_database(paths: &Paths, db_path: &Path, model_type: ModelType) -> Result<()> {
     let project_path = db_path.parent().unwrap_or(std::path::Path::new("."));
 
     // Walk the file system
@@ -443,7 +445,7 @@ fn sync_database(db_path: &Path, model_type: ModelType) -> Result<()> {
     let (files, _stats) = walker.walk()?;
 
     // Initialize services
-    let mut embedding_service = EmbeddingService::with_model(model_type)?;
+    let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
     let mut chunker = SemanticChunker::new(100, 2000, 10);
     let mut store = VectorStore::new(db_path, model_type.dimensions())?;
 

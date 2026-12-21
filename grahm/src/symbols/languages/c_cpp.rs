@@ -1,7 +1,7 @@
 //! Symbol extraction for C and C++ source files.
 
-use std::path::Path;
 use fila_syntax::Node;
+use std::path::Path;
 
 use crate::parser::ParsedSource;
 use crate::symbols::id::generate_symbol_id;

@@ -182,8 +182,14 @@ mod tests {
         for lang in LanguageId::all() {
             // Loading the grammar must succeed and actually parse something.
             let mut parser = tree_sitter::Parser::new();
-            parser.set_language(&lang.grammar()).expect("grammar load failed");
-            assert!(parser.parse("x", None).is_some(), "{} failed to parse", lang);
+            parser
+                .set_language(&lang.grammar())
+                .expect("grammar load failed");
+            assert!(
+                parser.parse("x", None).is_some(),
+                "{} failed to parse",
+                lang
+            );
         }
     }
 
@@ -200,8 +206,14 @@ mod tests {
             LanguageId::from_extension("mjs"),
             Some(LanguageId::JavaScript)
         );
-        assert_eq!(LanguageId::from_extension("jsx"), Some(LanguageId::JavaScript));
-        assert_eq!(LanguageId::from_extension("mts"), Some(LanguageId::TypeScript));
+        assert_eq!(
+            LanguageId::from_extension("jsx"),
+            Some(LanguageId::JavaScript)
+        );
+        assert_eq!(
+            LanguageId::from_extension("mts"),
+            Some(LanguageId::TypeScript)
+        );
         assert_eq!(LanguageId::from_extension("tsx"), Some(LanguageId::Tsx));
         assert_eq!(LanguageId::from_extension("pyi"), Some(LanguageId::Python));
         assert_eq!(LanguageId::from_extension("hh"), Some(LanguageId::Cpp));

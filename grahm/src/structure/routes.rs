@@ -1,7 +1,7 @@
 //! Detection of HTTP API routes across web frameworks.
 
-use std::path::Path;
 use fila_syntax::Node;
+use std::path::Path;
 
 use super::types::{ApiRoute, HttpMethod};
 use crate::parser::{ParsedSource, SourceSpan, SupportedLanguage};

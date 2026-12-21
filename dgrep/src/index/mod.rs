@@ -9,22 +9,22 @@ use crate::database::DatabaseManager;
 use crate::embed::{EmbeddingService, ModelType};
 use crate::file::FileWalker;
 use crate::fts::FtsStore;
-use crate::paths;
+use crate::paths::Paths;
 use crate::vectordb::{VectorStore, SCHEMA_VERSION};
 
 /// Get the database path for indexing
-fn get_index_db_path(path: Option<PathBuf>, global: bool) -> Result<PathBuf> {
+fn get_index_db_path(paths: &Paths, path: Option<PathBuf>, global: bool) -> Result<PathBuf> {
     let project_path = path.unwrap_or_else(|| PathBuf::from("."));
     let canonical_path = project_path.canonicalize()?;
 
     if global {
         // Global mode: shared store root, one directory per canonical repo hash
-        let db_path = paths::global_db_path(&canonical_path);
-        std::fs::create_dir_all(paths::global_stores_root())?;
-        migrate_legacy_global_store(canonical_path.as_path(), db_path.as_path());
+        let db_path = paths.global_db_path(&canonical_path);
+        std::fs::create_dir_all(paths.global_stores_root())?;
+        migrate_legacy_global_store(paths, canonical_path.as_path(), db_path.as_path());
 
         // Save project mapping for later reference
-        save_project_mapping(&canonical_path, &db_path)?;
+        save_project_mapping(paths, &canonical_path, &db_path)?;
 
         Ok(db_path)
     } else {
@@ -35,10 +35,10 @@ fn get_index_db_path(path: Option<PathBuf>, global: bool) -> Result<PathBuf> {
 
 /// Test entry point: run the legacy-store migration for `canonical_repo`.
 #[doc(hidden)]
-pub fn migrate_legacy_global_store_for_test(canonical_repo: &Path) {
-    let db_path = paths::global_db_path(canonical_repo);
-    let _ = std::fs::create_dir_all(paths::global_stores_root());
-    migrate_legacy_global_store(canonical_repo, &db_path);
+pub fn migrate_legacy_global_store_for_test(paths: &Paths, canonical_repo: &Path) {
+    let db_path = paths.global_db_path(canonical_repo);
+    let _ = std::fs::create_dir_all(paths.global_stores_root());
+    migrate_legacy_global_store(paths, canonical_repo, &db_path);
 }
 
 /// Rename a global store created under the pre-`fila-hash` directory naming
@@ -46,12 +46,12 @@ pub fn migrate_legacy_global_store_for_test(canonical_repo: &Path) {
 /// with `DefaultHasher` (unstable across Rust versions), so its directory can
 /// only be identified via the mapping file; when the old directory cannot be
 /// found, the fresh store at `new_path` is simply created by the caller.
-fn migrate_legacy_global_store(canonical_repo: &Path, new_path: &Path) {
+fn migrate_legacy_global_store(paths: &Paths, canonical_repo: &Path, new_path: &Path) {
     if new_path.exists() {
         return;
     }
 
-    let Ok(content) = std::fs::read_to_string(paths::mapping_file()) else {
+    let Ok(content) = std::fs::read_to_string(paths.mapping_file()) else {
         return;
     };
     let Ok(mappings) = serde_json::from_str::<std::collections::HashMap<String, String>>(&content)
@@ -69,7 +69,7 @@ fn migrate_legacy_global_store(canonical_repo: &Path, new_path: &Path) {
     // current-scheme path itself.
     let under_stores_root = legacy
         .parent()
-        .is_some_and(|parent| parent == paths::global_stores_root());
+        .is_some_and(|parent| parent == paths.global_stores_root());
     if !under_stores_root || legacy == new_path || !legacy.exists() {
         return;
     }
@@ -94,8 +94,8 @@ fn migrate_legacy_global_store(canonical_repo: &Path, new_path: &Path) {
 }
 
 /// Get all database paths to search (local + global)
-pub fn get_search_db_paths(path: Option<PathBuf>) -> Result<Vec<PathBuf>> {
-    let mut paths = Vec::new();
+pub fn get_search_db_paths(paths: &Paths, path: Option<PathBuf>) -> Result<Vec<PathBuf>> {
+    let mut found = Vec::new();
 
     let project_path = path.unwrap_or_else(|| PathBuf::from("."));
     let canonical_path = project_path.canonicalize()?;
@@ -103,21 +103,21 @@ pub fn get_search_db_paths(path: Option<PathBuf>) -> Result<Vec<PathBuf>> {
     // 1. Check local database
     let local_db = crate::paths::local_db_path(&canonical_path);
     if local_db.exists() {
-        paths.push(local_db);
+        found.push(local_db);
     }
 
     // 2. Check global database
-    let global_db = paths::global_db_path(&canonical_path);
+    let global_db = paths.global_db_path(&canonical_path);
     if global_db.exists() {
-        paths.push(global_db);
+        found.push(global_db);
     }
 
-    Ok(paths)
+    Ok(found)
 }
 
 /// Save project -> database mapping
-fn save_project_mapping(project_path: &Path, db_path: &Path) -> Result<()> {
-    let mapping_file = paths::mapping_file();
+fn save_project_mapping(paths: &Paths, project_path: &Path, db_path: &Path) -> Result<()> {
+    let mapping_file = paths.mapping_file();
     std::fs::create_dir_all(mapping_file.parent().unwrap_or_else(|| Path::new(".")))?;
 
     // Load existing mappings
@@ -140,8 +140,8 @@ fn save_project_mapping(project_path: &Path, db_path: &Path) -> Result<()> {
 }
 
 /// Find databases for a project by name (searches in projects.json)
-fn find_project_databases(project_name: &str) -> Result<Vec<PathBuf>> {
-    let mapping_file = paths::mapping_file();
+fn find_project_databases(paths: &Paths, project_name: &str) -> Result<Vec<PathBuf>> {
+    let mapping_file = paths.mapping_file();
 
     if !mapping_file.exists() {
         return Ok(Vec::new());
@@ -184,8 +184,8 @@ fn find_project_databases(project_name: &str) -> Result<Vec<PathBuf>> {
 
 /// Remove a project from the projects.json mapping
 /// Remove entries from projects.json for deleted database paths
-fn cleanup_project_mappings(deleted_db_paths: &[PathBuf]) -> Result<()> {
-    let mapping_file = paths::mapping_file();
+fn cleanup_project_mappings(paths: &Paths, deleted_db_paths: &[PathBuf]) -> Result<()> {
+    let mapping_file = paths.mapping_file();
 
     if !mapping_file.exists() {
         return Ok(());
@@ -210,36 +210,9 @@ fn cleanup_project_mappings(deleted_db_paths: &[PathBuf]) -> Result<()> {
     Ok(())
 }
 
-/// Remove project from mapping by name (legacy - used when --project flag is passed)
-fn remove_from_project_mapping(project_name: &str) -> Result<()> {
-    let mapping_file = paths::mapping_file();
-
-    if !mapping_file.exists() {
-        return Ok(());
-    }
-
-    let content = std::fs::read_to_string(&mapping_file)?;
-    let mut mappings: std::collections::HashMap<String, String> = serde_json::from_str(&content)?;
-
-    // Remove matching projects
-    mappings.retain(|project_path, _| {
-        let matches = project_path.contains(project_name)
-            || PathBuf::from(project_path)
-                .file_name()
-                .and_then(|n| n.to_str())
-                .map(|n| n.contains(project_name))
-                .unwrap_or(false);
-        !matches // Keep if NOT matching
-    });
-
-    // Write back
-    std::fs::write(&mapping_file, serde_json::to_string_pretty(&mappings)?)?;
-
-    Ok(())
-}
-
 /// Index a repository
 pub async fn index(
+    paths: &Paths,
     path: Option<PathBuf>,
     dry_run: bool,
     _force: bool,
@@ -251,7 +224,7 @@ pub async fn index(
 
     // Check for existing databases (local and global)
     let local_db_path = crate::paths::local_db_path(&canonical_path);
-    let global_db_path = paths::global_db_path(&canonical_path);
+    let global_db_path = paths.global_db_path(&canonical_path);
 
     let local_exists = local_db_path.exists();
     let global_exists = global_db_path.exists();
@@ -304,7 +277,7 @@ pub async fn index(
         return Err(anyhow::anyhow!("Global database already exists"));
     }
 
-    let db_path = get_index_db_path(Some(canonical_path.clone()), global)?;
+    let db_path = get_index_db_path(paths, Some(canonical_path.clone()), global)?;
     let model_type = model.unwrap_or_default();
 
     println!("{}", " dgrep indexer".bright_cyan().bold());
@@ -509,7 +482,7 @@ pub async fn index(
     let start = Instant::now();
     println!("⧖ Initializing embedding model...");
 
-    let mut embedding_service = EmbeddingService::with_model(model_type)?;
+    let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
     println!(
         "✔ Model loaded: {} ({} dims)",
         embedding_service.model_name(),
@@ -741,13 +714,13 @@ pub async fn index(
 }
 
 /// List all indexed repositories
-pub async fn list() -> Result<()> {
+pub async fn list(paths: &Paths) -> Result<()> {
     println!("{}", " Indexed Repositories".bright_cyan().bold());
     println!("{}", "=".repeat(60));
 
     // Check current directory
     let current_dir = std::env::current_dir()?;
-    let db_paths = get_search_db_paths(Some(current_dir.clone()))?;
+    let db_paths = get_search_db_paths(paths, Some(current_dir.clone()))?;
 
     if db_paths.is_empty() {
         println!("\n{}", "No databases found for current directory".yellow());
@@ -765,7 +738,7 @@ pub async fn list() -> Result<()> {
     }
 
     // List all global databases
-    let mapping_file = paths::mapping_file();
+    let mapping_file = paths.mapping_file();
     if mapping_file.exists() {
         if let Ok(content) = std::fs::read_to_string(&mapping_file) {
             if let Ok(mappings) =
@@ -788,9 +761,9 @@ pub async fn list() -> Result<()> {
 }
 
 /// Show statistics about the vector database - REFACTORED to use DatabaseManager
-pub async fn stats(path: Option<PathBuf>) -> Result<()> {
+pub async fn stats(paths: &Paths, path: Option<PathBuf>) -> Result<()> {
     // Load all databases using DatabaseManager
-    let db_manager = match DatabaseManager::load(path) {
+    let db_manager = match DatabaseManager::load(paths, path) {
         Ok(manager) => manager,
         Err(_) => {
             println!("{}", "⛌ No database found!".red());
@@ -868,13 +841,18 @@ pub async fn stats(path: Option<PathBuf>) -> Result<()> {
 }
 
 /// Clear the vector database
-pub async fn clear(path: Option<PathBuf>, yes: bool, project: Option<String>) -> Result<()> {
+pub async fn clear(
+    paths: &Paths,
+    path: Option<PathBuf>,
+    yes: bool,
+    project: Option<String>,
+) -> Result<()> {
     let db_paths = if let Some(project_name) = &project {
         // Look up project in projects.json
-        find_project_databases(project_name)?
+        find_project_databases(paths, project_name)?
     } else {
         // Use current directory
-        get_search_db_paths(path)?
+        get_search_db_paths(paths, path)?
     };
 
     if db_paths.is_empty() {
@@ -941,7 +919,7 @@ pub async fn clear(path: Option<PathBuf>, yes: bool, project: Option<String>) ->
 
     // Clean up projects.json for any deleted global databases
     if !deleted_global_dbs.is_empty() {
-        if let Err(e) = cleanup_project_mappings(&deleted_global_dbs) {
+        if let Err(e) = cleanup_project_mappings(paths, &deleted_global_dbs) {
             eprintln!(
                 "{}",
                 format!("⟁  Warning: Could not clean up projects.json: {}", e).yellow()

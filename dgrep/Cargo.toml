@@ -53,7 +53,6 @@ chrono = { workspace = true }
 colored = "2.1"
 indicatif = "0.17"
 dirs = { workspace = true }
-num_cpus = "1.16"
 async-trait = "0.1"
 # Vector database
 arroy = "0.5"
@@ -64,6 +63,7 @@ rand = "0.8"
 [dev-dependencies]
 tempfile = { workspace = true }
 pretty_assertions = "1.4"
+serial_test = "3.2"
 
 [features]
 default = []

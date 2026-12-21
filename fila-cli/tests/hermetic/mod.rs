@@ -1,32 +1,29 @@
 #![allow(dead_code)] // shared module: not every test binary uses every accessor
-//! Shared hermetic test setup (Stage 3.2): tests that touch dgrep state or the
-//! embedding cache must run inside [`isolate`], which redirects every filesystem
-//! location those calls can reach:
+//! Shared hermetic test setup. Tests that touch dgrep state or the embedding
+//! cache run inside [`isolate`], which redirects every filesystem location via
+//! an injected [`Paths`] — no env var is set for layout redirection:
 //!
-//! - `FILAMENT_HOME` -> fresh temp dir (global store + projects mapping, for both
-//!   fila-cli and dgrep — dgrep's `paths::*` honors it too)
-//! - `FILAMENT_MODEL_CACHE` -> fresh temp dir (model weights; `model::effective_cache_dir`
-//!   resolves through `demongrep::paths::model_cache_dir`, which honors it)
-//! - `FASTEMBED_CACHE_DIR` -> fresh temp dir (fastembed weights; nothing lands in
-//!   a repo-local `.fastembed_cache`)
-//! - `HOME` -> a process-wide fake dir (dgrep's `get_search_db_paths` resolves its
-//!   global-store lookup through `dirs::home_dir()`, which reads `$HOME`; dgrep
-//!   stays untouched, so `$HOME` is the only lever)
+//! - state root -> `<temp>/filament-home` (global store + projects mapping)
+//! - model cache -> `<temp>/model-cache` (model weights)
+//! - `FASTEMBED_CACHE_DIR` -> `<temp>/fastembed-cache` (legacy fastembed default;
+//!   filament reads the injected cache instead — see [`Hermetic::model_cache_dir`])
+//! - `HOME` -> a process-wide fake dir (guards against a stray `from_env`
+//!   regression: any real-home read lands in the fake dir and fails loudly)
 //!
-//! Note: dgrep's model cache root is `FILAMENT_MODEL_CACHE` / `~/.cache/huggingface`
-//! (`HF_HOME` still wins over both — tests must not set it); `FASTEMBED_CACHE_DIR`
-//! only feeds fastembed's own default, which filament no longer uses.
+//! Note: `$HF_HOME` still wins over the injected model cache in
+//! `fila_cli::model::effective_cache_dir`; tests must not set it.
 //!
-//! Env vars are process-global while tests run as parallel threads, so every env
-//! mutation is serialized under one mutex: each [`isolate`] guard holds it for its
-//! lifetime. `HOME` is redirected exactly once per process and never restored (a
-//! later test's temp dir would dangle for everyone); `FILAMENT_HOME` and
-//! `FASTEMBED_CACHE_DIR` are re-pointed per test, since all users hold the lock.
+//! Env vars are process-global while tests run as parallel threads, so every
+//! env mutation is serialized under one mutex: each [`isolate`] guard holds it
+//! for its lifetime. `HOME` is redirected exactly once per process and never
+//! restored (a later test's temp dir would dangle for everyone);
+//! `FASTEMBED_CACHE_DIR` is re-pointed per test, since all users hold the lock.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::SystemTime;
 
+use demongrep::paths::Paths;
 use tempfile::TempDir;
 
 /// Recursive snapshot: (path relative to root, mtime).
@@ -37,10 +34,12 @@ static FAKE_HOME: OnceLock<PathBuf> = OnceLock::new();
 /// The real `~/.demongrep` path (if it existed) and its startup snapshot.
 static BASELINE: OnceLock<Option<(PathBuf, Snapshot)>> = OnceLock::new();
 
-/// A hermetic environment; holds the env mutex and a per-test temp root until dropped.
+/// A hermetic environment: an injected [`Paths`], an env-mutex guard, and a
+/// per-test temp root until dropped.
 pub struct Hermetic {
     _lock: MutexGuard<'static, ()>,
     root: TempDir,
+    paths: Paths,
 }
 
 /// Serialize env mutations across tests (same lock [`isolate`] uses).
@@ -52,13 +51,18 @@ pub fn env_lock() -> MutexGuard<'static, ()> {
 }
 
 impl Hermetic {
+    /// The injected layout: no env, no `dirs` — everything resolves here.
+    pub fn paths(&self) -> &Paths {
+        &self.paths
+    }
+
     /// The per-test `FILAMENT_HOME` (global stores + `projects.json` land here).
     pub fn filament_home(&self) -> PathBuf {
         self.root.path().join("filament-home")
     }
 
     /// The per-test `FASTEMBED_CACHE_DIR` (legacy fastembed default; filament reads
-    /// `FILAMENT_MODEL_CACHE` instead — see [`Hermetic::model_cache_dir`]).
+    /// the injected cache instead — see [`Hermetic::model_cache_dir`]).
     pub fn cache_dir(&self) -> PathBuf {
         self.root.path().join("fastembed-cache")
     }
@@ -84,7 +88,9 @@ impl Drop for Hermetic {
     }
 }
 
-/// Set up the hermetic env; keep the returned guard alive for the whole test.
+/// Set up the hermetic environment; keep the returned guard alive for the
+/// whole test. The layout is fully injected ([`Hermetic::paths`]); only
+/// `HOME`/`FASTEMBED_CACHE_DIR` are set, to catch un-injected stray reads.
 pub fn isolate() -> Hermetic {
     let lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
 
@@ -101,16 +107,23 @@ pub fn isolate() -> Hermetic {
     let root = TempDir::new().expect("hermetic tempdir");
     std::fs::create_dir_all(root.path().join("filament-home")).unwrap();
     std::fs::create_dir_all(root.path().join("fastembed-cache")).unwrap();
-    std::env::set_var("FILAMENT_HOME", root.path().join("filament-home"));
     std::env::set_var("FASTEMBED_CACHE_DIR", root.path().join("fastembed-cache"));
-    std::env::set_var("FILAMENT_MODEL_CACHE", root.path().join("model-cache"));
 
-    Hermetic { _lock: lock, root }
+    let paths = Paths::new(
+        root.path().join("filament-home"),
+        root.path().join("model-cache"),
+    );
+
+    Hermetic {
+        _lock: lock,
+        root,
+        paths,
+    }
 }
 
 /// The real `~/.demongrep` must be byte-stable across the whole test binary.
 /// No baseline (the directory did not exist before the run) means there is nothing
-/// to compare; a test *creating* it would instead fail the FILAMENT_HOME assertions.
+/// to compare; a test *creating* it would instead fail the state-root assertions.
 fn assert_real_home_untouched() {
     let Some((dir, entries)) = BASELINE.get().and_then(|b| b.as_ref()) else {
         return;

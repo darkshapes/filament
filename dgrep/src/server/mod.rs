@@ -18,6 +18,7 @@ use crate::chunker::SemanticChunker;
 use crate::embed::{EmbeddingService, ModelType};
 use crate::file::FileWalker;
 use crate::index::get_search_db_paths;
+use crate::paths::Paths;
 use crate::vectordb::VectorStore;
 use crate::watch::{FileEvent, FileWatcher};
 
@@ -248,7 +249,7 @@ struct StatusResponse {
 /// 3. Two-level change detection (mtime + hash)
 /// 4. Tracks chunk IDs for efficient incremental updates
 /// 5. **Dual-database support**: Searches both local and global databases
-pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
+pub async fn serve(paths: &Paths, port: u16, path: Option<PathBuf>) -> Result<()> {
     let root = path
         .clone()
         .unwrap_or_else(|| PathBuf::from("."))
@@ -260,7 +261,7 @@ pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
     println!(" Port: {}", port);
 
     // Get all available database paths
-    let db_paths = get_search_db_paths(path)?;
+    let db_paths = get_search_db_paths(paths, path)?;
 
     if db_paths.is_empty() {
         println!("\n{}", "⛌ No databases found!".red());
@@ -295,7 +296,7 @@ pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
     // Initialize embedding service
     let model_type = ModelType::default();
     println!("\n⧖ Loading embedding model...");
-    let embedding_service = EmbeddingService::with_model(model_type)?;
+    let embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
     let dimensions = embedding_service.dimensions();
     println!("   Model: {} ({} dims)", model_type.name(), dimensions);
 
@@ -309,7 +310,7 @@ pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
                 "\n{}",
                 "⧖ Local database empty, performing initial index...".yellow()
             );
-            store = initial_index(root.clone(), local_path.clone(), model_type).await?;
+            store = initial_index(paths, root.clone(), local_path.clone(), model_type).await?;
         } else {
             println!(
                 "   ✔ Local: {} chunks from {} files",
@@ -337,7 +338,8 @@ pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
                             "⧖ Global database empty, performing initial index...".yellow()
                         );
                         let store =
-                            initial_index(root.clone(), global_path.clone(), model_type).await?;
+                            initial_index(paths, root.clone(), global_path.clone(), model_type)
+                                .await?;
                         Some(store)
                     } else {
                         println!(
@@ -397,6 +399,7 @@ pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
 }
 
 async fn initial_index(
+    paths: &Paths,
     root: PathBuf,
     db_path: PathBuf,
     model_type: ModelType,
@@ -435,7 +438,7 @@ async fn initial_index(
     println!("  Created {} chunks", all_chunks.len());
 
     // Embedding
-    let mut embedding_service = EmbeddingService::with_model(model_type)?;
+    let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
     let embedded_chunks = embedding_service.embed_chunks(all_chunks)?;
     println!("  Generated {} embeddings", embedded_chunks.len());
 

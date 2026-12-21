@@ -2,7 +2,6 @@
 #![allow(dead_code)]
 
 pub mod chunker;
-pub mod config;
 pub mod database; // NEW: Add database module
 pub mod embed;
 pub mod file;
@@ -20,7 +19,6 @@ pub mod watch;
 
 // Re-export commonly used types
 pub use chunker::{Chunk, ChunkKind, Chunker};
-pub use config::Config;
 pub use database::{CombinedStats, Database, DatabaseManager, DatabaseType};
 pub use embed::{CacheStats, EmbeddedChunk, EmbeddingService, ModelType};
 pub use file::{FileInfo, FileWalker, Language, WalkStats};

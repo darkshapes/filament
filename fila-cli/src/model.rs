@@ -4,7 +4,7 @@
 //! progress and always constructs the ONNX session) and talk to `hf-hub` directly:
 //!
 //! - **Download** uses hf-hub's `ApiRepo::get`, which fetches from the network only
-//!   on a cache miss, into `demongrep::paths::model_cache_dir()` — the exact layout
+//!   on a cache miss, into the cache root the caller injects — the exact layout
 //!   fastembed reads from.
 //! - **Preflight** ([`ensure_cached`]) checks the same cache via hf-hub's pure-filesystem
 //!   `CacheRepo::get` (never downloads) before index/search load a model, so a cache
@@ -25,6 +25,8 @@ use std::path::{Path, PathBuf};
 use anyhow::{anyhow, Context, Result};
 use fastembed::{RerankerModel, TextRerank};
 use hf_hub::{Cache, Repo};
+
+use demongrep::paths::Paths;
 
 /// Anything `fila model` can list or download.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -130,12 +132,13 @@ fn fastembed_model_info(
 }
 
 /// The effective model cache root, mirroring fastembed's resolution:
-/// `$HF_HOME/hub` wins, else `$FILAMENT_MODEL_CACHE`, else `~/.cache/huggingface/hub`.
-pub fn effective_cache_dir() -> PathBuf {
+/// `$HF_HOME/hub` wins, else the injected cache root
+/// (`$FILAMENT_MODEL_CACHE`, else `~/.cache/huggingface/hub`).
+pub fn effective_cache_dir(paths: &Paths) -> PathBuf {
     if let Some(hf_home) = std::env::var("HF_HOME").ok().filter(|v| !v.is_empty()) {
         return PathBuf::from(hf_home).join("hub");
     }
-    demongrep::paths::model_cache_dir()
+    paths.model_cache().to_path_buf()
 }
 
 /// Repo cache root for a `model_code` (e.g. `Xenova/all-MiniLM-L6-v2`):
@@ -155,8 +158,8 @@ pub struct ModelEntry {
 
 /// List every managed model with its cache state. Never touches the network and
 /// never creates the cache directory.
-pub fn list() -> Result<Vec<ModelEntry>> {
-    let cache_dir = effective_cache_dir();
+pub fn list(paths: &Paths) -> Result<Vec<ModelEntry>> {
+    let cache_dir = effective_cache_dir(paths);
     Ok(ModelKind::all()
         .into_iter()
         .map(|kind| {
@@ -178,9 +181,9 @@ pub fn list() -> Result<Vec<ModelEntry>> {
 /// request plus local renames, no bulk transfer.
 ///
 /// This is the only `fila` path that goes online.
-pub fn download(kind: ModelKind) -> Result<(PathBuf, u64)> {
+pub fn download(kind: ModelKind, paths: &Paths) -> Result<(PathBuf, u64)> {
     let repo_id = kind.repo();
-    let cache_dir = effective_cache_dir();
+    let cache_dir = effective_cache_dir(paths);
     let repo = Repo::model(repo_id.to_string());
 
     let api = hf_hub::api::sync::ApiBuilder::new()
@@ -255,10 +258,11 @@ impl ModelFiles {
 /// Fail fast when `kind` is not fully cached: check every file fastembed would
 /// retrieve against the local hf-hub cache (pure filesystem, never downloads).
 /// Returns `Ok(())` when the model is ready to load offline.
-pub fn ensure_cached(kind: ModelKind) -> Result<()> {
+pub fn ensure_cached(kind: ModelKind, paths: &Paths) -> Result<()> {
+    let cache_dir = effective_cache_dir(paths);
     let repo_id = kind.repo();
     let name = kind.name();
-    let cache = Cache::new(effective_cache_dir());
+    let cache = Cache::new(cache_dir.clone());
     let repo = cache.repo(Repo::model(repo_id.to_string()));
     let files = model_info(&kind)?;
 
@@ -272,7 +276,7 @@ pub fn ensure_cached(kind: ModelKind) -> Result<()> {
         return Ok(());
     }
 
-    let cache_root = repo_cache_dir(&effective_cache_dir(), repo_id);
+    let cache_root = repo_cache_dir(&cache_dir, repo_id);
     let shown: Vec<&str> = missing.iter().copied().take(3).collect();
     Err(anyhow!(
         "model '{}' is not downloaded ({} missing file(s): {}); \
@@ -326,19 +330,20 @@ mod tests {
     }
 
     #[test]
-    fn effective_cache_dir_prefers_hf_home_then_filament_override() {
-        let lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    fn effective_cache_dir_prefers_hf_home_then_injected_cache() {
         let tmp = tempfile::tempdir().unwrap();
 
         let cache = tmp.path().join("models");
-        unsafe { std::env::set_var("FILAMENT_MODEL_CACHE", &cache) };
-        let _guard = EnvGuard { _lock: lock };
+        let paths = Paths::new(tmp.path().to_path_buf(), cache.clone());
 
-        assert_eq!(effective_cache_dir(), cache);
+        assert_eq!(effective_cache_dir(&paths), cache);
 
         let hf_home = tmp.path().join("hf");
+        let _guard = EnvGuard {
+            _lock: ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner()),
+        };
         unsafe { std::env::set_var("HF_HOME", &hf_home) };
-        assert_eq!(effective_cache_dir(), hf_home.join("hub"));
+        assert_eq!(effective_cache_dir(&paths), hf_home.join("hub"));
     }
 
     #[test]
@@ -379,12 +384,12 @@ mod tests {
         let lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let tmp = tempfile::tempdir().unwrap();
         let cache = tmp.path().join("empty-cache");
-        unsafe { std::env::set_var("FILAMENT_MODEL_CACHE", &cache) };
+        let paths = Paths::new(tmp.path().to_path_buf(), cache.clone());
         let _guard = EnvGuard { _lock: lock };
 
         let kind = ModelKind::Embed(demongrep::embed::ModelType::default());
         let name = kind.name();
-        let err = ensure_cached(kind).expect_err("empty cache must fail the preflight");
+        let err = ensure_cached(kind, &paths).expect_err("empty cache must fail the preflight");
         let msg = format!("{err:#}");
         assert!(
             msg.contains("fila model download"),
@@ -399,10 +404,10 @@ mod tests {
         let lock = ENV_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let tmp = tempfile::tempdir().unwrap();
         let cache = tmp.path().join("fresh-cache");
-        unsafe { std::env::set_var("FILAMENT_MODEL_CACHE", &cache) };
+        let paths = Paths::new(tmp.path().to_path_buf(), cache.clone());
         let _guard = EnvGuard { _lock: lock };
 
-        let entries = list().unwrap();
+        let entries = list(&paths).unwrap();
         assert_eq!(entries.len(), 17);
         assert!(entries.iter().all(|e| !e.cached && e.bytes == 0));
         assert!(!cache.exists(), "listing must not create the cache dir");

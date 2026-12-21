@@ -24,6 +24,7 @@ use ::brahm::architecture::ArchitectureAnalysisBundle;
 use ::brahm::graph::{normalize_file_id, ArchitectureGraph, EdgeKind, GraphNode};
 use ::brahm::symbols::{Symbol, SymbolIndex};
 use ::demongrep::chunker::Chunk;
+use ::demongrep::paths::Paths;
 
 use crate::brahm::{self, ScanRequest};
 use crate::demongrep::{self, SearchRequest, SearchResult};
@@ -493,6 +494,7 @@ pub async fn trace(
     depth: Option<usize>,
     include_entry_points: bool,
     model: Option<::demongrep::embed::ModelType>,
+    paths: &Paths,
 ) -> Result<TraceProducts> {
     let req = SearchRequest {
         query: query.to_string(),
@@ -500,7 +502,7 @@ pub async fn trace(
         model,
         ..SearchRequest::new(query)
     };
-    let products = demongrep::search(&req, false).await?;
+    let products = demongrep::search(&req, paths, false).await?;
     trace_from_results(repo, query, &products.results, depth, include_entry_points).await
 }
 

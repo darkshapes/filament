@@ -10,6 +10,7 @@ use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 use fila_cli::brahm::{self, ScanRequest};
 // `demongrep` below is shadowed by `fila_cli::demongrep`; the crate path is explicit.
 use ::demongrep::embed::ModelType;
+use ::demongrep::paths::Paths;
 use fila_cli::config::{self as fila_config, EnvSources, FilaConfig};
 use fila_cli::demongrep::{self, IndexRequest, SearchRequest, StatsProducts};
 use fila_cli::model::{self, ModelKind};
@@ -342,17 +343,18 @@ async fn run(cli: Cli) -> Result<()> {
     };
     init_logging(cli.verbose, cli.quiet, format);
 
+    let paths = Paths::from_env();
     match cli.command {
-        Command::Search(args) => run_search(&args).await,
-        Command::Index(args) => run_index(&args).await,
-        Command::Report(args) => run_report(&args).await,
-        Command::Trace(args) => run_trace(&args).await,
-        Command::Config(args) => run_config(args),
-        Command::Model(args) => run_model(&args),
+        Command::Search(args) => run_search(&args, &paths).await,
+        Command::Index(args) => run_index(&args, &paths).await,
+        Command::Report(args) => run_report(&args, &paths).await,
+        Command::Trace(args) => run_trace(&args, &paths).await,
+        Command::Config(args) => run_config(args, &paths),
+        Command::Model(args) => run_model(&args, &paths),
     }
 }
 
-async fn run_search(args: &SearchArgs) -> Result<()> {
+async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     let repo = args
         .path
         .clone()
@@ -374,7 +376,7 @@ async fn run_search(args: &SearchArgs) -> Result<()> {
     req.vector_only = args.vector_only || effective.vector_only;
     req.model = resolution::resolve_search_model(args.model.as_deref(), &cfg.index)?;
 
-    let products = demongrep::search(&req, args.scores).await?;
+    let products = demongrep::search(&req, paths, args.scores).await?;
     if args.expand {
         let joined = unify::JoinedIndex::load(&repo).await?;
         let expanded = joined.expand_all(&products.results);
@@ -392,7 +394,7 @@ async fn run_search(args: &SearchArgs) -> Result<()> {
     }
 }
 
-async fn run_index(args: &IndexArgs) -> Result<()> {
+async fn run_index(args: &IndexArgs, paths: &Paths) -> Result<()> {
     let repo = args
         .path
         .clone()
@@ -408,14 +410,14 @@ async fn run_index(args: &IndexArgs) -> Result<()> {
         enrich: effective.enrich,
     };
 
-    let products = demongrep::index(&req).await?;
+    let products = demongrep::index(&req, paths).await?;
     match args.format {
         OutputFormat::Json => render::index_json(&products),
         OutputFormat::Text => render::index_text(&products),
     }
 }
 
-async fn run_trace(args: &TraceArgs) -> Result<()> {
+async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
     let repo = args
         .path
         .clone()
@@ -433,6 +435,7 @@ async fn run_trace(args: &TraceArgs) -> Result<()> {
         args.depth,
         args.entry_points,
         resolution::resolve_search_model(None, &cfg.index)?,
+        paths,
     )
     .await?;
     match args.format {
@@ -452,7 +455,7 @@ impl ConfigArgs {
     }
 }
 
-fn run_config(args: ConfigArgs) -> Result<()> {
+fn run_config(args: ConfigArgs, paths: &Paths) -> Result<()> {
     match args.action {
         ConfigAction::Init(args) => {
             let target = args.path.unwrap_or_else(|| PathBuf::from("."));
@@ -472,7 +475,7 @@ fn run_config(args: ConfigArgs) -> Result<()> {
             let repo = args.path.unwrap_or_else(|| PathBuf::from("."));
             let (cfg, config_file) = FilaConfig::find_or_error(&repo)
                 .with_context(|| format!("could not load config for '{}'", repo.display()))?;
-            let env = EnvSources::from_environment();
+            let env = EnvSources::from_environment(paths);
             match args.format {
                 OutputFormat::Json => render::config_show_json(&cfg, config_file.as_deref(), &env),
                 OutputFormat::Text => render::config_show_text(&cfg, config_file.as_deref(), &env),
@@ -481,33 +484,33 @@ fn run_config(args: ConfigArgs) -> Result<()> {
     }
 }
 
-fn run_model(args: &ModelArgs) -> Result<()> {
+fn run_model(args: &ModelArgs, paths: &Paths) -> Result<()> {
     let format = args.format;
     match args.action() {
         ModelAction::List => {
-            let entries = model::list()?;
+            let entries = model::list(paths)?;
             match format {
                 OutputFormat::Json => render::model_list_json(
-                    &model::effective_cache_dir(),
+                    &model::effective_cache_dir(paths),
                     std::env::var_os("HF_HUB_OFFLINE").is_some(),
                     &entries,
                 ),
                 OutputFormat::Text => {
-                    render::model_list_text(&model::effective_cache_dir(), &entries)
+                    render::model_list_text(&model::effective_cache_dir(paths), &entries)
                 }
             }
         }
         ModelAction::Download { name } => {
             let kind = resolve_model_kind(name.as_deref())?;
             let model_name = kind.name();
-            let (cache_dir, bytes) = model::download(kind)?;
+            let (cache_dir, bytes) = model::download(kind, paths)?;
             match format {
                 OutputFormat::Json => render::model_download_json(model_name, &cache_dir, bytes),
                 OutputFormat::Text => render::model_download_text(model_name, &cache_dir, bytes),
             }
         }
         ModelAction::Path => {
-            println!("{}", model::effective_cache_dir().display());
+            println!("{}", model::effective_cache_dir(paths).display());
             Ok(())
         }
     }
@@ -525,8 +528,8 @@ fn resolve_model_kind(name: Option<&str>) -> Result<ModelKind> {
 }
 
 /// Index statistics for the unified report; `None` when no index exists for the repo.
-async fn index_stats(repo: &Path) -> Option<StatsProducts> {
-    match demongrep::stats(Some(repo.to_path_buf())).await {
+async fn index_stats(repo: &Path, paths: &Paths) -> Option<StatsProducts> {
+    match demongrep::stats(Some(repo.to_path_buf()), paths).await {
         Ok(products) => Some(products),
         Err(err) => {
             tracing::debug!("no demongrep index stats for {}: {err:#}", repo.display());
@@ -535,7 +538,7 @@ async fn index_stats(repo: &Path) -> Option<StatsProducts> {
     }
 }
 
-async fn run_report(args: &ReportArgs) -> Result<()> {
+async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
     let req = ScanRequest {
         repository: args
             .repository
@@ -552,7 +555,7 @@ async fn run_report(args: &ReportArgs) -> Result<()> {
     let index = if args.no_index {
         None
     } else {
-        index_stats(&products.repository).await
+        index_stats(&products.repository, paths).await
     };
 
     match args.format {

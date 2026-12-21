@@ -17,6 +17,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
+use demongrep::paths::Paths;
 use serde::{Deserialize, Serialize};
 use toml_edit::{DocumentMut, Item, Table};
 
@@ -53,10 +54,11 @@ const ENV_VARS: &[&str] = &[
 ];
 
 impl EnvSources {
-    /// Snapshot the environment. `model_cache` resolves through
+    /// Snapshot the environment. `state_root` comes from the injected
+    /// [`Paths`]; `model_cache` resolves through
     /// `crate::model::effective_cache_dir` so `$HF_HOME` wins over
     /// `$FILAMENT_MODEL_CACHE`, matching model resolution.
-    pub fn from_environment() -> Self {
+    pub fn from_environment(paths: &Paths) -> Self {
         let vars: Vec<(String, String)> = ENV_VARS
             .iter()
             .filter_map(|name| {
@@ -69,8 +71,8 @@ impl EnvSources {
         Self {
             active: !vars.is_empty(),
             vars,
-            state_root: demongrep::paths::config_dir(),
-            model_cache: crate::model::effective_cache_dir(),
+            state_root: paths.state_root().to_path_buf(),
+            model_cache: crate::model::effective_cache_dir(paths),
         }
     }
 }

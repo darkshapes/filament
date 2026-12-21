@@ -50,7 +50,11 @@ impl ParseOptions {
 #[derive(Error, Debug)]
 pub enum ParseError {
     #[error("file too large: {size} bytes exceeds limit of {max_size} bytes ({path})")]
-    FileTooLarge { path: String, size: usize, max_size: usize },
+    FileTooLarge {
+        path: String,
+        size: usize,
+        max_size: usize,
+    },
 
     #[error("failed to read '{path}': {source}")]
     Io {
@@ -72,7 +76,11 @@ pub enum ParseError {
 }
 
 /// Parse an in-memory source string.
-pub fn parse_source(source: &str, lang: LanguageId, opts: &ParseOptions) -> Result<ParsedTree, ParseError> {
+pub fn parse_source(
+    source: &str,
+    lang: LanguageId,
+    opts: &ParseOptions,
+) -> Result<ParsedTree, ParseError> {
     if let Some(max) = opts.max_file_size {
         if source.len() > max {
             return Err(ParseError::FileTooLarge {
@@ -96,7 +104,11 @@ pub fn parse_source(source: &str, lang: LanguageId, opts: &ParseOptions) -> Resu
 }
 
 /// Read a file from disk (lossy UTF-8 on invalid input) and parse it.
-pub fn parse_file(path: &Path, lang: LanguageId, opts: &ParseOptions) -> Result<ParsedTree, ParseError> {
+pub fn parse_file(
+    path: &Path,
+    lang: LanguageId,
+    opts: &ParseOptions,
+) -> Result<ParsedTree, ParseError> {
     let source = read_source(path, opts)?;
     let display = path.display().to_string();
 
@@ -201,13 +213,19 @@ mod tests {
 
     #[test]
     fn parses_python_source() {
-        let parsed = parse_source("def hello():\n    print('hi')\n", LanguageId::Python, &ParseOptions::new()).unwrap();
+        let parsed = parse_source(
+            "def hello():\n    print('hi')\n",
+            LanguageId::Python,
+            &ParseOptions::new(),
+        )
+        .unwrap();
         assert!(!parsed.has_errors());
     }
 
     #[test]
     fn syntax_errors_are_reported_not_rejected() {
-        let parsed = parse_source("fn incomplete(", LanguageId::Rust, &ParseOptions::new()).unwrap();
+        let parsed =
+            parse_source("fn incomplete(", LanguageId::Rust, &ParseOptions::new()).unwrap();
         assert!(parsed.has_errors());
     }
 
@@ -228,7 +246,10 @@ mod tests {
         let root = parsed.tree().root_node();
         let byte_len = root.end_byte();
         // A node whose start is valid but whose end runs past the source end.
-        let truncated = parsed.tree().root_node().descendant_for_byte_range(0, byte_len);
+        let truncated = parsed
+            .tree()
+            .root_node()
+            .descendant_for_byte_range(0, byte_len);
         assert!(truncated.is_some());
         assert_ne!(parsed.node_text(&truncated.unwrap()), "");
         // The guard rejects ranges that exceed the source, even when start <= end.
@@ -275,7 +296,7 @@ mod tests {
     fn parses_file_with_invalid_utf8_lossily() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("weird.rs");
-        std::fs::write(&path, [b'f', b'n', 0xFF, b'(' , b')']).unwrap();
+        std::fs::write(&path, [b'f', b'n', 0xFF, b'(', b')']).unwrap();
 
         let parsed = parse_file(&path, LanguageId::Rust, &ParseOptions::new()).unwrap();
         assert!(parsed.source().contains('\u{fffd}'));
@@ -294,7 +315,12 @@ mod tests {
 
     #[test]
     fn missing_file_is_an_io_error() {
-        let err = parse_file(Path::new("/nonexistent/file.rs"), LanguageId::Rust, &ParseOptions::new()).unwrap_err();
+        let err = parse_file(
+            Path::new("/nonexistent/file.rs"),
+            LanguageId::Rust,
+            &ParseOptions::new(),
+        )
+        .unwrap_err();
         assert!(matches!(err, ParseError::Io { .. }), "{err:?}");
     }
 }

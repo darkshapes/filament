@@ -50,9 +50,7 @@ impl ParserError {
     /// in `ParseError`.
     pub(crate) fn from_parse(err: ParseError, path: Option<PathBuf>) -> Self {
         match err {
-            ParseError::FileTooLarge {
-                size, max_size, ..
-            } => Self::FileTooLarge {
+            ParseError::FileTooLarge { size, max_size, .. } => Self::FileTooLarge {
                 path: path.unwrap_or_else(|| PathBuf::from("<memory>")),
                 size,
                 max_size,
@@ -66,7 +64,8 @@ impl ParserError {
             ParseError::Timeout { .. } => Self::TimeoutOrCancelled {
                 path: path.unwrap_or_else(|| PathBuf::from("<memory>")),
             },
-            ParseError::SetLanguage { language, reason } | ParseError::LanguageSetup { language, reason } => {
+            ParseError::SetLanguage { language, reason }
+            | ParseError::LanguageSetup { language, reason } => {
                 Self::LanguageConfigFailed { language, reason }
             }
         }
