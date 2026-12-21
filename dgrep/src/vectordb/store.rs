@@ -13,6 +13,71 @@ use std::num::NonZeroUsize;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+/// Outcome of comparing a file's on-disk state against its stored metadata.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReindexDecision {
+    /// mtime and size match the stored record; content is assumed unchanged.
+    Unchanged,
+    /// mtime/size differ but the content hash matches (e.g. `touch`); the
+    /// stored mtime/size must be refreshed so later checks take the fast path.
+    TouchOnly,
+    /// Content changed; the carried chunk IDs belong to the old content.
+    Changed { old_chunk_ids: Vec<u32> },
+    /// No stored metadata; a new file.
+    New,
+}
+
+impl ReindexDecision {
+    pub fn needs_reindex(&self) -> bool {
+        !matches!(self, Self::Unchanged | Self::TouchOnly)
+    }
+
+    pub fn is_touch_only(&self) -> bool {
+        matches!(self, Self::TouchOnly)
+    }
+
+    pub fn old_chunk_ids(&self) -> Vec<u32> {
+        match self {
+            Self::Changed { old_chunk_ids } => old_chunk_ids.clone(),
+            _ => vec![],
+        }
+    }
+}
+
+/// Current on-disk state of a file, sampled once per check.
+#[derive(Debug, Clone, Copy)]
+pub struct FileStat {
+    pub mtime: u64,
+    pub size: u64,
+}
+
+/// Pure re-index decision; hashing the file is the caller's job and only
+/// happens when this comparison cannot settle the question.
+fn reindex_decision(stored: Option<&FileMeta>, cur: FileStat, cur_hash: &str) -> ReindexDecision {
+    match stored {
+        None => ReindexDecision::New,
+        Some(meta) if meta.mtime == cur.mtime && meta.size == cur.size => {
+            ReindexDecision::Unchanged
+        }
+        Some(meta) if meta.hash == cur_hash => ReindexDecision::TouchOnly,
+        Some(meta) => ReindexDecision::Changed {
+            old_chunk_ids: meta.chunk_ids.clone(),
+        },
+    }
+}
+
+/// Streaming content fingerprint (`fila:file:v1:` domain, BLAKE3 via
+/// `fila-hash`). Never loads the whole file into memory.
+pub fn compute_hash(path: &Path) -> Result<String> {
+    Ok(fila_hash::hash_file("fila:file:v1:", path)?)
+}
+
+/// File modification time as unix seconds.
+fn get_mtime(path: &Path) -> Result<u64> {
+    let mtime = std::fs::metadata(path)?.modified()?;
+    Ok(mtime.duration_since(SystemTime::UNIX_EPOCH)?.as_secs())
+}
+
 /// Schema version of the on-disk store. Bumped to 2 when content hashing
 /// moved from raw SHA-256 to `fila-hash` domain-separated BLAKE3; stores
 /// with a lower version carry incompatible digests and must be re-indexed.
@@ -75,6 +140,11 @@ impl DbMetadata {
             version: SCHEMA_VERSION,
         }
     }
+
+    /// True when the stored model/dims match what the caller is about to use.
+    pub fn is_current(&self, model_name: &str, dimensions: usize) -> bool {
+        self.model_name == model_name && self.dimensions == dimensions
+    }
 }
 
 impl ChunkMetadata {
@@ -129,6 +199,14 @@ impl VectorStore {
 
         // Create database directory (LMDB expects a directory, not a file)
         std::fs::create_dir_all(db_path)?;
+
+        // One-time cleanup of the retired JSON metadata store
+        let legacy_meta = db_path.join("file_meta.json");
+        if legacy_meta.exists()
+            && std::fs::remove_file(&legacy_meta).is_err()
+        {
+            eprintln!("Warning: could not remove legacy {}", legacy_meta.display());
+        }
 
         // Open LMDB environment
         let env = unsafe {
@@ -523,50 +601,76 @@ pub struct StoreStats {
 impl VectorStore {
     // ========== File Metadata Methods for Incremental Indexing ==========
 
-    /// Get file modification time as unix timestamp
-    fn get_file_mtime(path: &Path) -> Result<u64> {
-        let metadata = std::fs::metadata(path)?;
-        let mtime = metadata.modified()?;
-        Ok(mtime.duration_since(SystemTime::UNIX_EPOCH)?.as_secs())
-    }
-
-    /// Check if a file needs re-indexing
+    /// Check whether a file needs re-indexing.
     /// Returns: (needs_reindex, existing_chunk_ids_to_delete)
-    pub fn check_file_needs_reindex(&self, path: &Path) -> Result<(bool, Vec<u32>)> {
+    ///
+    /// When only the mtime changed (e.g. `touch`), the stored mtime/size are
+    /// refreshed in a write txn so subsequent checks take the mtime fast path
+    /// instead of re-hashing the file.
+    pub fn check_file_needs_reindex(&mut self, path: &Path) -> Result<(bool, Vec<u32>)> {
         let path_str = path.to_string_lossy().to_string();
-
-        // Get current file stats
-        let current_mtime = Self::get_file_mtime(path)?;
-        let current_size = std::fs::metadata(path)?.len();
+        let stat = std::fs::metadata(path)?;
+        let cur = FileStat {
+            mtime: stat
+                .modified()?
+                .duration_since(SystemTime::UNIX_EPOCH)?
+                .as_secs(),
+            size: stat.len(),
+        };
 
         let rtxn = self.env.read_txn()?;
-
-        if let Some(meta) = self.file_metadata.get(&rtxn, &path_str)? {
-            // Quick check: if mtime and size unchanged, file is unchanged
-            if meta.mtime == current_mtime && meta.size == current_size {
-                return Ok((false, vec![]));
-            }
-
-            // Mtime changed - compute hash to be sure
-            let current_hash = crate::cache::FileMetaStore::compute_hash(path)?;
-            if meta.hash == current_hash {
-                // Content same, just mtime changed (e.g., touch)
-                return Ok((false, vec![]));
-            }
-
-            // File changed - return old chunk IDs for deletion
-            Ok((true, meta.chunk_ids.clone()))
+        let stored = self.file_metadata.get(&rtxn, &path_str)?;
+        let Some(stored) = stored else {
+            drop(rtxn);
+            return Ok((true, vec![]));
+        };
+        // Hash only when the mtime/size fast path cannot settle it.
+        let cur_hash = if stored.mtime == cur.mtime && stored.size == cur.size {
+            None
         } else {
-            // New file
-            Ok((true, vec![]))
+            Some(compute_hash(path)?)
+        };
+
+        let decision = match cur_hash {
+            None => reindex_decision(Some(&stored), cur, ""),
+            Some(hash) => reindex_decision(Some(&stored), cur, &hash),
+        };
+        drop(rtxn);
+
+        match decision {
+            ReindexDecision::Unchanged => Ok((false, vec![])),
+            ReindexDecision::TouchOnly => {
+                let mut meta = stored;
+                meta.mtime = cur.mtime;
+                meta.size = cur.size;
+                let mut wtxn = self.env.write_txn()?;
+                self.file_metadata.put(&mut wtxn, &path_str, &meta)?;
+                wtxn.commit()?;
+                Ok((false, vec![]))
+            }
+            decision => {
+                let needs = decision.needs_reindex();
+                Ok((needs, decision.old_chunk_ids()))
+            }
         }
+    }
+
+    /// Paths of all tracked files, in arbitrary order.
+    pub fn tracked_files(&self) -> Result<Vec<String>> {
+        let rtxn = self.env.read_txn()?;
+        let mut files = Vec::new();
+        for item in self.file_metadata.iter(&rtxn)? {
+            let (path_str, _meta) = item?;
+            files.push(path_str.to_string());
+        }
+        Ok(files)
     }
 
     /// Update metadata for a file after indexing
     pub fn update_file_metadata(&mut self, path: &Path, chunk_ids: Vec<u32>) -> Result<()> {
         let path_str = path.to_string_lossy().to_string();
-        let hash = crate::cache::FileMetaStore::compute_hash(path)?;
-        let mtime = Self::get_file_mtime(path)?;
+        let hash = compute_hash(path)?;
+        let mtime = get_mtime(path)?;
         let size = std::fs::metadata(path)?.len();
 
         let meta = FileMeta {
@@ -617,22 +721,11 @@ impl VectorStore {
         Ok(deleted)
     }
 
-    /// Get or initialize database metadata
-    pub fn get_db_metadata(&self, model_name: &str, dimensions: usize) -> Result<DbMetadata> {
+    /// The database metadata exactly as stored, or `None` for a new database.
+    /// Compare with [`DbMetadata::is_current`] to detect model changes.
+    pub fn get_db_metadata(&self) -> Result<Option<DbMetadata>> {
         let rtxn = self.env.read_txn()?;
-
-        if let Some(meta) = self.db_metadata.get(&rtxn, "metadata")? {
-            // Check if model changed
-            if meta.model_name != model_name || meta.dimensions != dimensions {
-                // Model changed - return new metadata (caller should handle re-index)
-                Ok(DbMetadata::current(model_name, dimensions))
-            } else {
-                Ok(meta)
-            }
-        } else {
-            // New database
-            Ok(DbMetadata::current(model_name, dimensions))
-        }
+        Ok(self.db_metadata.get(&rtxn, "metadata")?)
     }
 
     /// Save database metadata
@@ -879,5 +972,393 @@ mod tests {
             let metadata = store.get_chunk(0).unwrap();
             assert!(metadata.is_some());
         }
+    }
+
+    // ========== reindex_decision (pure, no LMDB) ==========
+
+    fn meta(hash: &str, mtime: u64, size: u64, chunk_ids: Vec<u32>) -> FileMeta {
+        FileMeta {
+            hash: hash.to_string(),
+            mtime,
+            size,
+            chunk_count: chunk_ids.len(),
+            chunk_ids,
+        }
+    }
+
+    #[test]
+    fn reindex_unchanged_when_mtime_and_size_match() {
+        let stored = meta("h", 100, 42, vec![1, 2]);
+        let cur = FileStat {
+            mtime: 100,
+            size: 42,
+        };
+        // Hash is irrelevant on the fast path; empty string proves it is unused.
+        assert_eq!(
+            reindex_decision(Some(&stored), cur, ""),
+            ReindexDecision::Unchanged
+        );
+    }
+
+    #[test]
+    fn reindex_touch_only_when_hash_matches() {
+        let stored = meta("h", 100, 42, vec![1, 2]);
+        let cur = FileStat {
+            mtime: 200,
+            size: 42,
+        };
+        let decision = reindex_decision(Some(&stored), cur, "h");
+        assert!(decision.is_touch_only());
+        assert!(!decision.needs_reindex());
+        assert!(decision.old_chunk_ids().is_empty());
+    }
+
+    #[test]
+    fn reindex_changed_returns_old_chunk_ids() {
+        let stored = meta("old", 100, 42, vec![7, 8, 9]);
+        let cur = FileStat {
+            mtime: 200,
+            size: 50,
+        };
+        let decision = reindex_decision(Some(&stored), cur, "new");
+        assert_eq!(
+            decision,
+            ReindexDecision::Changed {
+                old_chunk_ids: vec![7, 8, 9]
+            }
+        );
+        assert!(decision.needs_reindex());
+    }
+
+    #[test]
+    fn reindex_new_without_stored_meta() {
+        let cur = FileStat {
+            mtime: 100,
+            size: 42,
+        };
+        let decision = reindex_decision(None, cur, "h");
+        assert_eq!(decision, ReindexDecision::New);
+        assert!(decision.needs_reindex());
+        assert!(decision.old_chunk_ids().is_empty());
+    }
+
+    // ========== check_file_needs_reindex (LMDB) ==========
+
+    #[test]
+    fn check_touch_updates_stored_mtime() {
+        let dir = tempdir();
+        let Ok(dir) = dir else {
+            eprintln!("skipping: tempdir unavailable");
+            return;
+        };
+        let file = dir.path().join("f.txt");
+        std::fs::write(&file, "hello").unwrap();
+
+        let mut store = VectorStore::new(&dir.path().join("db"), 4).unwrap();
+
+        // New file -> needs re-index, no old chunks
+        let (needs, ids) = store.check_file_needs_reindex(&file).unwrap();
+        assert!(needs);
+        assert!(ids.is_empty());
+
+        store.update_file_metadata(&file, vec![1, 2]).unwrap();
+
+        // Unchanged -> fast path
+        let (needs, _) = store.check_file_needs_reindex(&file).unwrap();
+        assert!(!needs);
+
+        // Touch: mtime changes, content does not
+        let future = SystemTime::now() + std::time::Duration::from_secs(10);
+        set_mtime(&file, future);
+
+        let (needs, ids) = store.check_file_needs_reindex(&file).unwrap();
+        assert!(!needs, "touched file must not require re-index");
+        assert!(ids.is_empty());
+
+        // The stored mtime was refreshed, so the next check takes the
+        // mtime+size fast path instead of re-reading the file.
+        assert_stored_mtime_matches_disk(&store, &file);
+
+        let tracked = store.tracked_files().unwrap();
+        assert_eq!(tracked.len(), 1);
+
+        let (files, chunks, size) = store.file_metadata_stats().unwrap();
+        assert_eq!((files, chunks), (1, 2));
+        assert_eq!(size, 5);
+    }
+
+    #[test]
+    fn check_touch_then_check_again_takes_fast_path() {
+        // Stage 5 regression: the pre-fix check saw a touch, confirmed the
+        // hash, but never refreshed the stored mtime, so every later check
+        // paid a full BLAKE3 read. The stored mtime must match the disk
+        // mtime after the touch check — that equality is exactly the fast
+        // path's condition, so the follow-up check cannot hash.
+        let dir = tempdir();
+        let Ok(dir) = dir else {
+            eprintln!("skipping: tempdir unavailable");
+            return;
+        };
+        let file = dir.path().join("f.txt");
+        std::fs::write(&file, "payload").unwrap();
+
+        let mut store = VectorStore::new(&dir.path().join("db"), 4).unwrap();
+        store.check_file_needs_reindex(&file).unwrap();
+        store.update_file_metadata(&file, vec![1]).unwrap();
+
+        set_mtime(&file, SystemTime::now() + std::time::Duration::from_secs(10));
+        let (needs, ids) = store.check_file_needs_reindex(&file).unwrap();
+        assert!(!needs);
+        assert!(ids.is_empty());
+
+        // Fast-path condition holds: stored mtime == on-disk mtime.
+        assert_stored_mtime_matches_disk(&store, &file);
+
+        // Second check after the refresh: unchanged, still no old chunks.
+        let (needs, ids) = store.check_file_needs_reindex(&file).unwrap();
+        assert!(!needs);
+        assert!(ids.is_empty());
+    }
+
+    #[test]
+    fn check_changed_content_returns_old_chunk_ids() {
+        let dir = tempdir();
+        let Ok(dir) = dir else {
+            eprintln!("skipping: tempdir unavailable");
+            return;
+        };
+        let file = dir.path().join("f.txt");
+        std::fs::write(&file, "v1").unwrap();
+
+        let mut store = VectorStore::new(&dir.path().join("db"), 4).unwrap();
+        store.check_file_needs_reindex(&file).unwrap();
+        store.update_file_metadata(&file, vec![4, 5]).unwrap();
+
+        // Same size, different content: bump mtime to force the slow path
+        std::fs::write(&file, "v2").unwrap();
+        set_mtime(
+            &file,
+            SystemTime::now() + std::time::Duration::from_secs(10),
+        );
+
+        let (needs, ids) = store.check_file_needs_reindex(&file).unwrap();
+        assert!(needs);
+        assert_eq!(ids, vec![4, 5]);
+    }
+
+    #[test]
+    fn reindex_records_new_chunk_ids_after_update() {
+        // Stage 5 regression (stale-ID scenario): after a re-index records
+        // new chunk IDs, the next check must return exactly those IDs —
+        // never IDs left over from an earlier generation of the file.
+        let dir = tempdir();
+        let Ok(dir) = dir else {
+            eprintln!("skipping: tempdir unavailable");
+            return;
+        };
+        let file = dir.path().join("f.txt");
+        std::fs::write(&file, "v1").unwrap();
+
+        let mut store = VectorStore::new(&dir.path().join("db"), 4).unwrap();
+        store.update_file_metadata(&file, vec![1, 2, 3]).unwrap();
+
+        // First re-index: content changed, old generation (1,2,3) is reported.
+        std::fs::write(&file, "v2").unwrap();
+        set_mtime(
+            &file,
+            SystemTime::now() + std::time::Duration::from_secs(10),
+        );
+        let (needs, ids) = store.check_file_needs_reindex(&file).unwrap();
+        assert!(needs);
+        assert_eq!(ids, vec![1, 2, 3]);
+
+        // Re-index completes: new generation (4,5) is recorded.
+        store.update_file_metadata(&file, vec![4, 5]).unwrap();
+
+        // Second change: only the new IDs may come back; the old generation
+        // must be gone.
+        std::fs::write(&file, "v3").unwrap();
+        set_mtime(
+            &file,
+            SystemTime::now() + std::time::Duration::from_secs(20),
+        );
+        let (needs, ids) = store.check_file_needs_reindex(&file).unwrap();
+        assert!(needs);
+        assert_eq!(ids, vec![4, 5]);
+
+        // Once indexed, the file is unchanged and yields no IDs.
+        store.update_file_metadata(&file, vec![6]).unwrap();
+        let (needs, ids) = store.check_file_needs_reindex(&file).unwrap();
+        assert!(!needs);
+        assert!(ids.is_empty());
+    }
+
+    #[test]
+    fn legacy_db_metadata_version_is_reported_for_reset() {
+        // LMDB equivalent of the deleted `test_legacy_version_store_is_reset`:
+        // a store written under an old schema keeps its version on disk and
+        // `get_db_metadata` reports it verbatim, so the index entry point's
+        // `version < SCHEMA_VERSION` wipe fires. (The reset itself lives in
+        // `index/mod.rs`, which owns the filesystem wipe.)
+        let dir = tempdir();
+        let Ok(dir) = dir else {
+            eprintln!("skipping: tempdir unavailable");
+            return;
+        };
+        let db_path = dir.path().join("db");
+
+        let mut store = VectorStore::new(&db_path, 4).unwrap();
+        store.save_db_metadata("model-a", 4, true).unwrap();
+
+        // Simulate a pre-fila-hash database: rewrite the record with an old
+        // schema version.
+        let mut wtxn = store.env.write_txn().unwrap();
+        let mut legacy = store
+            .db_metadata
+            .get(&wtxn, "metadata")
+            .unwrap()
+            .expect("metadata just written");
+        legacy.version = 1;
+        store.db_metadata.put(&mut wtxn, "metadata", &legacy).unwrap();
+        wtxn.commit().unwrap();
+        drop(store);
+
+        let reopened = VectorStore::new(&db_path, 4).unwrap();
+        let stored = reopened.get_db_metadata().unwrap().unwrap();
+        assert_eq!(stored.version, 1);
+        assert!(
+            stored.version < SCHEMA_VERSION,
+            "legacy store must trip the reset check"
+        );
+    }
+
+    #[test]
+    fn legacy_file_meta_json_is_removed_on_open() {
+        // Stage 4's one-time cleanup: an upgraded database directory still
+        // carrying the JSON metadata file must not keep it after the store
+        // is opened.
+        let dir = tempdir();
+        let Ok(dir) = dir else {
+            eprintln!("skipping: tempdir unavailable");
+            return;
+        };
+        let db_path = dir.path().join("db");
+        std::fs::create_dir_all(&db_path).unwrap();
+        let legacy = db_path.join("file_meta.json");
+        std::fs::write(&legacy, "{}").unwrap();
+
+        let _store = VectorStore::new(&db_path, 4).unwrap();
+        assert!(
+            !legacy.exists(),
+            "stale file_meta.json must be removed on open"
+        );
+    }
+
+    #[test]
+    fn compute_hash_matches_fila_hash() {
+        // Ported from the deleted cache/file_meta.rs: the store's hash must
+        // be exactly the `fila:file:v1:` fila-hash fingerprint.
+        let dir = tempdir();
+        let Ok(dir) = dir else {
+            eprintln!("skipping: tempdir unavailable");
+            return;
+        };
+        let file = dir.path().join("f.txt");
+        std::fs::write(&file, "hello fila-hash").unwrap();
+
+        assert_eq!(
+            compute_hash(&file).unwrap(),
+            fila_hash::hash_file("fila:file:v1:", &file).unwrap()
+        );
+    }
+
+    #[test]
+    fn db_metadata_reports_stored_model_faithfully() {
+        let dir = tempdir();
+        let Ok(dir) = dir else {
+            eprintln!("skipping: tempdir unavailable");
+            return;
+        };
+
+        {
+            let mut store = VectorStore::new(&dir.path().join("db"), 384).unwrap();
+            store
+                .save_db_metadata("model-a", 384, true)
+                .unwrap();
+        }
+
+        // Reopen: the stored model must be reported verbatim, not synthesized
+        // from whatever the caller asks about.
+        let store = VectorStore::new(&dir.path().join("db"), 384).unwrap();
+        let stored = store.get_db_metadata().unwrap();
+        let Some(stored) = stored else {
+            panic!("stored DbMetadata must survive a reopen");
+        };
+        assert_eq!(stored.model_name, "model-a");
+        assert_eq!(stored.dimensions, 384);
+        assert!(stored.last_full_index.is_some());
+
+        // Mismatch detection must actually fire.
+        assert!(stored.is_current("model-a", 384));
+        assert!(!stored.is_current("model-b", 384));
+        assert!(!stored.is_current("model-a", 768));
+    }
+
+    #[repr(C)]
+    struct Timespec {
+        tv_sec: i64,
+        tv_nsec: i64,
+    }
+
+    #[cfg(unix)]
+    extern "C" {
+        fn utimensat(
+            dirfd: i32,
+            path: *const std::ffi::c_char,
+            times: *const Timespec,
+            flags: i32,
+        ) -> i32;
+    }
+
+    /// Set a file's mtime explicitly (tests need to change mtime without
+    /// changing size, and without relying on clock granularity).
+    #[cfg(unix)]
+    #[expect(
+        unsafe_code,
+        reason = "libc interop: utimensat with AT_FDCWD and a NUL-terminated path"
+    )]
+    fn set_mtime(path: &std::path::Path, mtime: SystemTime) {
+        const AT_FDCWD: i32 = if cfg!(target_os = "macos") { -2 } else { -100 };
+        let secs = mtime.duration_since(SystemTime::UNIX_EPOCH).unwrap();
+        let times = [
+            Timespec {
+                tv_sec: secs.as_secs() as i64,
+                tv_nsec: 0,
+            },
+            Timespec {
+                tv_sec: 0,
+                tv_nsec: 0,
+            },
+        ];
+        let c_path = std::ffi::CString::new(path.to_string_lossy().as_ref()).unwrap();
+        let rc = unsafe { utimensat(AT_FDCWD, c_path.as_ptr(), times.as_ptr(), 0) };
+        assert_eq!(rc, 0, "utimensat failed");
+    }
+
+    /// Assert the stored mtime equals the file's current mtime, proving a
+    /// previous check refreshed it (the fast-path condition).
+    fn assert_stored_mtime_matches_disk(store: &VectorStore, file: &std::path::Path) {
+        let rtxn = store.env.read_txn().unwrap();
+        let key = file.to_string_lossy().to_string();
+        let stored = store.file_metadata.get(&rtxn, &key).unwrap();
+        let Some(stored) = stored else {
+            panic!("no stored metadata for {:?}", file);
+        };
+        let disk = get_mtime(file).unwrap();
+        assert_eq!(
+            stored.mtime, disk,
+            "stored mtime must be refreshed after a touch-only change"
+        );
+        assert_eq!(stored.size, std::fs::metadata(file).unwrap().len());
     }
 }

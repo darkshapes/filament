@@ -46,9 +46,6 @@ notify = { version = "6.1", default-features = false, features = ["macos_fsevent
 notify-debouncer-full = { version = "0.3", optional = true }
 walkdir = { workspace = true }
 
-# Caching
-moka = { version = "0.12", features = ["sync"] }
-
 # Search & Ranking
 tantivy = "0.22"
 

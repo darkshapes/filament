@@ -135,12 +135,13 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
     let is_incremental = db_path.exists();
     let mut store = VectorStore::new(&db_path, model.dimensions())?;
     if is_incremental {
-        let meta = store.get_db_metadata(model.name(), model.dimensions())?;
-        if meta.model_name != model.name() || meta.dimensions != model.dimensions() {
-            return Err(anyhow!(
-                "database was built with model '{}' ({} dims); re-indexing with '{}' requires clearing it first",
-                meta.model_name, meta.dimensions, model.name()
-            ));
+        if let Some(meta) = store.get_db_metadata()? {
+            if !meta.is_current(model.name(), model.dimensions()) {
+                return Err(anyhow!(
+                    "database was built with model '{}' ({} dims); re-indexing with '{}' requires clearing it first",
+                    meta.model_name, meta.dimensions, model.name()
+                ));
+            }
         }
     }
 

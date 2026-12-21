@@ -99,7 +99,7 @@ fn brahm_and_dgrep_agree_on_file_fingerprint() {
     let path = write_multi_chunk_file(dir.path());
 
     let brahm_hash = brahm::analysis::compute_file_hash(&path).unwrap();
-    let dgrep_hash = demongrep::cache::FileMetaStore::compute_hash(&path).unwrap();
+    let dgrep_hash = demongrep::vectordb::compute_hash(&path).unwrap();
     let direct = hash_file(FILE_DOMAIN, &path).unwrap();
 
     assert_eq!(brahm_hash, dgrep_hash);

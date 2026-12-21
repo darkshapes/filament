@@ -68,7 +68,7 @@ high
 - ~~Move select configuration options to fila.toml~~ (done)
 - ~~trim brahm- reports, fixtures, docker?~~ (done — fixtures moved to `brahm/tests/fixtures/`)
 - ~~trim dgrep- benchmarks, examples, mcp, server, `RUST_LOG`?~~ (done — `server`/`watch` saved for later `RUST_LOG` kept for diagnostics)
-- dedup reindex check: `FileMetaStore::check_file` (dgrep/src/cache/file_meta.rs) and `VectorStore::check_file_needs_reindex` (dgrep/src/vectordb/store.rs) are the same two-level mtime/size/hash check against two backends
+- ~~dedup reindex check: `FileMetaStore::check_file` and `VectorStore::check_file_needs_reindex` are the same two-level mtime/size/hash check against two backends~~ (done — `FileMetaStore` and its JSON store deleted; `VectorStore::check_file_needs_reindex` is the single implementation)
 - agent SKILL.md file instruct `fila` command usage OR consider CLI option
 - prune `brahm/.dockerignore` and the inert fixture manifests/credentials listed in PLAN-trim.md stage 2b
 - align tree-sitter support between brahm and dgrep

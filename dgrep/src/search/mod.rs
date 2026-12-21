@@ -4,7 +4,6 @@ use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use crate::cache::FileMetaStore;
 use crate::chunker::SemanticChunker;
 use crate::embed::{EmbeddingService, ModelType};
 use crate::file::FileWalker;
@@ -439,10 +438,6 @@ pub async fn search(
 fn sync_database(db_path: &Path, model_type: ModelType) -> Result<()> {
     let project_path = db_path.parent().unwrap_or(std::path::Path::new("."));
 
-    // Load file metadata store
-    let mut file_meta =
-        FileMetaStore::load_or_create(db_path, model_type.short_name(), model_type.dimensions())?;
-
     // Walk the file system
     let walker = FileWalker::new(project_path.to_path_buf());
     let (files, _stats) = walker.walk()?;
@@ -452,11 +447,25 @@ fn sync_database(db_path: &Path, model_type: ModelType) -> Result<()> {
     let mut chunker = SemanticChunker::new(100, 2000, 10);
     let mut store = VectorStore::new(db_path, model_type.dimensions())?;
 
+    // Wipe-on-model-change parity with the retired `FileMetaStore::load_or_create`:
+    // stored embeddings were produced by a different model/dimension set.
+    if let Some(db_meta) = store.get_db_metadata()? {
+        if !db_meta.is_current(model_type.name(), model_type.dimensions()) {
+        println!(
+            "  ⟁  Model changed ({} -> {}), full re-index required",
+            db_meta.model_name,
+            model_type.name()
+        );
+        let _ = std::fs::remove_dir_all(db_path);
+        store = VectorStore::new(db_path, model_type.dimensions())?;
+        }
+    }
+
     let mut changes = 0;
 
     // Check for changed files
     for file in &files {
-        let (needs_reindex, old_chunk_ids) = file_meta.check_file(&file.path)?;
+        let (needs_reindex, old_chunk_ids) = store.check_file_needs_reindex(&file.path)?;
 
         if !needs_reindex {
             continue;
@@ -479,32 +488,31 @@ fn sync_database(db_path: &Path, model_type: ModelType) -> Result<()> {
         let chunks = chunker.chunk_semantic(file.language, &file.path, &source_code)?;
 
         if chunks.is_empty() {
-            file_meta.update_file(&file.path, vec![])?;
+            store.update_file_metadata(&file.path, vec![])?;
             continue;
         }
 
         // Embed and insert
         let embedded_chunks = embedding_service.embed_chunks(chunks)?;
         let chunk_ids = store.insert_chunks_with_ids(embedded_chunks)?;
-        file_meta.update_file(&file.path, chunk_ids)?;
+        store.update_file_metadata(&file.path, chunk_ids)?;
     }
 
     // Check for deleted files
-    let deleted_files = file_meta.find_deleted_files();
+    let deleted_files = store.find_deleted_files()?;
     for (path, chunk_ids) in &deleted_files {
         changes += 1;
         println!("    {} (deleted)", path);
         if !chunk_ids.is_empty() {
             store.delete_chunks(chunk_ids)?;
         }
-        file_meta.remove_file(std::path::Path::new(path));
+        store.remove_file_metadata(std::path::Path::new(path))?;
     }
 
     // Rebuild index if changes were made
     if changes > 0 {
         println!("   Rebuilding index...");
         store.build_index()?;
-        file_meta.save(db_path)?;
         println!("  ✔ {} file(s) synced", changes);
     } else {
         println!("  ✔ Already up to date");

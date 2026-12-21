@@ -1,7 +1,6 @@
 // Allow dead code - this is a library with public APIs for future use
 #![allow(dead_code)]
 
-pub mod cache;
 pub mod chunker;
 pub mod config;
 pub mod database; // NEW: Add database module

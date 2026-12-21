@@ -2,6 +2,6 @@
 
 mod store;
 
-pub use store::{SearchResult, StoreStats, VectorStore, SCHEMA_VERSION};
+pub use store::{compute_hash, SearchResult, StoreStats, VectorStore, SCHEMA_VERSION};
 
 // Re-export for advanced usage

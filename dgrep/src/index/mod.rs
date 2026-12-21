@@ -367,38 +367,38 @@ pub async fn index(
 
     // Check database metadata for model changes
     if is_incremental {
-        let db_meta = store.get_db_metadata(model_type.name(), model_type.dimensions())?;
-        if db_meta.model_name != model_type.name() || db_meta.dimensions != model_type.dimensions()
-        {
-            println!("\n{}", "⟁  Model changed! Full re-index required.".yellow());
-            println!(
-                "   Old: {} ({} dims)",
-                db_meta.model_name, db_meta.dimensions
-            );
-            println!(
-                "   New: {} ({} dims)",
-                model_type.name(),
-                model_type.dimensions()
-            );
-            println!("\n   Run {} first", "demongrep clear".bright_cyan());
-            return Err(anyhow::anyhow!("Model mismatch - clear database first"));
-        }
-        if db_meta.version < SCHEMA_VERSION {
-            // Legacy hash scheme (pre-`fila-hash`): stored digests are
-            // incompatible, so discard the whole store and re-index from
-            // scratch rather than guessing which records are stale.
-            println!(
-                "\n{}",
-                format!(
-                    "⟁  Database schema v{} -> v{}, full re-index required.",
-                    db_meta.version, SCHEMA_VERSION
-                )
-                .yellow()
-            );
-            drop(store);
-            std::fs::remove_dir_all(&db_path)?;
-            store = VectorStore::new(&db_path, model_type.dimensions())?;
-            is_incremental = false;
+        if let Some(db_meta) = store.get_db_metadata()? {
+            if !db_meta.is_current(model_type.name(), model_type.dimensions()) {
+                println!("\n{}", "⟁  Model changed! Full re-index required.".yellow());
+                println!(
+                    "   Old: {} ({} dims)",
+                    db_meta.model_name, db_meta.dimensions
+                );
+                println!(
+                    "   New: {} ({} dims)",
+                    model_type.name(),
+                    model_type.dimensions()
+                );
+                println!("\n   Run {} first", "demongrep clear".bright_cyan());
+                return Err(anyhow::anyhow!("Model mismatch - clear database first"));
+            }
+            if db_meta.version < SCHEMA_VERSION {
+                // Legacy hash scheme (pre-`fila-hash`): stored digests are
+                // incompatible, so discard the whole store and re-index from
+                // scratch rather than guessing which records are stale.
+                println!(
+                    "\n{}",
+                    format!(
+                        "⟁  Database schema v{} -> v{}, full re-index required.",
+                        db_meta.version, SCHEMA_VERSION
+                    )
+                    .yellow()
+                );
+                drop(store);
+                std::fs::remove_dir_all(&db_path)?;
+                store = VectorStore::new(&db_path, model_type.dimensions())?;
+                is_incremental = false;
+            }
         }
     }
 

@@ -14,7 +14,6 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::RwLock;
 
-use crate::cache::FileMetaStore;
 use crate::chunker::SemanticChunker;
 use crate::embed::{EmbeddingService, ModelType};
 use crate::file::FileWalker;
@@ -61,9 +60,6 @@ struct ServerState {
     /// Shared services
     embedding_service: Mutex<EmbeddingService>,
     chunker: Mutex<SemanticChunker>,
-
-    /// File metadata (only for local database)
-    file_meta: Option<RwLock<FileMetaStore>>,
 
     /// Project root (for file watching)
     root: PathBuf,
@@ -304,10 +300,8 @@ pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
     println!("   Model: {} ({} dims)", model_type.name(), dimensions);
 
     // Load local database (if exists)
-    let (local_store, local_file_meta) = if let Some(ref local_path) = local_db_path {
-        let file_meta =
-            FileMetaStore::load_or_create(local_path, model_type.short_name(), dimensions)?;
-        let store = VectorStore::new(local_path, dimensions)?;
+    let local_store = if let Some(ref local_path) = local_db_path {
+        let mut store = VectorStore::new(local_path, dimensions)?;
         let stats = store.stats()?;
 
         if stats.total_chunks == 0 {
@@ -315,50 +309,42 @@ pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
                 "\n{}",
                 "⧖ Local database empty, performing initial index...".yellow()
             );
-            let (store, file_meta) =
-                initial_index(root.clone(), local_path.clone(), model_type).await?;
-            (Some(store), Some(file_meta))
+            store = initial_index(root.clone(), local_path.clone(), model_type).await?;
         } else {
             println!(
                 "   ✔ Local: {} chunks from {} files",
                 stats.total_chunks, stats.total_files
             );
-            (Some(store), Some(file_meta))
         }
+        Some(store)
     } else {
-        (None, None)
+        None
     };
 
     // Load global database (if exists)
     // If local exists, global is read-only for search
     // If local doesn't exist, global can be written to (for file watching)
-    let (global_store, global_file_meta) = if let Some(ref global_path) = global_db_path {
+    let global_store = if let Some(ref global_path) = global_db_path {
         match VectorStore::new(global_path, dimensions) {
             Ok(store) => {
                 let stats = store.stats()?;
 
                 // If no local database, we can watch and update the global one
                 if local_db_path.is_none() {
-                    let file_meta = FileMetaStore::load_or_create(
-                        global_path,
-                        model_type.short_name(),
-                        dimensions,
-                    )?;
-
                     if stats.total_chunks == 0 {
                         println!(
                             "\n{}",
                             "⧖ Global database empty, performing initial index...".yellow()
                         );
-                        let (store, file_meta) =
+                        let store =
                             initial_index(root.clone(), global_path.clone(), model_type).await?;
-                        (Some(store), Some(file_meta))
+                        Some(store)
                     } else {
                         println!(
                             "   ✔ Global: {} chunks from {} files (writable)",
                             stats.total_chunks, stats.total_files
                         );
-                        (Some(store), Some(file_meta))
+                        Some(store)
                     }
                 } else {
                     // Local exists, global is read-only
@@ -366,16 +352,16 @@ pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
                         "   ✔ Global: {} chunks from {} files (read-only)",
                         stats.total_chunks, stats.total_files
                     );
-                    (Some(store), None)
+                    Some(store)
                 }
             }
             Err(e) => {
                 eprintln!("   ⟁  Could not load global database: {}", e);
-                (None, None)
+                None
             }
         }
     } else {
-        (None, None)
+        None
     };
 
     // Determine which database to use for file watching and how to set up the state
@@ -389,7 +375,6 @@ pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
             global_db_path,
             embedding_service: Mutex::new(embedding_service),
             chunker: Mutex::new(SemanticChunker::new(100, 2000, 10)),
-            file_meta: local_file_meta.map(RwLock::new),
             root: root.clone(),
         })
     } else if global_store.is_some() {
@@ -401,7 +386,6 @@ pub async fn serve(port: u16, path: Option<PathBuf>) -> Result<()> {
             global_db_path: None,
             embedding_service: Mutex::new(embedding_service),
             chunker: Mutex::new(SemanticChunker::new(100, 2000, 10)),
-            file_meta: global_file_meta.map(RwLock::new),
             root: root.clone(),
         })
     } else {
@@ -416,7 +400,7 @@ async fn initial_index(
     root: PathBuf,
     db_path: PathBuf,
     model_type: ModelType,
-) -> Result<(VectorStore, FileMetaStore)> {
+) -> Result<VectorStore> {
     // Clear existing database if any
     if db_path.exists() {
         std::fs::remove_dir_all(&db_path)?;
@@ -428,10 +412,9 @@ async fn initial_index(
     println!("  Found {} files", files.len());
 
     if files.is_empty() {
-        let store = VectorStore::new(&db_path, model_type.dimensions())?;
-        let file_meta =
-            FileMetaStore::new(model_type.short_name().to_string(), model_type.dimensions());
-        return Ok((store, file_meta));
+        let mut store = VectorStore::new(&db_path, model_type.dimensions())?;
+        store.save_db_metadata(model_type.name(), model_type.dimensions(), true)?;
+        return Ok(store);
     }
 
     // Chunking
@@ -462,28 +445,24 @@ async fn initial_index(
     store.build_index()?;
 
     // Build file metadata
-    let mut file_meta =
-        FileMetaStore::new(model_type.short_name().to_string(), model_type.dimensions());
-
     let mut chunk_id_iter = chunk_ids.iter();
     for file in &files {
         let path_str = file.path.to_string_lossy().to_string();
         if let Some(chunks) = file_chunks.get(&path_str) {
             let ids: Vec<u32> = chunk_id_iter.by_ref().take(chunks.len()).copied().collect();
-            file_meta.update_file(&file.path, ids)?;
+            store.update_file_metadata(&file.path, ids)?;
         }
     }
-    file_meta.mark_full_index();
-    file_meta.save(&db_path)?;
+    store.save_db_metadata(model_type.name(), model_type.dimensions(), true)?;
 
     println!("  ✔ Initial index complete");
 
-    Ok((store, file_meta))
+    Ok(store)
 }
 
 async fn start_server(state: Arc<ServerState>, port: u16, root: PathBuf) -> Result<()> {
     // Check if we have a writable database (local_store contains the primary/writable database)
-    let has_writable_store = state.local_store.is_some() && state.file_meta.is_some();
+    let has_writable_store = state.local_store.is_some();
 
     // Start file watcher in background (if we have a writable database)
     if has_writable_store {
@@ -579,12 +558,6 @@ async fn run_file_watcher(state: Arc<ServerState>, root: PathBuf) -> Result<()> 
                 println!("  ✔ Index updated");
             }
         }
-
-        // Save metadata (only for local database)
-        if let (Some(ref file_meta), Some(ref db_path)) = (&state.file_meta, &state.local_db_path) {
-            let file_meta = file_meta.read().await;
-            file_meta.save(db_path)?;
-        }
     }
 }
 
@@ -595,15 +568,16 @@ async fn handle_file_modified(state: &ServerState, path: &PathBuf) -> Result<()>
     }
 
     // Only handle files in local database
-    let file_meta = state
-        .file_meta
+    let local_store = state
+        .local_store
         .as_ref()
         .ok_or_else(|| anyhow!("No local database available"))?;
 
     // Check if file needs re-indexing
-    let file_meta_read: tokio::sync::RwLockReadGuard<'_, FileMetaStore> = file_meta.read().await;
-    let (needs_reindex, old_chunk_ids) = file_meta_read.check_file(path)?;
-    drop(file_meta_read);
+    let (needs_reindex, old_chunk_ids) = {
+        let mut store = local_store.write().await;
+        store.check_file_needs_reindex(path)?
+    };
 
     if !needs_reindex {
         return Ok(());
@@ -613,10 +587,8 @@ async fn handle_file_modified(state: &ServerState, path: &PathBuf) -> Result<()>
 
     // Delete old chunks if any
     if !old_chunk_ids.is_empty() {
-        if let Some(ref local_store) = state.local_store {
-            let mut store = local_store.write().await;
-            store.delete_chunks(&old_chunk_ids)?;
-        }
+        let mut store = local_store.write().await;
+        store.delete_chunks(&old_chunk_ids)?;
     }
 
     // Read and chunk file
@@ -630,9 +602,8 @@ async fn handle_file_modified(state: &ServerState, path: &PathBuf) -> Result<()>
 
     if chunks.is_empty() {
         // Update metadata with no chunks
-        let mut file_meta_write: tokio::sync::RwLockWriteGuard<'_, FileMetaStore> =
-            file_meta.write().await;
-        file_meta_write.update_file(path, vec![])?;
+        let mut store = local_store.write().await;
+        store.update_file_metadata(path, vec![])?;
         return Ok(());
     }
 
@@ -643,17 +614,14 @@ async fn handle_file_modified(state: &ServerState, path: &PathBuf) -> Result<()>
     };
 
     // Insert into store
-    let chunk_ids = if let Some(ref local_store) = state.local_store {
+    let chunk_ids = {
         let mut store = local_store.write().await;
         store.insert_chunks_with_ids(embedded_chunks)?
-    } else {
-        vec![]
     };
 
     // Update metadata
-    let mut file_meta_write: tokio::sync::RwLockWriteGuard<'_, FileMetaStore> =
-        file_meta.write().await;
-    file_meta_write.update_file(path, chunk_ids)?;
+    let mut store = local_store.write().await;
+    store.update_file_metadata(path, chunk_ids)?;
 
     Ok(())
 }
@@ -665,26 +633,24 @@ async fn handle_file_deleted(state: &ServerState, path: &PathBuf) -> Result<()> 
     }
 
     // Only handle files in local database
-    let file_meta = state
-        .file_meta
+    let local_store = state
+        .local_store
         .as_ref()
         .ok_or_else(|| anyhow!("No local database available"))?;
 
-    let mut file_meta_write: tokio::sync::RwLockWriteGuard<'_, FileMetaStore> =
-        file_meta.write().await;
+    let chunk_ids = {
+        let mut store = local_store.write().await;
+        store.remove_file_metadata(path)?
+    };
 
-    if let Some(meta) = file_meta_write.remove_file(path) {
-        if !meta.chunk_ids.is_empty() {
-            println!(
-                "    Removing: {} ({} chunks)",
-                path.display(),
-                meta.chunk_ids.len()
-            );
-            if let Some(ref local_store) = state.local_store {
-                let mut store = local_store.write().await;
-                store.delete_chunks(&meta.chunk_ids)?;
-            }
-        }
+    if let Some(chunk_ids) = chunk_ids && !chunk_ids.is_empty() {
+        println!(
+            "    Removing: {} ({} chunks)",
+            path.display(),
+            chunk_ids.len()
+        );
+        let mut store = local_store.write().await;
+        store.delete_chunks(&chunk_ids)?;
     }
 
     Ok(())
@@ -695,12 +661,7 @@ async fn handle_file_deleted(state: &ServerState, path: &PathBuf) -> Result<()> 
 async fn health_handler(State(state): State<Arc<ServerState>>) -> Json<HealthResponse> {
     let stats = state.get_combined_stats().await;
 
-    let model_name = if let Some(ref file_meta) = state.file_meta {
-        let meta = file_meta.read().await;
-        meta.model_name.clone()
-    } else {
-        ModelType::default().name().to_string()
-    };
+    let model_name = model_report(&state).await.0;
 
     let databases_available = (if state.local_store.is_some() { 1 } else { 0 })
         + (if state.global_store.is_some() { 1 } else { 0 });
@@ -721,13 +682,7 @@ async fn health_handler(State(state): State<Arc<ServerState>>) -> Json<HealthRes
 async fn status_handler(State(state): State<Arc<ServerState>>) -> Json<StatusResponse> {
     let stats = state.get_combined_stats().await;
 
-    let (model_name, dimensions) = if let Some(ref file_meta) = state.file_meta {
-        let meta = file_meta.read().await;
-        (meta.model_name.clone(), meta.dimensions)
-    } else {
-        let model = ModelType::default();
-        (model.name().to_string(), model.dimensions())
-    };
+    let (model_name, dimensions) = model_report(&state).await;
 
     let databases_available = (if state.local_store.is_some() { 1 } else { 0 })
         + (if state.global_store.is_some() { 1 } else { 0 });
@@ -743,6 +698,19 @@ async fn status_handler(State(state): State<Arc<ServerState>>) -> Json<StatusRes
         dimensions,
         databases_available,
     })
+}
+
+/// Model name/dims of the primary database as stored in LMDB, falling back
+/// to the default model when no database is loaded.
+async fn model_report(state: &ServerState) -> (String, usize) {
+    if let Some(ref local_store) = state.local_store {
+        let store = local_store.read().await;
+        if let Ok(Some(meta)) = store.get_db_metadata() {
+            return (meta.model_name, meta.dimensions);
+        }
+    }
+    let model = ModelType::default();
+    (model.name().to_string(), model.dimensions())
 }
 
 async fn search_handler(
