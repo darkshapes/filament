@@ -86,11 +86,11 @@ File structure:
 
 ```text
 filament/
-├── brahm/      # `DDharm007/brahm` graph analysis components
-├── dgrep/      # `yxanul/demongrep` with the MCP server and model option complexity removed
-├── docs/       # Specific configuration details
-├── fila-cli/   # `fila` command launching
-├── fila-hash/  # domain-separated BLAKE3 hash fingerprinting scheme
+├── brahm/      # ast parse and repo analysis distilled from `DDharm007/brahm`
+├── dgrep/      # vector search and database distilled from `yxanul/demongrep`
+├── docs/       # Specific configuration details and settings descriptions
+├── fila-cli/   # `fila` terminal command line interface
+├── fila-hash/  # domain-separated BLAKE3 hash fingerprinting
 ├── README.md   # <--  you are here
 ```
 
