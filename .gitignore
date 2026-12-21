@@ -11,3 +11,4 @@ fila-cli/target*
 # legacy (pre storage-layout unification)
 .demongrep.db/
 .demongrepignore
+.plans/*
