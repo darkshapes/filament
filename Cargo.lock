@@ -393,6 +393,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "fila-hash",
+ "fila-syntax",
  "globset",
  "humansize",
  "petgraph",
@@ -402,16 +403,6 @@ dependencies = [
  "thiserror 2.0.21",
  "toml",
  "tracing",
- "tree-sitter",
- "tree-sitter-c",
- "tree-sitter-cpp",
- "tree-sitter-go",
- "tree-sitter-java",
- "tree-sitter-javascript",
- "tree-sitter-language",
- "tree-sitter-python",
- "tree-sitter-rust",
- "tree-sitter-typescript",
  "walkdir",
 ]
 
@@ -831,6 +822,7 @@ dependencies = [
  "dirs 5.0.1",
  "fastembed",
  "fila-hash",
+ "fila-syntax",
  "heed",
  "ignore",
  "indicatif 0.17.11",
@@ -850,19 +842,6 @@ dependencies = [
  "tower",
  "tower-http",
  "tracing",
- "tree-sitter",
- "tree-sitter-bash",
- "tree-sitter-c",
- "tree-sitter-c-sharp",
- "tree-sitter-cpp",
- "tree-sitter-go",
- "tree-sitter-java",
- "tree-sitter-javascript",
- "tree-sitter-php",
- "tree-sitter-python",
- "tree-sitter-ruby",
- "tree-sitter-rust",
- "tree-sitter-typescript",
  "uuid",
  "walkdir",
 ]
@@ -1155,9 +1134,30 @@ name = "fila-hash"
 version = "0.1.0"
 dependencies = [
  "blake3",
- "brahm",
- "demongrep",
  "tempfile",
+]
+
+[[package]]
+name = "fila-syntax"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "tempfile",
+ "thiserror 2.0.21",
+ "tracing",
+ "tree-sitter",
+ "tree-sitter-bash",
+ "tree-sitter-c",
+ "tree-sitter-c-sharp",
+ "tree-sitter-cpp",
+ "tree-sitter-go",
+ "tree-sitter-java",
+ "tree-sitter-javascript",
+ "tree-sitter-php",
+ "tree-sitter-python",
+ "tree-sitter-ruby",
+ "tree-sitter-rust",
+ "tree-sitter-typescript",
 ]
 
 [[package]]

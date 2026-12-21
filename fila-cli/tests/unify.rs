@@ -15,7 +15,7 @@ fn fixture_dir(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()
-        .join("brahm")
+        .join("grahm")
         .join("tests")
         .join("fixtures")
         .join(name)

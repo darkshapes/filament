@@ -11,6 +11,3 @@ blake3 = "1.5"
 
 [dev-dependencies]
 tempfile = { workspace = true }
-
-brahm = { path = "../brahm" }
-demongrep = { path = "../dgrep" }

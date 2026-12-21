@@ -2,7 +2,7 @@
 //! document, so any added or removed key fails here and forces a `schema_version` bump.
 //!
 //! Hermetic: no DB, no model, no network, no subprocess. Fixtures come from
-//! `brahm/tests/fixtures/`; dgrep products are faked in memory. Each test runs inside
+//! `grahm/tests/fixtures/`; dgrep products are faked in memory. Each test runs inside
 //! `hermetic::isolate()` (Stage 3.2), which asserts the real `~/.demongrep` stays
 //! untouched.
 

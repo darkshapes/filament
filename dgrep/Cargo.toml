@@ -5,7 +5,7 @@ edition = "2021"
 authors = ["demongrep contributors"]
 license = "Apache-2.0"
 description = "Fast, local semantic code search powered by Rust"
-repository = "https://github.com/exdysa/yxanul-demongrep"
+repository = "https://github.com/exdysa/dgrep"
 readme = "README.md"
 keywords = ["search", "semantic", "grep", "embeddings", "code"]
 categories = ["command-line-utilities", "development-tools"]
@@ -26,19 +26,7 @@ fastembed = "5.0"
 ort = { version = "2.0.0-rc.13", features = ["download-binaries", "copy-dylibs"] }
 
 # Text processing & Parsing
-tree-sitter = { workspace = true }
-tree-sitter-rust = { workspace = true }
-tree-sitter-python = { workspace = true }
-tree-sitter-javascript = { workspace = true }
-tree-sitter-typescript = { workspace = true }
-tree-sitter-c-sharp = "0.23"
-tree-sitter-go = { workspace = true }
-tree-sitter-java = { workspace = true }
-tree-sitter-c = { workspace = true }
-tree-sitter-cpp = { workspace = true }
-tree-sitter-ruby = "0.23"
-tree-sitter-php = "0.24"
-tree-sitter-bash = "0.25"
+fila-syntax = { path = "../fila-syntax", version = "0.1.0" } # single tree-sitter integration point.
 
 # File handling
 ignore = "0.4"

@@ -1,6 +1,6 @@
 use super::ChunkKind;
 use crate::file::Language;
-use tree_sitter::Node;
+use fila_syntax::Node;
 
 /// Language-specific code extraction logic
 ///

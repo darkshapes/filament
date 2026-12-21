@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use fila_syntax::LanguageId;
+
 /// Supported programming languages
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Language {
@@ -81,6 +83,37 @@ impl Language {
                 | Self::Php
                 | Self::Shell
         )
+    }
+
+    /// Map onto the workspace-wide grammar identity used by `fila-syntax`.
+    ///
+    /// Returns `None` for languages without a compiled tree-sitter grammar.
+    pub fn language_id(&self) -> Option<LanguageId> {
+        match self {
+            Self::Rust => Some(LanguageId::Rust),
+            Self::Python => Some(LanguageId::Python),
+            Self::JavaScript => Some(LanguageId::JavaScript),
+            // dgrep treats tsx/jsx as TypeScript; the TS grammar is used for both.
+            Self::TypeScript => Some(LanguageId::TypeScript),
+            Self::CSharp => Some(LanguageId::CSharp),
+            Self::Go => Some(LanguageId::Go),
+            Self::Java => Some(LanguageId::Java),
+            Self::C => Some(LanguageId::C),
+            Self::Cpp => Some(LanguageId::Cpp),
+            Self::Ruby => Some(LanguageId::Ruby),
+            Self::Php => Some(LanguageId::Php),
+            Self::Shell => Some(LanguageId::Shell),
+            Self::Swift
+            | Self::Kotlin
+            | Self::Markdown
+            | Self::Json
+            | Self::Yaml
+            | Self::Toml
+            | Self::Sql
+            | Self::Html
+            | Self::Css
+            | Self::Unknown => None,
+        }
     }
 
     /// Check if this is a text-based language (should be indexed)

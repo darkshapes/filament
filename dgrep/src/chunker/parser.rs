@@ -1,53 +1,33 @@
 use crate::file::Language;
 use anyhow::{anyhow, Result};
-use tree_sitter::{Node, Parser, Tree};
+use fila_syntax::{parse_source, Node, ParseOptions, ParsedTree};
 
-use super::grammar::GrammarManager;
-
-/// Wrapper around tree-sitter parser with language support
-pub struct CodeParser {
-    parser: Parser,
-    grammar_manager: GrammarManager,
-}
+/// Parses source code into ASTs via the shared `fila-syntax` grammar registry.
+///
+/// A `Parser` is created per call inside `fila-syntax`; this type exists only to keep the
+/// chunker's call sites unchanged.
+pub struct CodeParser;
 
 impl CodeParser {
     /// Create a new code parser
     pub fn new() -> Self {
-        Self {
-            parser: Parser::new(),
-            grammar_manager: GrammarManager::new(),
-        }
+        Self
     }
 
     /// Parse source code for a given language
-    pub fn parse(&mut self, language: Language, source: &str) -> Result<ParsedCode> {
-        // Get grammar for language
-        let grammar = self
-            .grammar_manager
-            .get_grammar(language)
-            .ok_or_else(|| anyhow!("No grammar available for {}", language.name()))?;
+    pub fn parse(&self, language: Language, source: &str) -> Result<ParsedCode> {
+        let language_id = language.language_id().ok_or_else(|| {
+            anyhow!(
+                "Language {} does not support tree-sitter",
+                language.name()
+            )
+        })?;
 
-        // Set language on parser
-        self.parser
-            .set_language(&grammar)
-            .map_err(|e| anyhow!("Failed to set language: {}", e))?;
-
-        // Parse the source code
-        let tree = self
-            .parser
-            .parse(source, None)
-            .ok_or_else(|| anyhow!("Failed to parse source code"))?;
-
+        let parsed = parse_source(source, language_id, &ParseOptions::new())?;
         Ok(ParsedCode {
-            tree,
-            source: source.to_string(),
+            parsed,
             language,
         })
-    }
-
-    /// Get the grammar manager for direct access
-    pub fn grammar_manager(&self) -> &GrammarManager {
-        &self.grammar_manager
     }
 }
 
@@ -59,20 +39,19 @@ impl Default for CodeParser {
 
 /// Represents parsed code with its AST
 pub struct ParsedCode {
-    tree: Tree,
-    source: String,
+    parsed: ParsedTree,
     language: Language,
 }
 
 impl ParsedCode {
     /// Get the root node of the parse tree
     pub fn root_node(&self) -> Node<'_> {
-        self.tree.root_node()
+        self.parsed.root_node()
     }
 
     /// Get the source code
     pub fn source(&self) -> &str {
-        &self.source
+        self.parsed.source()
     }
 
     /// Get the language
@@ -82,13 +61,13 @@ impl ParsedCode {
 
     /// Get text for a node
     pub fn node_text(&self, node: Node) -> Result<&str> {
-        node.utf8_text(self.source.as_bytes())
+        node.utf8_text(self.source().as_bytes())
             .map_err(|e| anyhow!("Failed to get node text: {}", e))
     }
 
     /// Check if the parse has any errors
     pub fn has_errors(&self) -> bool {
-        self.root_node().has_error()
+        self.parsed.has_errors()
     }
 
     /// Walk the tree and find all nodes of a given type
@@ -166,7 +145,7 @@ mod tests {
 
     #[test]
     fn test_parse_rust_code() {
-        let mut parser = CodeParser::new();
+        let parser = CodeParser::new();
         let source = r#"
 fn main() {
     println!("Hello, world!");
@@ -183,7 +162,7 @@ fn main() {
 
     #[test]
     fn test_parse_python_code() {
-        let mut parser = CodeParser::new();
+        let parser = CodeParser::new();
         let source = r#"
 def hello():
     print("Hello, world!")
@@ -199,7 +178,7 @@ def hello():
 
     #[test]
     fn test_parse_javascript_code() {
-        let mut parser = CodeParser::new();
+        let parser = CodeParser::new();
         let source = r#"
 function hello() {
     console.log("Hello, world!");
@@ -216,7 +195,7 @@ function hello() {
 
     #[test]
     fn test_find_function_nodes_rust() {
-        let mut parser = CodeParser::new();
+        let parser = CodeParser::new();
         let source = r#"
 fn foo() {}
 fn bar() {}
@@ -231,7 +210,7 @@ fn baz() {}
 
     #[test]
     fn test_is_definition_node() {
-        let mut parser = CodeParser::new();
+        let parser = CodeParser::new();
         let source = "fn test() {}";
 
         let parsed = parser.parse(Language::Rust, source).unwrap();
@@ -250,7 +229,7 @@ fn baz() {}
 
     #[test]
     fn test_extract_node_name_rust() {
-        let mut parser = CodeParser::new();
+        let parser = CodeParser::new();
         let source = "fn hello_world() {}";
 
         let parsed = parser.parse(Language::Rust, source).unwrap();
@@ -273,7 +252,7 @@ fn baz() {}
 
     #[test]
     fn test_parse_invalid_language() {
-        let mut parser = CodeParser::new();
+        let parser = CodeParser::new();
         let source = "some code";
 
         let result = parser.parse(Language::Markdown, source);
@@ -282,7 +261,7 @@ fn baz() {}
 
     #[test]
     fn test_parse_with_syntax_error() {
-        let mut parser = CodeParser::new();
+        let parser = CodeParser::new();
         let source = "fn incomplete("; // Syntax error
 
         let result = parser.parse(Language::Rust, source);

@@ -3,8 +3,8 @@ use crate::chunker::extractor::{get_extractor, LanguageExtractor};
 use crate::chunker::parser::CodeParser;
 use crate::file::Language;
 use anyhow::Result;
+use fila_syntax::Node;
 use std::path::Path;
-use tree_sitter::Node;
 
 /// Smart semantic chunker using tree-sitter and language-specific extractors
 pub struct SemanticChunker {

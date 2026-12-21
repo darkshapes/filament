@@ -86,7 +86,7 @@ File structure:
 
 ```text
 filament/
-├── brahm/      # ast parse and repo analysis distilled from `DDharm007/brahm`
+├── grahm/      # ast parse and repo analysis distilled from `DDharm007/brahm`
 ├── dgrep/      # vector search and database distilled from `yxanul/demongrep`
 ├── docs/       # Specific configuration details and settings descriptions
 ├── fila-cli/   # `fila` terminal command line interface
@@ -118,14 +118,14 @@ Code assisted using:
 
 ## Gratitude
 
-- https://github.com/yxanul/demongrep dgrep library
-- https://github.com/DDharm007/brahm brahm
-- https://github.com/Mirrowel/Anvil/
-
 ## Acknowledgements
 
+- https://github.com/yxanul/demongrep dgrep library
+- https://github.com/DDharm007/brahm grahm library
+- https://github.com/Mirrowel/Anvil/
 - https://github.com/flupkede/codesearch
 - https://github.com/Ryandonofrio3/osgrep
 - https://github.com/mixedbread-ai/mgrep
 - https://github.com/esanmohammad/Anvil
 - https://github.com/HackerInRed/SimpliCheck
+- https://github.com/colbymchenry/codegraph
