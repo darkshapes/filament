@@ -5,8 +5,8 @@
 use std::fs;
 use std::path::Path;
 
-use demongrep::index::get_search_db_paths;
-use demongrep::paths::Paths;
+use dgrep::index::get_search_db_paths;
+use dgrep::paths::Paths;
 
 use std::sync::Mutex;
 
@@ -58,7 +58,7 @@ fn legacy_store_is_adopted_at_current_path() {
 
         // Adoption is triggered by the index flow; exercise the same contract
         // search relies on: the current path must exist once migration ran.
-        demongrep::index::migrate_legacy_global_store_for_test(paths, &repo);
+        dgrep::index::migrate_legacy_global_store_for_test(paths, &repo);
         assert!(
             current.exists(),
             "legacy store must be renamed to the current path"
@@ -86,7 +86,7 @@ fn no_mapping_entry_means_no_migration() {
         fs::create_dir_all(home.join("stores")).unwrap();
         write_mapping(paths, &repo, Path::new("/nonexistent/other/repo"));
 
-        demongrep::index::migrate_legacy_global_store_for_test(paths, &repo);
+        dgrep::index::migrate_legacy_global_store_for_test(paths, &repo);
         assert!(!paths.global_db_path(&repo).exists());
     });
 }

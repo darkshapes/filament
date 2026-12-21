@@ -7,12 +7,12 @@ use anyhow::{Context, Result};
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 
-use fila_cli::brahm::{self, ScanRequest};
-// `demongrep` below is shadowed by `fila_cli::demongrep`; the crate path is explicit.
-use ::demongrep::embed::ModelType;
-use ::demongrep::paths::Paths;
+use fila_cli::grahm::{self, ScanRequest};
+// `dgrep` below is shadowed by `fila_cli::dgrep`; the crate path is explicit.
+use ::dgrep::embed::ModelType;
+use ::dgrep::paths::Paths;
 use fila_cli::config::{self as fila_config, EnvSources, FilaConfig};
-use fila_cli::demongrep::{self, IndexRequest, SearchRequest, StatsProducts};
+use fila_cli::dgrep::{self, IndexRequest, SearchRequest, StatsProducts};
 use fila_cli::model::{self, ModelKind};
 use fila_cli::render;
 use fila_cli::resolution;
@@ -126,7 +126,7 @@ struct SearchArgs {
     #[arg(long)]
     filter_path: Option<String>,
 
-    /// Expand each hit with graph neighbors (callers, callees, siblings) via brahm
+    /// Expand each hit with graph neighbors (callers, callees, siblings) via grahm
     #[arg(long)]
     expand: bool,
 }
@@ -166,7 +166,7 @@ struct ReportArgs {
     #[arg(short, long, value_enum, default_value = "text")]
     format: OutputFormat,
 
-    /// Directory to write full brahm report artifacts into (creates it if missing)
+    /// Directory to write full grahm report artifacts into (creates it if missing)
     #[arg(short, long)]
     output: Option<PathBuf>,
 
@@ -186,7 +186,7 @@ struct ReportArgs {
     #[arg(long)]
     follow_symlinks: bool,
 
-    /// Skip the demongrep index statistics section
+    /// Skip the dgrep index statistics section
     #[arg(long)]
     no_index: bool,
 }
@@ -314,7 +314,7 @@ fn init_logging(verbose: bool, quiet: bool, format: OutputFormat) {
 /// Belt-and-suspenders offline flag: a no-op in hf-hub 0.5.0 (which has no
 /// offline mode), but a hard guarantee if a future hf-hub honors it. The real
 /// enforcement is the cache preflight inside the data layer
-/// (`demongrep::index`/`search`, which know the resolved model).
+/// (`dgrep::index`/`search`, which know the resolved model).
 fn set_offline_flag() {
     unsafe { std::env::set_var("HF_HUB_OFFLINE", "1") };
 }
@@ -376,7 +376,7 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     req.vector_only = args.vector_only || effective.vector_only;
     req.model = resolution::resolve_search_model(args.model.as_deref(), &cfg.index)?;
 
-    let products = demongrep::search(&req, paths, args.scores).await?;
+    let products = dgrep::search(&req, paths, args.scores).await?;
     if args.expand {
         let joined = unify::JoinedIndex::load(&repo).await?;
         let expanded = joined.expand_all(&products.results);
@@ -410,7 +410,7 @@ async fn run_index(args: &IndexArgs, paths: &Paths) -> Result<()> {
         enrich: effective.enrich,
     };
 
-    let products = demongrep::index(&req, paths).await?;
+    let products = dgrep::index(&req, paths).await?;
     match args.format {
         OutputFormat::Json => render::index_json(&products),
         OutputFormat::Text => render::index_text(&products),
@@ -529,10 +529,10 @@ fn resolve_model_kind(name: Option<&str>) -> Result<ModelKind> {
 
 /// Index statistics for the unified report; `None` when no index exists for the repo.
 async fn index_stats(repo: &Path, paths: &Paths) -> Option<StatsProducts> {
-    match demongrep::stats(Some(repo.to_path_buf()), paths).await {
+    match dgrep::stats(Some(repo.to_path_buf()), paths).await {
         Ok(products) => Some(products),
         Err(err) => {
-            tracing::debug!("no demongrep index stats for {}: {err:#}", repo.display());
+            tracing::debug!("no dgrep index stats for {}: {err:#}", repo.display());
             None
         }
     }
@@ -551,7 +551,7 @@ async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
         arch: true,
     };
 
-    let products = brahm::analyze(&req).await?;
+    let products = grahm::analyze(&req).await?;
     let index = if args.no_index {
         None
     } else {
@@ -562,20 +562,20 @@ async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
         OutputFormat::Json => {
             if let Some(dir) = &args.output {
                 std::fs::create_dir_all(dir)?;
-                brahm::dump(&products, brahm::ReportTarget::Directory(dir)).await?;
+                grahm::dump(&products, grahm::ReportTarget::Directory(dir)).await?;
             }
-            render::report_json(&brahm::summarize(&products), index.as_ref())
+            render::report_json(&grahm::summarize(&products), index.as_ref())
         }
         OutputFormat::Text => {
             if let Some(dir) = &args.output {
                 std::fs::create_dir_all(dir)?;
-                brahm::dump(&products, brahm::ReportTarget::Directory(dir)).await?;
+                grahm::dump(&products, grahm::ReportTarget::Directory(dir)).await?;
             } else {
-                brahm::dump(&products, brahm::ReportTarget::Stdout).await?;
+                grahm::dump(&products, grahm::ReportTarget::Stdout).await?;
                 match &index {
                     Some(products) => render::index_stats_text(products)?,
                     None => {
-                        println!("Index statistics: none (no demongrep index for this repository)")
+                        println!("Index statistics: none (no dgrep index for this repository)")
                     }
                 }
             }

@@ -12,8 +12,8 @@ use std::path::Path;
 pub fn generate_report(report: &RepositoryReport, output_path: Option<&Path>) -> Result<String> {
     let mut md = String::new();
 
-    md.push_str("# BRAHM Repository Intelligence Report\n\n");
-    md.push_str("> Generated deterministically by **BRAHM (Blind Reverse-engineering & Adversarial Honeypot Mechanism)**\n\n");
+    md.push_str("# GRAHM Repository Intelligence Report\n\n");
+    md.push_str("> Generated deterministically by **GRAHM (Blind Reverse-engineering & Adversarial Honeypot Mechanism)**\n\n");
 
     // 1. Executive overview
     md.push_str("## 1. Executive Overview\n\n");
@@ -191,8 +191,8 @@ pub fn generate_report(report: &RepositoryReport, output_path: Option<&Path>) ->
     // 11. Scan metadata
     md.push_str("## 11. Scan Metadata\n\n");
     md.push_str(&format!(
-        "- **BRAHM Version:** `{}`\n",
-        report.brahm_version
+        "- **GRAHM Version:** `{}`\n",
+        report.grahm_version
     ));
     md.push_str(&format!(
         "- **Scan Started At:** `{}`\n",

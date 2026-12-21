@@ -1,4 +1,4 @@
-//! Stage 02 Markdown report generator (`BRAHM_ARCHITECTURE.md`).
+//! Stage 02 Markdown report generator (`GRAHM_ARCHITECTURE.md`).
 //!
 //! Produces a comprehensive, developer-oriented technical architectural blueprint
 //! strictly separating deterministic static facts from inferred architectural relationships.
@@ -9,15 +9,15 @@ use std::path::Path;
 use crate::architecture::ArchitectureReport;
 use crate::errors::Result;
 
-/// Generates `BRAHM_ARCHITECTURE.md` and writes to disk if `output_path` is provided.
+/// Generates `GRAHM_ARCHITECTURE.md` and writes to disk if `output_path` is provided.
 pub fn generate_architecture_markdown(
     report: &ArchitectureReport,
     output_path: Option<&Path>,
 ) -> Result<String> {
     let mut md = String::new();
 
-    md.push_str("# BRAHM Architectural Blueprint & Code Intelligence Report\n\n");
-    md.push_str("> Generated deterministically by **BRAHM Stage 02 (Code Intelligence & Architecture Mapping Engine)**\n\n");
+    md.push_str("# GRAHM Architectural Blueprint & Code Intelligence Report\n\n");
+    md.push_str("> Generated deterministically by **GRAHM Stage 02 (Code Intelligence & Architecture Mapping Engine)**\n\n");
 
     // 1. Executive Architecture Overview
     md.push_str("## 1. Executive Architecture Overview\n\n");

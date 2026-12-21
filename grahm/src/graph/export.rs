@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use super::engine::ArchitectureGraph;
 use super::types::{EdgeKind, NodeKind};
 
-/// Top-level export schema for BRAHM_DEPENDENCY_GRAPH.json.
+/// Top-level export schema for GRAHM_DEPENDENCY_GRAPH.json.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GraphExport {
     /// Schema format version.

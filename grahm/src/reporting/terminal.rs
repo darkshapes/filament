@@ -6,7 +6,7 @@ use crate::models::RepositoryReport;
 pub fn print_report(report: &RepositoryReport) {
     println!();
     println!("================================================================================");
-    println!("  BRAHM — Blind Reverse-engineering & Adversarial Honeypot Mechanism");
+    println!("  GRAHM — Blind Reverse-engineering & Adversarial Honeypot Mechanism");
     println!("  Stage 01: Repository Intelligence & Architecture Analyzer");
     println!("================================================================================");
     println!();
@@ -104,7 +104,7 @@ pub fn print_report(report: &RepositoryReport) {
 pub fn print_architecture_report(report: &crate::architecture::ArchitectureReport) {
     println!();
     println!("================================================================================");
-    println!("  BRAHM — Stage 02: Code Intelligence & Architecture Mapping");
+    println!("  GRAHM — Stage 02: Code Intelligence & Architecture Mapping");
     println!("================================================================================");
     println!(
         "  Architecture:     {} (Confidence: {})",

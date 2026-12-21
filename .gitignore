@@ -1,7 +1,7 @@
 .DS_Store
 .nobs
 target*
-brahm/target*
+grahm/target*
 dgrep/target*
 fila-cli/.fastembed_cache/*
 fila-cli/target*
@@ -9,6 +9,6 @@ fila-cli/target*
 .fila.db/
 .filaignore
 # legacy (pre storage-layout unification)
-.demongrep.db/
-.demongrepignore
+.dgrep.db/
+.dgrepignore
 .plans/*

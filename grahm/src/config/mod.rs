@@ -1,10 +1,10 @@
-//! BRAHM scanner configuration — the `[scanner]` section of `fila.toml`.
+//! GRAHM scanner configuration — the `[scanner]` section of `fila.toml`.
 //!
 //! The project-wide `fila.toml` schema (`FilaConfig`, adding `[index]` and
 //! `[search]` sections) lives in `fila-cli::config`; the types here are
-//! brahm's own inputs, consumed directly by the scanner pipeline.
+//! grahm's own inputs, consumed directly by the scanner pipeline.
 
-use crate::errors::{BrahmError, Result};
+use crate::errors::{GrahmError, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -16,7 +16,7 @@ use tracing::{info, warn};
 /// creating the directory if needed) or a path to a `.toml` file. Fails if the
 /// file already exists unless `force` is set. Returns the written file path.
 ///
-/// Kept as brahm's scanner-only scaffolding; the project-wide equivalent is
+/// Kept as grahm's scanner-only scaffolding; the project-wide equivalent is
 /// `fila_cli::config::init_default`, which writes all sections.
 pub fn init_default(target: &Path, force: bool) -> Result<PathBuf> {
     let target_file: PathBuf = if target.is_dir() {
@@ -35,33 +35,33 @@ pub fn init_default(target: &Path, force: bool) -> Result<PathBuf> {
             "Configuration file already exists at '{}'. Pass force = true to overwrite.",
             target_file.display()
         );
-        return Err(BrahmError::Config(format!(
+        return Err(GrahmError::Config(format!(
             "Configuration file '{}' already exists. Aborting to prevent accidental data loss. Use force to overwrite.",
             target_file.display()
         )));
     }
 
-    let default_config = BrahmConfig::default();
+    let default_config = GrahmConfig::default();
     default_config.save_to_path(&target_file)?;
 
     info!(
-        "Successfully initialized BRAHM configuration at '{}'.",
+        "Successfully initialized GRAHM configuration at '{}'.",
         target_file.display()
     );
     Ok(target_file)
 }
 
-/// BRAHM scanner configuration: the `[scanner]` section of `fila.toml`.
+/// GRAHM scanner configuration: the `[scanner]` section of `fila.toml`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
-pub struct BrahmConfig {
+pub struct GrahmConfig {
     #[serde(default = "default_config_schema_version")]
     pub schema_version: String,
     #[serde(default)]
     pub scanner: ScannerConfig,
 }
 
-impl Default for BrahmConfig {
+impl Default for GrahmConfig {
     fn default() -> Self {
         Self {
             schema_version: default_config_schema_version(),
@@ -171,25 +171,25 @@ impl Default for ExclusionConfig {
     }
 }
 
-impl BrahmConfig {
+impl GrahmConfig {
     /// Loads a configuration from a given file path.
     pub fn load_from_path<P: AsRef<Path>>(path: P) -> Result<Self> {
         let path = path.as_ref();
         if !path.exists() {
-            return Err(BrahmError::InvalidPath {
+            return Err(GrahmError::InvalidPath {
                 path: path.to_path_buf(),
                 reason: "Configuration file does not exist".to_string(),
             });
         }
 
         let content = fs::read_to_string(path)?;
-        let config: BrahmConfig = toml::from_str(&content)?;
+        let config: GrahmConfig = toml::from_str(&content)?;
         config.validate()?;
         Ok(config)
     }
 
     /// Loads a scanner-only `fila.toml` (no `schema_version`, no `[index]`/
-    /// `[search]` sections): a legacy `BrahmConfig`-shaped file. Unknown keys
+    /// `[search]` sections): a legacy `GrahmConfig`-shaped file. Unknown keys
     /// are rejected at every level.
     pub fn load_scanner_only<P: AsRef<Path>>(path: P) -> Result<Self> {
         let path = path.as_ref();
@@ -198,13 +198,13 @@ impl BrahmConfig {
             let line = line.trim_start();
             !line.starts_with('#') && line.starts_with("schema_version")
         }) {
-            return Err(BrahmError::Config(format!(
+            return Err(GrahmError::Config(format!(
                 "'{}' carries schema_version but is not a full fila.toml",
                 path.display()
             )));
         }
         let scanner: ScannerConfig = toml::from_str(&content).map_err(|e| {
-            BrahmError::TomlDeserializationMessage(format!(
+            GrahmError::TomlDeserializationMessage(format!(
                 "invalid scanner-only config '{}': {e}",
                 path.display()
             ))
@@ -279,12 +279,12 @@ impl ScannerConfig {
     /// Validates scanner values.
     pub fn validate(&self) -> Result<()> {
         if self.max_file_size_mb == 0 {
-            return Err(BrahmError::Config(
+            return Err(GrahmError::Config(
                 "max_file_size_mb must be greater than 0".to_string(),
             ));
         }
         if self.max_file_size_mb > 10_000 {
-            return Err(BrahmError::Config(
+            return Err(GrahmError::Config(
                 "max_file_size_mb cannot exceed 10,000 MB (10 GB)".to_string(),
             ));
         }
@@ -322,7 +322,7 @@ mod tests {
 
     #[test]
     fn test_default_config_validity() {
-        let config = BrahmConfig::default();
+        let config = GrahmConfig::default();
         assert!(config.validate().is_ok());
         assert!(!config.scanner.follow_symlinks);
         assert_eq!(config.scanner.max_file_size_mb, 100);
@@ -336,25 +336,25 @@ mod tests {
 
     #[test]
     fn test_serialization_roundtrip() {
-        let config = BrahmConfig::default();
+        let config = GrahmConfig::default();
         let serialized = toml::to_string_pretty(&config).expect("Serialize to TOML");
-        let deserialized: BrahmConfig = toml::from_str(&serialized).expect("Deserialize from TOML");
+        let deserialized: GrahmConfig = toml::from_str(&serialized).expect("Deserialize from TOML");
         assert_eq!(config, deserialized);
     }
 
     #[test]
     fn test_invalid_max_file_size() {
-        let mut config = BrahmConfig::default();
+        let mut config = GrahmConfig::default();
         config.scanner.max_file_size_mb = 0;
         assert!(config.validate().is_err());
     }
 
     #[test]
     fn test_deny_unknown_fields() {
-        assert!(toml::from_str::<BrahmConfig>("bogus = 1\n").is_err());
-        assert!(toml::from_str::<BrahmConfig>("[scanner]\nbogus = 1\n").is_err());
+        assert!(toml::from_str::<GrahmConfig>("bogus = 1\n").is_err());
+        assert!(toml::from_str::<GrahmConfig>("[scanner]\nbogus = 1\n").is_err());
         assert!(
-            toml::from_str::<BrahmConfig>("[scanner.exclusions]\nbogus = 1\n").is_err(),
+            toml::from_str::<GrahmConfig>("[scanner.exclusions]\nbogus = 1\n").is_err(),
             "unknown keys must be rejected at every nesting level"
         );
     }
@@ -364,7 +364,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let path = dir.path().join("scanner.toml");
         fs::write(&path, "max_file_size_mb = 42\n").unwrap();
-        let config = BrahmConfig::load_scanner_only(&path).expect("scanner-only file must load");
+        let config = GrahmConfig::load_scanner_only(&path).expect("scanner-only file must load");
         assert_eq!(config.scanner.max_file_size_mb, 42);
         assert_eq!(config.schema_version, default_config_schema_version());
     }
@@ -378,7 +378,7 @@ mod tests {
             "[scanner]\nmax_file_size_mb = 42\n\n[index]\nenrich = true\n",
         )
         .unwrap();
-        assert!(BrahmConfig::load_scanner_only(&path).is_err());
+        assert!(GrahmConfig::load_scanner_only(&path).is_err());
     }
 
     #[test]
@@ -386,6 +386,6 @@ mod tests {
         let dir = tempdir().unwrap();
         let path = dir.path().join("typo.toml");
         fs::write(&path, "max_file_sizee_mb = 42\n").unwrap();
-        assert!(BrahmConfig::load_scanner_only(&path).is_err());
+        assert!(GrahmConfig::load_scanner_only(&path).is_err());
     }
 }

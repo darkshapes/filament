@@ -10,10 +10,10 @@ The file must be edited by hand to change settings. Existing values persist thro
 A mismatched version loads with a warning pointing at
 `fila config init --force`.
 
-- `[scanner]` is for brahm settings
+- `[scanner]` is for grahm settings
 - `[index]`/`[search]` is for dgrep settings
 
-### `[scanner]` — repository scan (brahm)
+### `[scanner]` — repository scan (grahm)
 
 | Key                      | Type     | Default                                                                                                                              | Meaning                                                     |
 | ------------------------ | -------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
@@ -31,7 +31,7 @@ A mismatched version loads with a warning pointing at
 | Key      | Type   | Default                        | Meaning                                                                                                            |
 | -------- | ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
 | `model`  | string | unset (built-in default model) | Selected embedding model. This must be identical for index and search. `fila model list` shows supported names.    |
-| `enrich` | bool   | `false`                        | Feed brahm symbol context into chunks before embedding. Toggling requires a re-index, hence no per-invocation flag |
+| `enrich` | bool   | `false`                        | Feed grahm symbol context into chunks before embedding. Toggling requires a re-index, hence no per-invocation flag |
 
 #### `[search]` — retrieval tuning (dgrep)
 

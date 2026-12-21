@@ -1,6 +1,6 @@
 # dgrep
 
-`dgrep` is a comprehensive local-first semantic search library for code featuring AST-aware chunking, hybrid vector search (vector similarity/bm25/rrf fusion), reranking, adjacent code capture, and high performance. It is a distilled version of the `demongrep` search package, a spiritual successor of `osgrep` and `mgrep`.
+`dgrep` is a comprehensive local-first semantic search library for code featuring AST-aware chunking, hybrid vector search (vector similarity/bm25/rrf fusion), reranking, adjacent code capture, and high performance. It is a distilled version of the `dgrep` search package, a spiritual successor of `osgrep` and `mgrep`.
 
 ## Setup
 

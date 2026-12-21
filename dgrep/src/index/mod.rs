@@ -236,7 +236,7 @@ pub async fn index(
         println!("   Global: {}", global_db_path.display());
         println!(
             "\n{}",
-            "Please run 'demongrep clear' first to choose which one to keep".bright_yellow()
+            "Please run 'dgrep clear' first to choose which one to keep".bright_yellow()
         );
         return Err(anyhow::anyhow!(
             "Cannot have both local and global databases"
@@ -253,7 +253,7 @@ pub async fn index(
         );
         println!(
             "   Run {} first to remove local database",
-            "demongrep clear".bright_cyan()
+            "dgrep clear".bright_cyan()
         );
         return Err(anyhow::anyhow!("Local database already exists"));
     }
@@ -272,7 +272,7 @@ pub async fn index(
         );
         println!(
             "   • Run {} first to remove global database",
-            "demongrep clear --global".bright_cyan()
+            "dgrep clear --global".bright_cyan()
         );
         return Err(anyhow::anyhow!("Global database already exists"));
     }
@@ -352,7 +352,7 @@ pub async fn index(
                     model_type.name(),
                     model_type.dimensions()
                 );
-                println!("\n   Run {} first", "demongrep clear".bright_cyan());
+                println!("\n   Run {} first", "dgrep clear".bright_cyan());
                 return Err(anyhow::anyhow!("Model mismatch - clear database first"));
             }
             if db_meta.version < SCHEMA_VERSION {
@@ -861,7 +861,7 @@ pub async fn clear(
             println!("   Project '{}' not found in global registry", proj);
             println!(
                 "   Run {} to see all indexed projects",
-                "demongrep list".bright_cyan()
+                "dgrep list".bright_cyan()
             );
         }
         return Ok(());

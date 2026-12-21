@@ -15,8 +15,8 @@ name = "fila"
 path = "src/main.rs"
 
 [dependencies]
-brahm = { path = "../grahm" }
-demongrep = { path = "../dgrep" }
+grahm = { path = "../grahm" }
+dgrep = { path = "../dgrep" }
 
 fastembed = "5.0"
 hf-hub = "0.5.0"

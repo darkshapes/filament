@@ -1,7 +1,7 @@
 //! Milestone 05 Configuration, Exclusions & Analysis Engine Integration Tests
 
-use brahm::analysis::run_repository_analysis;
-use brahm::config::BrahmConfig;
+use grahm::analysis::run_repository_analysis;
+use grahm::config::GrahmConfig;
 use std::fs;
 use tempfile::tempdir;
 
@@ -51,7 +51,7 @@ fn test_end_to_end_repository_analysis() {
     )
     .unwrap();
 
-    let mut config = BrahmConfig::default();
+    let mut config = GrahmConfig::default();
     config.scanner.calculate_hashes = true;
 
     let report = run_repository_analysis(root, config).expect("Analysis must succeed");
@@ -102,7 +102,7 @@ fn test_end_to_end_repository_analysis() {
     // Scan metadata verification
     assert!(report.scan_metadata.duration_ms < 5000);
     assert_eq!(
-        report.scan_metadata.brahm_version,
+        report.scan_metadata.grahm_version,
         env!("CARGO_PKG_VERSION")
     );
 }
@@ -116,7 +116,7 @@ fn test_custom_user_exclusion_rules() {
     fs::write(root.join("custom_ignored").join("data.txt"), "ignored").unwrap();
     fs::write(root.join("keep.txt"), "keep this").unwrap();
 
-    let mut config = BrahmConfig::default();
+    let mut config = GrahmConfig::default();
     config
         .scanner
         .exclusions

@@ -5,12 +5,12 @@ use std::fs;
 use std::path::PathBuf;
 use tempfile::tempdir;
 
-use brahm::parser::{ParserRegistry, SupportedLanguage};
-use brahm::structure::{
+use grahm::parser::{ParserRegistry, SupportedLanguage};
+use grahm::structure::{
     ApiRouteDetector, DataModelDetector, DataModelKind, EntryPointDetector, EntryPointKind,
     HttpMethod, StructureAnalyzer,
 };
-use brahm::symbols::extract_and_index;
+use grahm::symbols::extract_and_index;
 
 #[test]
 fn test_01_language_entry_points_detection() {

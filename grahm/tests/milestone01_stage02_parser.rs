@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::thread;
 use tempfile::tempdir;
 
-use brahm::parser::{ParserConfig, ParserError, ParserRegistry, SupportedLanguage};
+use grahm::parser::{ParserConfig, ParserError, ParserRegistry, SupportedLanguage};
 
 #[test]
 fn test_01_language_enum_and_extensions() {
@@ -166,7 +166,7 @@ fn test_03_parse_all_supported_languages() {
         ),
         (
             SupportedLanguage::Java,
-            "package com.brahm.core;\n\npublic class SecurityManager {\n    private final String key;\n    public SecurityManager(String key) {\n        this.key = key;\n    }\n    public boolean verify() { return true; }\n}",
+            "package com.grahm.core;\n\npublic class SecurityManager {\n    private final String key;\n    public SecurityManager(String key) {\n        this.key = key;\n    }\n    public boolean verify() { return true; }\n}",
             "program",
         ),
         (
@@ -176,7 +176,7 @@ fn test_03_parse_all_supported_languages() {
         ),
         (
             SupportedLanguage::Cpp,
-            "#include <iostream>\n#include <string>\n\nnamespace brahm {\n    class ArchitectureEngine {\n    public:\n        explicit ArchitectureEngine(std::string name);\n        virtual ~ArchitectureEngine() = default;\n    };\n}",
+            "#include <iostream>\n#include <string>\n\nnamespace grahm {\n    class ArchitectureEngine {\n    public:\n        explicit ArchitectureEngine(std::string name);\n        virtual ~ArchitectureEngine() = default;\n    };\n}",
             "translation_unit",
         ),
     ];

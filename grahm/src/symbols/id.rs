@@ -8,7 +8,7 @@ use super::types::SymbolKind;
 ///
 /// Combines the relative file path, fully-qualified name, and symbol kind
 /// under the `fila:sym:v1:` domain via `fila-hash`.
-/// Ensures that running BRAHM repeatedly on the same codebase yields identical symbol IDs.
+/// Ensures that running GRAHM repeatedly on the same codebase yields identical symbol IDs.
 pub fn generate_symbol_id(file_path: &Path, qualified_name: &str, kind: SymbolKind) -> String {
     // Normalize path separators to forward slashes for cross-platform reproducibility.
     // These are relative source paths, so unlike `fila_hash::path_id` (canonical

@@ -24,7 +24,7 @@ pub struct BlastRadiusReport {
     pub impact_ratio: f64,
 }
 
-/// The central architecture and dependency graph of BRAHM.
+/// The central architecture and dependency graph of GRAHM.
 #[derive(Debug, Clone)]
 pub struct ArchitectureGraph {
     /// Inner directed graph from petgraph.

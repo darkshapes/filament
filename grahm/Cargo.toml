@@ -1,16 +1,16 @@
 [package]
-name = "brahm"
+name = "grahm"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.80"
 authors = ["Dharm Patel <168700406+DDharm007@users.noreply.github.com>"]
-description = "Graph Repository Analyzer & Hierarchy Monitor (BRAHM reverse-engineering suite Stages 01-02)"
+description = "Graph Repository Analyzer & Hierarchy Monitor (GRAHM reverse-engineering suite Stages 01-02)"
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/exdysa/grahm"
 
 [lib]
-name = "brahm"
+name = "grahm"
 path = "src/lib.rs"
 
 [dependencies]

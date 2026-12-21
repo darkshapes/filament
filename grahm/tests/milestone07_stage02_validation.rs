@@ -1,11 +1,11 @@
 //! Milestone 07 Stage 02 Comprehensive Validation, Accuracy & Security Suite.
 
-use brahm::analysis::run_repository_analysis;
-use brahm::architecture::ArchitectureEngine;
-use brahm::config::BrahmConfig;
-use brahm::reporting::dispatch_architecture_reports;
-use brahm::reporting::OutputFormat;
-use brahm::structure::types::HttpMethod;
+use grahm::analysis::run_repository_analysis;
+use grahm::architecture::ArchitectureEngine;
+use grahm::config::GrahmConfig;
+use grahm::reporting::dispatch_architecture_reports;
+use grahm::reporting::OutputFormat;
+use grahm::structure::types::HttpMethod;
 use std::fs;
 use std::path::Path;
 use tempfile::tempdir;
@@ -13,7 +13,7 @@ use tempfile::tempdir;
 #[test]
 fn test_01_fixture_d_accuracy_and_recall() {
     let fixture_path = Path::new("tests/fixtures/fixture_d_mixed");
-    let stage1 = run_repository_analysis(fixture_path, BrahmConfig::default()).unwrap();
+    let stage1 = run_repository_analysis(fixture_path, GrahmConfig::default()).unwrap();
     let bundle = ArchitectureEngine::new()
         .analyze(fixture_path, &stage1)
         .expect("Stage 02 analysis must succeed on Fixture D");
@@ -128,7 +128,7 @@ fn test_02_strict_readonly_stage02() {
     let mtime_before = meta_before.modified().unwrap();
     let len_before = meta_before.len();
 
-    let stage1 = run_repository_analysis(repo_dir.path(), BrahmConfig::default()).unwrap();
+    let stage1 = run_repository_analysis(repo_dir.path(), GrahmConfig::default()).unwrap();
     let bundle = ArchitectureEngine::new()
         .analyze(repo_dir.path(), &stage1)
         .unwrap();
@@ -138,7 +138,7 @@ fn test_02_strict_readonly_stage02() {
     assert_eq!(meta_after.len(), len_before);
     assert_eq!(meta_after.modified().unwrap(), mtime_before);
 
-    // Ensure no BRAHM artifacts were created inside the target repo directory
+    // Ensure no GRAHM artifacts were created inside the target repo directory
     let entries: Vec<_> = fs::read_dir(repo_dir.path())
         .unwrap()
         .map(|e| e.unwrap().file_name())
@@ -154,7 +154,7 @@ fn test_03_secret_protection_stage02() {
 
     fs::write(
         repo_dir.path().join(".env"),
-        "SUPER_SECRET_DB_PASSWORD=do_not_leak_in_brahm_reports_99999\n",
+        "SUPER_SECRET_DB_PASSWORD=do_not_leak_in_grahm_reports_99999\n",
     )
     .unwrap();
     fs::write(
@@ -164,21 +164,21 @@ fn test_03_secret_protection_stage02() {
     .unwrap();
     fs::write(repo_dir.path().join("main.rs"), "pub fn main() {}\n").unwrap();
 
-    let stage1 = run_repository_analysis(repo_dir.path(), BrahmConfig::default()).unwrap();
+    let stage1 = run_repository_analysis(repo_dir.path(), GrahmConfig::default()).unwrap();
     let bundle = ArchitectureEngine::new()
         .analyze(repo_dir.path(), &stage1)
         .unwrap();
     dispatch_architecture_reports(&bundle, OutputFormat::All, Some(out_dir.path())).unwrap();
 
     for artifact in [
-        "BRAHM_ARCHITECTURE.json",
-        "BRAHM_ARCHITECTURE.md",
-        "BRAHM_DEPENDENCY_GRAPH.json",
-        "BRAHM_SYMBOL_INDEX.json",
+        "GRAHM_ARCHITECTURE.json",
+        "GRAHM_ARCHITECTURE.md",
+        "GRAHM_DEPENDENCY_GRAPH.json",
+        "GRAHM_SYMBOL_INDEX.json",
     ] {
         let content = fs::read_to_string(out_dir.path().join(artifact)).unwrap();
         assert!(
-            !content.contains("do_not_leak_in_brahm_reports_99999"),
+            !content.contains("do_not_leak_in_grahm_reports_99999"),
             "Secret leaked into {}",
             artifact
         );
@@ -198,7 +198,7 @@ fn test_03_secret_protection_stage02() {
 #[test]
 fn test_04_deterministic_execution() {
     let fixture_path = Path::new("tests/fixtures/fixture_d_mixed");
-    let stage1 = run_repository_analysis(fixture_path, BrahmConfig::default()).unwrap();
+    let stage1 = run_repository_analysis(fixture_path, GrahmConfig::default()).unwrap();
     let engine = ArchitectureEngine::new();
 
     let run1 = engine.analyze(fixture_path, &stage1).unwrap();
@@ -235,7 +235,7 @@ fn test_05_cross_fixture_stage02_performance() {
         "tests/fixtures/fixture_d_mixed",
     ] {
         let p = Path::new(fixture);
-        let stage1 = run_repository_analysis(p, BrahmConfig::default()).unwrap();
+        let stage1 = run_repository_analysis(p, GrahmConfig::default()).unwrap();
         let bundle = ArchitectureEngine::new()
             .analyze(p, &stage1)
             .unwrap_or_else(|e| panic!("Failed Stage 02 on {}: {}", fixture, e));

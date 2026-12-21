@@ -6,10 +6,10 @@ use std::fs;
 use std::path::PathBuf;
 use tempfile::tempdir;
 
-use brahm::dependencies::{
+use grahm::dependencies::{
     CycleDetector, DependencyAnalyzer, ImportKind, PathResolver, ResolutionResult,
 };
-use brahm::parser::{ParserRegistry, SupportedLanguage};
+use grahm::parser::{ParserRegistry, SupportedLanguage};
 
 #[test]
 fn test_01_rust_import_extraction() {

@@ -1,4 +1,4 @@
-//! Domain models for BRAHM Stage 02 Architecture Intelligence Reports.
+//! Domain models for GRAHM Stage 02 Architecture Intelligence Reports.
 
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -11,13 +11,13 @@ use crate::parser::ParsedSource;
 use crate::structure::types::{ApiRoute, DataModel, EntryPoint};
 use crate::symbols::{Symbol, SymbolIndex, SymbolSummary};
 
-/// Top-level machine-readable architectural report (`BRAHM_ARCHITECTURE.json`).
+/// Top-level machine-readable architectural report (`GRAHM_ARCHITECTURE.json`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ArchitectureReport {
     /// Report schema version.
     pub schema_version: String,
-    /// BRAHM engine version.
-    pub brahm_version: String,
+    /// GRAHM engine version.
+    pub grahm_version: String,
     /// Generation timestamp in UTC.
     pub generated_at: DateTime<Utc>,
     /// Stage 02 code intelligence duration in milliseconds.
@@ -132,7 +132,7 @@ pub struct FactVsInference {
     pub unresolved_references_sample: Vec<String>,
 }
 
-/// Export schema for `BRAHM_SYMBOL_INDEX.json`.
+/// Export schema for `GRAHM_SYMBOL_INDEX.json`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SymbolIndexExport {
     pub version: String,

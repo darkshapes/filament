@@ -6,15 +6,15 @@
 
 high -
 
-- prune `grahm/.dockerignore` and inert fixture manifests/credentials
-- Finish renaming`demongrep` to `dgrep` and `brahm` to `grahm`
 - dgrep/src/server/mod.rs:25-48 and :176-182 privately redefine DatabaseEntry, DatabaseType, CombinedStats. Should reuse crate::database's public?
 - DatabaseType::name() unused
 
 high +
 
 - https://github.com/lightonai/fastkmeans-rs
-- switch fastembed to rustic-ai/uni-xervo/ or protortyp/ rerank-mini for gpu support and modern models (fastembed directml is windows only)
+- https://github.com/rustic-ai/uni-xervo/
+- https://github.com/protortyp/rerank-mini
+- switch fastembed out for gpu support library (as above) and modern models (fastembed directml is windows only)
 - collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
 - collapse `server`/`watch` and scan options into a command
 - find way to integrate 'calling' into library
@@ -25,7 +25,7 @@ med
 
 - line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
 - dgrep's `output::set_quiet` is global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it. review this
-- brahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
+- grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
   field came from. `fila report` keeps the layers separate within one document. mind the drift
 - review anvil methodology for optimization ideas
 
@@ -34,18 +34,19 @@ low
 1 - wire `serve()`/`FileWatcher` (already kept behind dgrep's `server` feature) into `fila` subcommands; decide feature pass-through vs default, and an idle-shutdown policy (e.g. auto shutdown after 15 min?)
 2 - tree sitter expansion: go, java, c#, php, ruby,swift, kotlin
 3 - color search results, html server highlighting?
-4 - parallelize embedding, `rayon`, thread pool, batching `DEMONGREP_BATCH_SIZE,
+4 - parallelize embedding, `rayon`, thread pool, batching `DGREP_BATCH_SIZE,
 5 - database self maintenance, vector re-indexing, drop orphan chunks
 
 done
 
-- ~~brahm binary and dgrep binary should not publish alongside `fila`~~
-- ~~consolidate all file fingerprint hash to BLAKE3 standard used in `brahm` through new `fila-hash` crate~~
+- ~~grahm binary and dgrep binary should not publish alongside `fila`~~
+- ~~consolidate all file fingerprint hash to BLAKE3 standard used in `grahm` through new `fila-hash` crate~~
 - ~~Merge shared deps into fila-core where possible~~
 - ~~Move select configuration options to fila.toml~~
-- ~~trim brahm- reports, fixtures, docker?~~
+- ~~trim grahm- reports, fixtures, docker?~~
 - ~~trim dgrep- benchmarks, examples, mcp, server? `RUST_LOG`?~~
 - ~~dedup reindex check: `FileMetaStore::check_file` and `VectorStore::check_file_needs_reindex` are the same two-level mtime/size/hash check against two backends~~
-- ~~consolidate tree-sitter support between brahm and dgrep in `fila-syntax`~~
+- ~~consolidate tree-sitter support between grahm and dgrep in `fila-syntax`~~
 - ~~consolidate toml, anyhow, dirs, tokio, toml_edit~~
 - ~~migrate paths to `fila-cli` and reduce hermetic test complexity~~
+- ~~prune `grahm/.dockerignore` and inert fixture manifests/credentials~~

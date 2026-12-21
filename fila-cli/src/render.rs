@@ -1,8 +1,8 @@
 //! Presentation layer: the only place `fila` formats data for humans or agents.
 //!
-//! Data calls (`crate::demongrep`, `crate::brahm`) never print; every function here
+//! Data calls (`crate::dgrep`, `crate::grahm`) never print; every function here
 //! takes products and writes to stdout. JSON output is a single compact document
-//! matching demongrep's existing `JsonOutput` shape (a stable contract for agents),
+//! matching dgrep's existing `JsonOutput` shape (a stable contract for agents),
 //! versioned via `schema_version` as its first field.
 //!
 //! Each `*_json` function splits into a pure `serde_json::Value` core (`*_json_value`)
@@ -16,10 +16,10 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::config::EnvSources;
-use crate::demongrep::{IndexProducts, SearchProducts, StatsProducts};
+use crate::dgrep::{IndexProducts, SearchProducts, StatsProducts};
 use crate::model::{ModelEntry, ModelKind};
 use crate::unify::{ExpandedHit, TraceProducts};
-use demongrep::SearchResult;
+use dgrep::SearchResult;
 
 use crate::config::FilaConfig;
 
@@ -46,7 +46,7 @@ fn plain(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
     Value::Object(map)
 }
 
-/// JSON shape of a search result; mirrors demongrep's existing `JsonResult` schema.
+/// JSON shape of a search result; mirrors dgrep's existing `JsonResult` schema.
 #[derive(Serialize)]
 struct SearchResultJson {
     path: String,
@@ -250,7 +250,7 @@ pub fn index_text(products: &IndexProducts) -> Result<()> {
     Ok(())
 }
 
-/// Render the demongrep index statistics section of the unified report.
+/// Render the dgrep index statistics section of the unified report.
 pub fn index_stats_text(products: &StatsProducts) -> Result<()> {
     let mut out = String::new();
     out.push_str("Index Statistics\n");
@@ -277,7 +277,7 @@ pub fn index_stats_text(products: &StatsProducts) -> Result<()> {
 
 /// Build the report JSON document (pure; no stdout).
 pub fn report_json_value(
-    summary: &crate::brahm::AnalysisSummary,
+    summary: &crate::grahm::AnalysisSummary,
     index: Option<&StatsProducts>,
 ) -> Result<Value> {
     Ok(versioned([
@@ -286,9 +286,9 @@ pub fn report_json_value(
     ]))
 }
 
-/// Render the unified report summary (brahm analysis + demongrep index stats) as one JSON document.
+/// Render the unified report summary (grahm analysis + dgrep index stats) as one JSON document.
 pub fn report_json(
-    summary: &crate::brahm::AnalysisSummary,
+    summary: &crate::grahm::AnalysisSummary,
     index: Option<&StatsProducts>,
 ) -> Result<()> {
     write_json(&report_json_value(summary, index)?)
@@ -688,7 +688,7 @@ pub fn config_show_text(
                     .model
                     .as_deref()
                     .map(|m| {
-                        demongrep::embed::ModelType::parse(m)
+                        dgrep::embed::ModelType::parse(m)
                             .map(|t| t.name().to_string())
                             .unwrap_or_else(|| m.to_string())
                     })

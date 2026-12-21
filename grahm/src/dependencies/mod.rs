@@ -1,4 +1,4 @@
-//! BRAHM Import, Export & Dependency Analysis Subsystem.
+//! GRAHM Import, Export & Dependency Analysis Subsystem.
 //!
 //! Statically maps relationships between files, modules, and external packages.
 //! Extracts imports and exports across 9 programming languages, resolves relative import paths,

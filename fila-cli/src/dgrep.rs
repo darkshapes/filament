@@ -12,18 +12,18 @@ use std::time::{Duration, Instant};
 use anyhow::{anyhow, Context, Result};
 use serde::Serialize;
 
-use demongrep::chunker::SemanticChunker;
-use demongrep::embed::{EmbeddingService, ModelType};
-use demongrep::file::FileWalker;
-use demongrep::fts::FtsStore;
-use demongrep::index::get_search_db_paths;
-use demongrep::paths::Paths;
-use demongrep::rerank::{rrf_fusion, vector_only, FusedResult, NeuralReranker};
-use demongrep::vectordb::VectorStore;
+use dgrep::chunker::SemanticChunker;
+use dgrep::embed::{EmbeddingService, ModelType};
+use dgrep::file::FileWalker;
+use dgrep::fts::FtsStore;
+use dgrep::index::get_search_db_paths;
+use dgrep::paths::Paths;
+use dgrep::rerank::{rrf_fusion, vector_only, FusedResult, NeuralReranker};
+use dgrep::vectordb::VectorStore;
 
 use crate::unify;
 
-pub use demongrep::vectordb::SearchResult;
+pub use dgrep::vectordb::SearchResult;
 
 // ---------------------------------------------------------------------------
 // Index
@@ -39,7 +39,7 @@ pub struct IndexRequest {
     pub global: bool,
     /// Embedding model override.
     pub model: Option<ModelType>,
-    /// Feed brahm symbol context into chunks before embedding (Stage 2.4).
+    /// Feed grahm symbol context into chunks before embedding (Stage 2.4).
     /// Changes embeddings; toggle consistently or re-index.
     pub enrich: bool,
 }
@@ -59,7 +59,7 @@ pub struct IndexProducts {
     pub chunks_in_store: usize,
     pub fts_documents: usize,
     pub store_bytes: u64,
-    /// Chunks enriched with brahm symbol context (only when `enrich` was set).
+    /// Chunks enriched with grahm symbol context (only when `enrich` was set).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub chunks_enriched: Option<usize>,
 }
@@ -70,7 +70,7 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
     let canonical = fs::canonicalize(&project_path)
         .with_context(|| format!("path '{}' does not exist", project_path.display()))?;
 
-    let local_db = demongrep::paths::local_db_path(&canonical);
+    let local_db = dgrep::paths::local_db_path(&canonical);
     let global_db = paths.global_db_path(&canonical);
     let global_exists = global_db.exists();
 
@@ -125,7 +125,7 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
     }
 
     // Enrichment needs the symbol graph, built before any store is touched so a
-    // brahm failure cannot leave a half-written database behind.
+    // grahm failure cannot leave a half-written database behind.
     let enrichment = if req.enrich {
         Some(unify::JoinedIndex::load(&canonical).await?)
     } else {
@@ -147,7 +147,7 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
     }
 
     // Determine the delta.
-    let mut files_to_index: Vec<(demongrep::file::FileInfo, Vec<u32>)> = Vec::new();
+    let mut files_to_index: Vec<(dgrep::file::FileInfo, Vec<u32>)> = Vec::new();
     let mut files_to_delete: Vec<(PathBuf, Vec<u32>)> = Vec::new();
     if is_incremental {
         for file in &files {
@@ -173,20 +173,20 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
     let mut all_chunks = Vec::new();
     for (file, _) in &files_to_index {
         let Ok(source) = fs::read_to_string(&file.path) else {
-            continue; // non-UTF-8 files are skipped, mirroring demongrep
+            continue; // non-UTF-8 files are skipped, mirroring dgrep
         };
         let chunks = chunker.chunk_semantic(file.language, &file.path, &source)?;
         all_chunks.extend(chunks);
     }
     products.chunks_created = all_chunks.len();
 
-    // Phase 2b: enrichment (optional) — brahm symbol context into chunk breadcrumbs.
+    // Phase 2b: enrichment (optional) — grahm symbol context into chunk breadcrumbs.
     if let Some(joined) = &enrichment {
         let stats = unify::enrich_chunks(&mut all_chunks, joined);
         tracing::info!(
             enriched = stats.enriched,
             nested = stats.nested,
-            "enriched chunks with brahm symbol context"
+            "enriched chunks with grahm symbol context"
         );
         products.chunks_enriched = Some(stats.enriched);
     }
@@ -269,7 +269,7 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
             .and_then(|j| j.get("prefix_version").and_then(|v| v.as_u64()))
             .unwrap_or(0)
     } else {
-        demongrep::embed::PREFIX_VERSION
+        dgrep::embed::PREFIX_VERSION
     };
     // Enrichment changes embeddings; record the state so a later index or
     // search can detect drift (missing on pre-Stage-4 indexes = unenriched).
@@ -305,7 +305,7 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
 }
 
 /// Create the global store directory and record the project mapping, mirroring dgrep's
-/// `get_index_db_path` side effects (the mapping keeps `demongrep list` working).
+/// `get_index_db_path` side effects (the mapping keeps `dgrep list` working).
 /// Locations come from the injected [`Paths`] so fila-cli and dgrep never diverge.
 fn create_global_store(paths: &Paths, canonical_repo: &Path) -> Result<PathBuf> {
     let db_path = paths.global_db_path(canonical_repo);
@@ -341,7 +341,7 @@ fn dir_size(path: &Path) -> Result<u64> {
 // Search
 // ---------------------------------------------------------------------------
 
-/// Inputs for [`search`]; mirrors demongrep's search flags.
+/// Inputs for [`search`]; mirrors dgrep's search flags.
 pub struct SearchRequest {
     pub query: String,
     pub max_results: usize,
@@ -606,7 +606,7 @@ fn apply_path_filter(results: Vec<SearchResult>, filter: Option<&str>) -> Vec<Se
         .collect()
 }
 
-/// Re-embed changed files in an existing store, mirroring `demongrep search --sync`.
+/// Re-embed changed files in an existing store, mirroring `dgrep search --sync`.
 fn sync_store(db_path: &Path, model_type: ModelType, paths: &Paths) -> Result<()> {
     let project_root = db_path.parent().unwrap_or(Path::new("."));
 

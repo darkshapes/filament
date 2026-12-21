@@ -1,4 +1,4 @@
-//! BRAHM Symbol Extraction Subsystem.
+//! GRAHM Symbol Extraction Subsystem.
 //!
 //! Extracts functions, methods, classes, interfaces, structs, enums, traits, modules,
 //! type aliases, and constants with deterministic identifiers, parameter metadata,

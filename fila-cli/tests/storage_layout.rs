@@ -16,13 +16,13 @@ fn global_and_local_locations_follow_injected_paths() {
     let repo = tempfile::tempdir().unwrap();
     let repo = repo.path().canonicalize().unwrap();
 
-    let local = demongrep::paths::local_db_path(&repo);
+    let local = dgrep::paths::local_db_path(&repo);
     assert_eq!(local, repo.join(".fila.db"));
-    assert!(demongrep::paths::is_local_db_path(&local));
+    assert!(dgrep::paths::is_local_db_path(&local));
 
     let global = paths.global_db_path(&repo);
     assert_eq!(global.parent().unwrap(), paths.global_stores_root());
-    assert!(demongrep::paths::is_global_db_path(paths, &global));
+    assert!(dgrep::paths::is_global_db_path(paths, &global));
 
     assert_eq!(
         paths.mapping_file(),
@@ -62,17 +62,17 @@ fn search_discovers_store_under_configured_root() {
     let repo = repo.path().canonicalize().unwrap();
 
     // Nothing indexed anywhere yet.
-    let found = demongrep::index::get_search_db_paths(paths, Some(repo.clone())).unwrap();
+    let found = dgrep::index::get_search_db_paths(paths, Some(repo.clone())).unwrap();
     assert!(found.is_empty(), "expected no databases, got {found:?}");
 
     // Create a store under the injected root; search must find exactly that one.
     let global = paths.global_db_path(&repo);
     std::fs::create_dir_all(&global).unwrap();
-    let found = demongrep::index::get_search_db_paths(paths, Some(repo.clone())).unwrap();
+    let found = dgrep::index::get_search_db_paths(paths, Some(repo.clone())).unwrap();
     assert_eq!(found, vec![global], "new-root store must be discovered");
 }
 
-/// The deprecated `~/.demongrep` tree is never created or read; the hermetic
+/// The deprecated `~/.dgrep` tree is never created or read; the hermetic
 /// guard's Drop already asserts the real one is untouched, this pins the fake.
 #[test]
 fn no_legacy_state_dir_is_created() {
@@ -83,9 +83,9 @@ fn no_legacy_state_dir_is_created() {
 
     let global = paths.global_db_path(&repo);
     std::fs::create_dir_all(&global).unwrap();
-    let _ = demongrep::index::get_search_db_paths(paths, Some(repo)).unwrap();
+    let _ = dgrep::index::get_search_db_paths(paths, Some(repo)).unwrap();
 
-    let legacy = Path::new(hermetic::Hermetic::fake_home()).join(".demongrep");
+    let legacy = Path::new(hermetic::Hermetic::fake_home()).join(".dgrep");
     assert!(
         !legacy.exists(),
         "legacy state dir {} must not be created",

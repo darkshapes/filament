@@ -23,7 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::SystemTime;
 
-use demongrep::paths::Paths;
+use dgrep::paths::Paths;
 use tempfile::TempDir;
 
 /// Recursive snapshot: (path relative to root, mtime).
@@ -31,7 +31,7 @@ type Snapshot = Vec<(PathBuf, Option<SystemTime>)>;
 
 static ENV_LOCK: Mutex<()> = Mutex::new(());
 static FAKE_HOME: OnceLock<PathBuf> = OnceLock::new();
-/// The real `~/.demongrep` path (if it existed) and its startup snapshot.
+/// The real `~/.dgrep` path (if it existed) and its startup snapshot.
 static BASELINE: OnceLock<Option<(PathBuf, Snapshot)>> = OnceLock::new();
 
 /// A hermetic environment: an injected [`Paths`], an env-mutex guard, and a
@@ -98,7 +98,7 @@ pub fn isolate() -> Hermetic {
     // is the first (and only) capture: no other thread mutates env concurrently.
     let real_home = std::env::var_os("HOME").map(PathBuf::from);
     let baseline = real_home
-        .map(|home| home.join(".demongrep"))
+        .map(|home| home.join(".dgrep"))
         .and_then(|dir| snapshot_dir(&dir).map(|entries| (dir, entries)));
     let _ = BASELINE.set(baseline); // set at most once per process; later calls are no-ops
 
@@ -121,7 +121,7 @@ pub fn isolate() -> Hermetic {
     }
 }
 
-/// The real `~/.demongrep` must be byte-stable across the whole test binary.
+/// The real `~/.dgrep` must be byte-stable across the whole test binary.
 /// No baseline (the directory did not exist before the run) means there is nothing
 /// to compare; a test *creating* it would instead fail the state-root assertions.
 fn assert_real_home_untouched() {
@@ -132,7 +132,7 @@ fn assert_real_home_untouched() {
     assert_eq!(
         current.as_ref(),
         Some(entries),
-        "real ~/.demongrep was modified by tests"
+        "real ~/.dgrep was modified by tests"
     );
 }
 

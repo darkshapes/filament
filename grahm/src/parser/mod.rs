@@ -1,4 +1,4 @@
-//! BRAHM AST Parsing Subsystem.
+//! GRAHM AST Parsing Subsystem.
 //!
 //! Provides deterministic, multi-language source code parsing. Grammar loading and tree-sitter
 //! calls live in `fila-syntax`; this module supplies grahm's language enum, configuration,
@@ -21,5 +21,5 @@ pub use language::SupportedLanguage;
 pub use parsed::ParsedSource;
 pub use registry::ParserRegistry;
 
-// `SourceSpan` lives in `fila-syntax`; re-exported so `brahm::parser::SourceSpan` keeps working.
+// `SourceSpan` lives in `fila-syntax`; re-exported so `grahm::parser::SourceSpan` keeps working.
 pub use fila_syntax::SourceSpan;

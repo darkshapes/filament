@@ -66,7 +66,7 @@ impl WalkStats {
     }
 }
 
-/// Smart file walker that respects .gitignore and .demongrepignore
+/// Smart file walker that respects .gitignore, .filaignore, .dgrepignore, and .osgrepignore
 pub struct FileWalker {
     root: PathBuf,
     respect_gitignore: bool,
@@ -108,7 +108,7 @@ impl FileWalker {
             .git_exclude(self.respect_gitignore)
             .hidden(!self.include_hidden)
             .add_custom_ignore_filename(".filaignore")
-            .add_custom_ignore_filename(".demongrepignore") // legacy
+            .add_custom_ignore_filename(".dgrepignore")
             .add_custom_ignore_filename(".osgrepignore"); // Compatibility with osgrep
 
         for result in builder.build() {
@@ -281,15 +281,15 @@ mod tests {
     }
 
     #[test]
-    fn test_filaignore_and_legacy_demongrepignore() {
+    fn test_filaignore_and_dgrepignore() {
         let dir = TempDir::new().unwrap();
 
         fs::write(dir.path().join("keep.rs"), "fn main() {}").unwrap();
         fs::write(dir.path().join("via_filaignore.rs"), "x").unwrap();
-        fs::write(dir.path().join("via_legacy.rs"), "x").unwrap();
+        fs::write(dir.path().join("via_dgrepignore.rs"), "x").unwrap();
 
         fs::write(dir.path().join(".filaignore"), "via_filaignore.rs\n").unwrap();
-        fs::write(dir.path().join(".demongrepignore"), "via_legacy.rs\n").unwrap();
+        fs::write(dir.path().join(".dgrepignore"), "via_dgrepignore.rs\n").unwrap();
 
         let walker = FileWalker::new(dir.path());
         let (files, _) = walker.walk().unwrap();
@@ -301,7 +301,7 @@ mod tests {
         assert_eq!(
             names,
             vec!["keep.rs"],
-            "both .filaignore and legacy .demongrepignore must be honored"
+            "both .filaignore and .dgrepignore must be honored"
         );
     }
 

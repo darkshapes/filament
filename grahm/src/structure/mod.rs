@@ -1,4 +1,4 @@
-//! BRAHM Application Structure & Architectural Landmark Detection Subsystem.
+//! GRAHM Application Structure & Architectural Landmark Detection Subsystem.
 //!
 //! Statically identifies entry points (executables, servers, CLI, library roots),
 //! HTTP API endpoints across major web frameworks (Express, Next.js, FastAPI, Flask, Django, Gin, Actix/Axum, Spring Boot),

@@ -1,4 +1,4 @@
-//! Domain data models for BRAHM Stage 01.
+//! Domain data models for GRAHM Stage 01.
 //!
 //! Strongly-typed models for files, directories, languages, classifications,
 //! framework detections, and comprehensive repository reports.
@@ -169,17 +169,17 @@ pub struct RepositoryStatistics {
 /// Metadata describing the scan run.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct ScanMetadata {
-    pub brahm_version: String,
+    pub grahm_version: String,
     pub started_at: DateTime<Utc>,
     pub completed_at: DateTime<Utc>,
     pub duration_ms: u128,
 }
 
-/// Complete top-level structured report produced by BRAHM Repository Analyzer.
+/// Complete top-level structured report produced by GRAHM Repository Analyzer.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct RepositoryReport {
     pub schema_version: String,
-    pub brahm_version: String,
+    pub grahm_version: String,
     pub repository: RepositoryMetadata,
     pub scan_metadata: ScanMetadata,
     pub statistics: RepositoryStatistics,

@@ -388,25 +388,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "brahm"
-version = "0.1.0"
-dependencies = [
- "chrono",
- "fila-hash",
- "fila-syntax",
- "globset",
- "humansize",
- "petgraph",
- "serde",
- "serde_json",
- "tempfile",
- "thiserror 2.0.21",
- "toml",
- "tracing",
- "walkdir",
-]
-
-[[package]]
 name = "bstr"
 version = "1.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -808,44 +789,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "demongrep"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "arroy",
- "async-trait",
- "axum",
- "bincode",
- "chrono",
- "colored",
- "dashmap",
- "dirs 5.0.1",
- "fastembed",
- "fila-hash",
- "fila-syntax",
- "heed",
- "ignore",
- "indicatif 0.17.11",
- "notify",
- "notify-debouncer-full",
- "ort",
- "pretty_assertions",
- "rand 0.8.8",
- "rayon",
- "serde",
- "serde_json",
- "serial_test",
- "tantivy",
- "tempfile",
- "tokio",
- "tower",
- "tower-http",
- "tracing",
- "uuid",
- "walkdir",
-]
-
-[[package]]
 name = "der"
 version = "0.8.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -893,6 +836,44 @@ checksum = "ab63b0e2bf4d5928aff72e83a7dace85d7bba5fe12dcc3c5a572d78caffd3f3c"
 dependencies = [
  "derive_builder_core",
  "syn 2.0.119",
+]
+
+[[package]]
+name = "dgrep"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "arroy",
+ "async-trait",
+ "axum",
+ "bincode",
+ "chrono",
+ "colored",
+ "dashmap",
+ "dirs 5.0.1",
+ "fastembed",
+ "fila-hash",
+ "fila-syntax",
+ "heed",
+ "ignore",
+ "indicatif 0.17.11",
+ "notify",
+ "notify-debouncer-full",
+ "ort",
+ "pretty_assertions",
+ "rand 0.8.8",
+ "rayon",
+ "serde",
+ "serde_json",
+ "serial_test",
+ "tantivy",
+ "tempfile",
+ "tokio",
+ "tower",
+ "tower-http",
+ "tracing",
+ "uuid",
+ "walkdir",
 ]
 
 [[package]]
@@ -1111,12 +1092,12 @@ name = "fila-cli"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "brahm",
  "chrono",
  "clap",
- "demongrep",
+ "dgrep",
  "dirs 5.0.1",
  "fastembed",
+ "grahm",
  "hf-hub",
  "serde",
  "serde_json",
@@ -1405,6 +1386,25 @@ dependencies = [
  "log",
  "regex-automata",
  "regex-syntax",
+]
+
+[[package]]
+name = "grahm"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "fila-hash",
+ "fila-syntax",
+ "globset",
+ "humansize",
+ "petgraph",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+ "toml",
+ "tracing",
+ "walkdir",
 ]
 
 [[package]]

@@ -8,13 +8,13 @@
 //! Model precedence for search: flag > `[index] model` > the index's recorded
 //! model (metadata.json) > built-in default. A requested model that disagrees
 //! with the index's recorded model queries a different embedding space;
-//! `demongrep::search` warns on stderr when that happens (the recorded model
+//! `dgrep::search` warns on stderr when that happens (the recorded model
 //! still wins when nothing was explicitly requested).
 
 use anyhow::{anyhow, Result};
 
-use crate::demongrep::SearchRequest;
-use ::demongrep::embed::ModelType;
+use crate::dgrep::SearchRequest;
+use ::dgrep::embed::ModelType;
 
 use crate::config::{FilaConfig, IndexConfig};
 
@@ -23,7 +23,7 @@ use crate::config::{FilaConfig, IndexConfig};
 pub struct EffectiveIndex {
     /// Resolved embedding model; `None` means the built-in default.
     pub model: Option<ModelType>,
-    /// Feed brahm symbol context into chunks before embedding.
+    /// Feed grahm symbol context into chunks before embedding.
     pub enrich: bool,
 }
 

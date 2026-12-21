@@ -1,9 +1,9 @@
 //! Milestone 06 Reporting System Integration Tests
 
-use brahm::analysis::run_repository_analysis;
-use brahm::config::BrahmConfig;
-use brahm::reporting::OutputFormat;
-use brahm::reporting::{
+use grahm::analysis::run_repository_analysis;
+use grahm::config::GrahmConfig;
+use grahm::reporting::OutputFormat;
+use grahm::reporting::{
     dispatch_reports, generate_json_report, generate_markdown_report, print_terminal_report,
 };
 use serde_json::Value;
@@ -23,7 +23,7 @@ fn test_json_report_structure_and_schema() {
     fs::create_dir_all(root.join("src")).unwrap();
     fs::write(root.join("src").join("main.rs"), "fn main() {}\n").unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let report = run_repository_analysis(root, config).unwrap();
 
     let json_str = generate_json_report(&report, None).expect("JSON generation must succeed");
@@ -31,7 +31,7 @@ fn test_json_report_structure_and_schema() {
 
     // Verify root schema fields
     assert_eq!(json_val["schema_version"], "1.0");
-    assert_eq!(json_val["brahm_version"], env!("CARGO_PKG_VERSION"));
+    assert_eq!(json_val["grahm_version"], env!("CARGO_PKG_VERSION"));
     assert!(json_val["repository"].is_object());
     assert!(json_val["statistics"].is_object());
     assert!(json_val["languages"].is_array());
@@ -57,7 +57,7 @@ fn test_markdown_report_all_11_sections() {
     fs::write(root.join("package.json"), "{\"name\": \"test-app\"}\n").unwrap();
     fs::write(root.join("README.md"), "# Test App\n").unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let report = run_repository_analysis(root, config).unwrap();
 
     let md_str = generate_markdown_report(&report, None).expect("Markdown generation must succeed");
@@ -87,7 +87,7 @@ fn test_terminal_report_output_does_not_panic() {
     let root = dir.path();
     fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let report = run_repository_analysis(root, config).unwrap();
 
     // Terminal print should cleanly format and output
@@ -102,11 +102,11 @@ fn test_dispatch_reports_all_formats() {
 
     fs::write(root.join("main.py"), "print('hello')\n").unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let report = run_repository_analysis(root, config).unwrap();
 
     dispatch_reports(&report, OutputFormat::All, Some(&out_dir)).unwrap();
 
-    assert!(out_dir.join("BRAHM_REPOSITORY_REPORT.json").is_file());
-    assert!(out_dir.join("BRAHM_REPOSITORY_REPORT.md").is_file());
+    assert!(out_dir.join("GRAHM_REPOSITORY_REPORT.json").is_file());
+    assert!(out_dir.join("GRAHM_REPOSITORY_REPORT.md").is_file());
 }

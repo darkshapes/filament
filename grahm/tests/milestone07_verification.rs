@@ -3,11 +3,11 @@
 //! Validates the 20 engineering requirements across real fixture repositories
 //! and asserts strict read-only security guarantees.
 
-use brahm::analysis::run_repository_analysis;
-use brahm::config::BrahmConfig;
-use brahm::models::{ConfidenceLevel, FileClassification, FileType};
-use brahm::reporting::dispatch_reports;
-use brahm::reporting::OutputFormat;
+use grahm::analysis::run_repository_analysis;
+use grahm::config::GrahmConfig;
+use grahm::models::{ConfidenceLevel, FileClassification, FileType};
+use grahm::reporting::dispatch_reports;
+use grahm::reporting::OutputFormat;
 use std::fs;
 use std::path::Path;
 use tempfile::tempdir;
@@ -15,7 +15,7 @@ use tempfile::tempdir;
 #[test]
 fn test_01_fixture_a_react_project() {
     let fixture_path = Path::new("tests/fixtures/fixture_a_react");
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let report =
         run_repository_analysis(fixture_path, config).expect("Fixture A analysis must succeed");
 
@@ -39,7 +39,7 @@ fn test_01_fixture_a_react_project() {
 #[test]
 fn test_02_fixture_b_fullstack_project() {
     let fixture_path = Path::new("tests/fixtures/fixture_b_fullstack");
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let report =
         run_repository_analysis(fixture_path, config).expect("Fixture B analysis must succeed");
 
@@ -58,7 +58,7 @@ fn test_02_fixture_b_fullstack_project() {
 #[test]
 fn test_03_fixture_c_multilingual_project() {
     let fixture_path = Path::new("tests/fixtures/fixture_c_multilingual");
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let report =
         run_repository_analysis(fixture_path, config).expect("Fixture C analysis must succeed");
 
@@ -96,7 +96,7 @@ fn test_04_repository_read_only_guarantee() {
     let initial_mod_time = initial_metadata.modified().unwrap();
     let initial_len = initial_metadata.len();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let _ = run_repository_analysis(root, config).unwrap();
 
     let after_metadata = fs::metadata(&sample_file).unwrap();
@@ -124,7 +124,7 @@ fn test_05_unknown_extensions_and_binary_resilience() {
     .unwrap();
     fs::write(root.join("firmware.rom"), [0x00u8, 0x11, 0x22, 0x00, 0xFF]).unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let report = run_repository_analysis(root, config).unwrap();
 
     let unknown_entry = report
@@ -152,13 +152,13 @@ fn test_06_reports_generation_all_formats_consistency() {
 
     fs::write(root.join("main.rs"), "fn main() {}\n").unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let report = run_repository_analysis(root, config).unwrap();
 
     dispatch_reports(&report, OutputFormat::All, Some(&report_dir)).unwrap();
 
-    let json_file = report_dir.join("BRAHM_REPOSITORY_REPORT.json");
-    let md_file = report_dir.join("BRAHM_REPOSITORY_REPORT.md");
+    let json_file = report_dir.join("GRAHM_REPOSITORY_REPORT.json");
+    let md_file = report_dir.join("GRAHM_REPOSITORY_REPORT.md");
 
     assert!(json_file.is_file());
     assert!(md_file.is_file());

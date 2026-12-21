@@ -1,11 +1,11 @@
 //! Integration test suite for Milestone 06: Architecture Intelligence & Reporting.
 
-use brahm::analysis::run_repository_analysis;
-use brahm::architecture::{ArchitectureEngine, ArchitectureReport, SymbolIndexExport};
-use brahm::config::BrahmConfig;
-use brahm::graph::GraphExport;
-use brahm::reporting::dispatch_architecture_reports;
-use brahm::reporting::OutputFormat;
+use grahm::analysis::run_repository_analysis;
+use grahm::architecture::{ArchitectureEngine, ArchitectureReport, SymbolIndexExport};
+use grahm::config::GrahmConfig;
+use grahm::graph::GraphExport;
+use grahm::reporting::dispatch_architecture_reports;
+use grahm::reporting::OutputFormat;
 use std::fs;
 use std::path::Path;
 use tempfile::tempdir;
@@ -13,7 +13,7 @@ use tempfile::tempdir;
 #[test]
 fn test_01_architecture_engine_on_fixture_b_fullstack() {
     let fixture_path = Path::new("tests/fixtures/fixture_b_fullstack");
-    let stage1 = run_repository_analysis(fixture_path, BrahmConfig::default()).unwrap();
+    let stage1 = run_repository_analysis(fixture_path, GrahmConfig::default()).unwrap();
 
     let engine = ArchitectureEngine::new();
     let bundle = engine
@@ -56,7 +56,7 @@ fn test_01_architecture_engine_on_fixture_b_fullstack() {
 #[test]
 fn test_02_architecture_engine_on_fixture_c_multilingual() {
     let fixture_path = Path::new("tests/fixtures/fixture_c_multilingual");
-    let stage1 = run_repository_analysis(fixture_path, BrahmConfig::default()).unwrap();
+    let stage1 = run_repository_analysis(fixture_path, GrahmConfig::default()).unwrap();
 
     let engine = ArchitectureEngine::new();
     let bundle = engine
@@ -88,7 +88,7 @@ fn test_02_architecture_engine_on_fixture_c_multilingual() {
 #[test]
 fn test_03_dispatch_all_stage02_artifacts() {
     let fixture_path = Path::new("tests/fixtures/fixture_b_fullstack");
-    let stage1 = run_repository_analysis(fixture_path, BrahmConfig::default()).unwrap();
+    let stage1 = run_repository_analysis(fixture_path, GrahmConfig::default()).unwrap();
     let bundle = ArchitectureEngine::new()
         .analyze(fixture_path, &stage1)
         .unwrap();
@@ -98,10 +98,10 @@ fn test_03_dispatch_all_stage02_artifacts() {
         .expect("Report dispatch must succeed");
 
     // Verify all 4 Stage 02 artifacts exist and parse cleanly
-    let arch_json_path = out_dir.path().join("BRAHM_ARCHITECTURE.json");
-    let arch_md_path = out_dir.path().join("BRAHM_ARCHITECTURE.md");
-    let graph_json_path = out_dir.path().join("BRAHM_DEPENDENCY_GRAPH.json");
-    let sym_json_path = out_dir.path().join("BRAHM_SYMBOL_INDEX.json");
+    let arch_json_path = out_dir.path().join("GRAHM_ARCHITECTURE.json");
+    let arch_md_path = out_dir.path().join("GRAHM_ARCHITECTURE.md");
+    let graph_json_path = out_dir.path().join("GRAHM_DEPENDENCY_GRAPH.json");
+    let sym_json_path = out_dir.path().join("GRAHM_SYMBOL_INDEX.json");
 
     assert!(arch_json_path.is_file());
     assert!(arch_md_path.is_file());
@@ -124,16 +124,16 @@ fn test_03_dispatch_all_stage02_artifacts() {
 #[test]
 fn test_04_architecture_markdown_sections_and_facts_vs_inferences() {
     let fixture_path = Path::new("tests/fixtures/fixture_a_react");
-    let stage1 = run_repository_analysis(fixture_path, BrahmConfig::default()).unwrap();
+    let stage1 = run_repository_analysis(fixture_path, GrahmConfig::default()).unwrap();
     let bundle = ArchitectureEngine::new()
         .analyze(fixture_path, &stage1)
         .unwrap();
 
     let md =
-        brahm::reporting::architecture_md::generate_architecture_markdown(&bundle.report, None)
+        grahm::reporting::architecture_md::generate_architecture_markdown(&bundle.report, None)
             .unwrap();
 
-    assert!(md.contains("# BRAHM Architectural Blueprint & Code Intelligence Report"));
+    assert!(md.contains("# GRAHM Architectural Blueprint & Code Intelligence Report"));
     assert!(md.contains("## 1. Executive Architecture Overview"));
     assert!(md.contains("## 2. Verification & Epistemological Breakdown"));
     assert!(md.contains("### Verified Static Facts"));

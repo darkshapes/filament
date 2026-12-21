@@ -216,7 +216,7 @@ mod tests {
         let impostor = tmp.path().join("elsewhere").join("stores").join("abc123");
         assert!(!is_global_db_path(&paths, &impostor));
 
-        assert!(!is_local_db_path(Path::new("/repo/.demongrep.db")));
+        assert!(!is_local_db_path(Path::new("/repo/.dgrep.db")));
     }
 
     #[test]

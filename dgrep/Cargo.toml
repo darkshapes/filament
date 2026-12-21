@@ -1,8 +1,8 @@
 [package]
-name = "demongrep"
+name = "dgrep"
 version = "0.1.0"
 edition = "2021"
-authors = ["demongrep contributors"]
+authors = ["dgrep contributors"]
 license = "Apache-2.0"
 description = "Fast, local semantic code search powered by Rust"
 repository = "https://github.com/exdysa/dgrep"
@@ -12,7 +12,7 @@ categories = ["command-line-utilities", "development-tools"]
 include = ["src/**/*.rs", "Cargo.toml", "Cargo.lock", "README.md"]
 
 [lib]
-name = "demongrep"
+name = "dgrep"
 path = "src/lib.rs"
 
 [dependencies]
@@ -47,7 +47,7 @@ dashmap = "6.1"
 serde = { workspace = true }
 serde_json = { workspace = true }
 tracing = { workspace = true }
-fila-hash = { path = "../fila-hash", version = "0.1.0" } # shared with brahm & fila-cli.
+fila-hash = { path = "../fila-hash", version = "0.1.0" } # shared with grahm & fila-cli.
 uuid = { version = "1.11", features = ["v4", "serde"] }
 chrono = { workspace = true }
 colored = "2.1"

@@ -27,7 +27,7 @@ use crate::structure::datamodels::DataModelDetector;
 use crate::symbols::extractor::{DefaultSymbolExtractor, SymbolExtractor};
 use crate::symbols::SymbolIndex;
 
-/// Main orchestrator for BRAHM Stage 02 Code Intelligence & Architecture Mapping.
+/// Main orchestrator for GRAHM Stage 02 Code Intelligence & Architecture Mapping.
 #[derive(Debug, Default, Clone)]
 pub struct ArchitectureEngine;
 
@@ -230,7 +230,7 @@ impl ArchitectureEngine {
 
         let report = ArchitectureReport {
             schema_version: "2.0".to_string(),
-            brahm_version: env!("CARGO_PKG_VERSION").to_string(),
+            grahm_version: env!("CARGO_PKG_VERSION").to_string(),
             generated_at: Utc::now(),
             analysis_duration_ms: duration_ms,
             repository: stage1_report.repository.clone(),

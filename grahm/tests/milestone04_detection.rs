@@ -1,12 +1,12 @@
 //! Milestone 04 Language, Framework, and Configuration Detection Integration Tests
 
-use brahm::config::BrahmConfig;
-use brahm::detection::{
+use grahm::config::GrahmConfig;
+use grahm::detection::{
     detect_frameworks, detect_language, is_configuration_or_manifest, is_manifest,
     is_sensitive_credential_file,
 };
-use brahm::models::ConfidenceLevel;
-use brahm::scanner::Scanner;
+use grahm::models::ConfidenceLevel;
+use grahm::scanner::Scanner;
 
 use std::fs;
 use tempfile::tempdir;
@@ -78,7 +78,7 @@ fn test_framework_detection_react_and_next() {
     )
     .unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let scanner = Scanner::new(root, config);
     let output = scanner.scan();
 
@@ -120,7 +120,7 @@ fn test_framework_detection_vite() {
     fs::write(root.join("package.json"), package_json).unwrap();
     fs::write(root.join("vite.config.ts"), "export default {};").unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let scanner = Scanner::new(root, config);
     let output = scanner.scan();
 
@@ -147,7 +147,7 @@ edition = "2021"
     fs::create_dir_all(root.join("src")).unwrap();
     fs::write(root.join("src").join("main.rs"), "fn main() {}").unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let scanner = Scanner::new(root, config);
     let output = scanner.scan();
 
@@ -169,7 +169,7 @@ fn test_framework_detection_django_and_flask() {
     fs::write(root.join("requirements.txt"), reqs).unwrap();
     fs::write(root.join("manage.py"), "#!/usr/bin/env python\n").unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let scanner = Scanner::new(root, config);
     let output = scanner.scan();
 
@@ -190,7 +190,7 @@ fn test_framework_detection_go_and_java() {
     fs::write(root.join("go.mod"), "module example.com/mygo\n\ngo 1.22\n").unwrap();
     fs::write(root.join("pom.xml"), "<project></project>").unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let scanner = Scanner::new(root, config);
     let output = scanner.scan();
 

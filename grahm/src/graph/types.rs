@@ -1,4 +1,4 @@
-//! Core types and representations for the BRAHM Architecture & Dependency Graph.
+//! Core types and representations for the GRAHM Architecture & Dependency Graph.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;

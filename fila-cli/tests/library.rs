@@ -2,7 +2,7 @@
 //!
 //! The dgrep index/search paths are exercised only behind `--features ml`, which is
 //! skipped by default: indexing needs the ONNX runtime (a macOS semaphore syscall the
-//! dev sandbox denies) plus downloaded model weights. Brahm tests are hermetic.
+//! dev sandbox denies) plus downloaded model weights. Grahm tests are hermetic.
 //!
 //! The ml tests additionally pin the injection payoff: with an injected `Paths`
 //! and the hermetic env (`FASTEMBED_CACHE_DIR` pointed away, real `$HOME`
@@ -10,7 +10,7 @@
 //! isolate and touches no env var and no real home.
 //!
 //! Every test runs inside `hermetic::isolate()`: the dgrep layout is injected as a
-//! `Paths` value (no env mutation), and the guard asserts the real `~/.demongrep`
+//! `Paths` value (no env mutation), and the guard asserts the real `~/.dgrep`
 //! is untouched on the way out.
 
 mod hermetic;
@@ -30,7 +30,7 @@ fn fixture_dir(name: &str) -> PathBuf {
 }
 
 // ---------------------------------------------------------------------------
-// brahm backend
+// grahm backend
 // ---------------------------------------------------------------------------
 
 #[tokio::test]
@@ -38,7 +38,7 @@ async fn analyze_returns_products_with_no_disk_side_effects() {
     let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_a_react");
 
-    let products = fila_cli::brahm::analyze(&fila_cli::brahm::ScanRequest::new(&repo))
+    let products = fila_cli::grahm::analyze(&fila_cli::grahm::ScanRequest::new(&repo))
         .await
         .expect("analyze should succeed");
 
@@ -48,19 +48,19 @@ async fn analyze_returns_products_with_no_disk_side_effects() {
     // No Stage 02 products unless requested.
     assert!(products.architecture.is_none());
     // analyze must not write anything next to the fixture.
-    assert!(!repo.join("BRAHM_REPOSITORY_REPORT.json").exists());
+    assert!(!repo.join("GRAHM_REPOSITORY_REPORT.json").exists());
 }
 
 #[tokio::test]
 async fn analyze_arch_populates_bundle() {
     let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_a_react");
-    let req = fila_cli::brahm::ScanRequest {
+    let req = fila_cli::grahm::ScanRequest {
         arch: true,
-        ..fila_cli::brahm::ScanRequest::new(repo)
+        ..fila_cli::grahm::ScanRequest::new(repo)
     };
 
-    let products = fila_cli::brahm::analyze(&req)
+    let products = fila_cli::grahm::analyze(&req)
         .await
         .expect("analyze --arch should succeed");
 
@@ -70,7 +70,7 @@ async fn analyze_arch_populates_bundle() {
         .expect("architecture bundle should be present");
     assert!(!bundle.parsed_files.is_empty());
 
-    let summary = fila_cli::brahm::summarize(&products);
+    let summary = fila_cli::grahm::summarize(&products);
     assert!(summary.architecture.is_some());
     let arch = summary.architecture.as_ref().unwrap();
     assert!(arch.symbols > 0);
@@ -80,8 +80,8 @@ async fn analyze_arch_populates_bundle() {
 #[tokio::test]
 async fn analyze_rejects_missing_path() {
     let _iso = hermetic::isolate();
-    let req = fila_cli::brahm::ScanRequest::new("/definitely/not/a/real/path-9x2");
-    let result = fila_cli::brahm::analyze(&req).await;
+    let req = fila_cli::grahm::ScanRequest::new("/definitely/not/a/real/path-9x2");
+    let result = fila_cli::grahm::analyze(&req).await;
     let err = result
         .err()
         .expect("analyze should fail for a missing path");
@@ -92,20 +92,20 @@ async fn analyze_rejects_missing_path() {
 async fn dump_writes_reports_only_when_asked() {
     let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_a_react");
-    let products = fila_cli::brahm::analyze(&fila_cli::brahm::ScanRequest::new(repo))
+    let products = fila_cli::grahm::analyze(&fila_cli::grahm::ScanRequest::new(repo))
         .await
         .unwrap();
 
     let out = tempdir().unwrap();
-    fila_cli::brahm::dump(
+    fila_cli::grahm::dump(
         &products,
-        fila_cli::brahm::ReportTarget::Directory(out.path()),
+        fila_cli::grahm::ReportTarget::Directory(out.path()),
     )
     .await
     .unwrap();
 
-    assert!(out.path().join("BRAHM_REPOSITORY_REPORT.json").exists());
-    assert!(out.path().join("BRAHM_REPOSITORY_REPORT.md").exists());
+    assert!(out.path().join("GRAHM_REPOSITORY_REPORT.json").exists());
+    assert!(out.path().join("GRAHM_REPOSITORY_REPORT.md").exists());
 }
 
 // ---------------------------------------------------------------------------
@@ -125,7 +125,7 @@ fn offline_guard_fails_fast_on_empty_cache() {
     assert!(!cache.exists(), "test precondition: cache must start empty");
 
     // Preflight (what index/search/trace run before loading any model) must fail.
-    let kind = fila_cli::model::ModelKind::Embed(demongrep::embed::ModelType::default());
+    let kind = fila_cli::model::ModelKind::Embed(dgrep::embed::ModelType::default());
     let err = fila_cli::model::ensure_cached(kind, iso.paths())
         .expect_err("empty cache must fail the preflight");
     let msg = format!("{err:#}");
@@ -153,15 +153,15 @@ const TRACKED_VARS: &[&str] = &[
     "FILAMENT_MODEL_CACHE",
     "HF_HOME",
     "HF_HUB_OFFLINE",
-    "DEMONGREP_BATCH_SIZE",
+    "DGREP_BATCH_SIZE",
     "FASTEMBED_CACHE_DIR",
     "RUST_LOG",
 ];
 
 /// `Paths` a no-env process would resolve; the env-snapshot tests consume only
 /// `state_root`/`model_cache` from it.
-fn fallback_paths() -> demongrep::paths::Paths {
-    demongrep::paths::Paths::from_env()
+fn fallback_paths() -> dgrep::paths::Paths {
+    dgrep::paths::Paths::from_env()
 }
 
 /// Clear every tracked var under the env lock; returns the names that were
@@ -282,8 +282,8 @@ mod ml {
         let dir = tempdir().unwrap();
         write_fixture_repo(dir.path());
 
-        let indexed = fila_cli::demongrep::index(
-            &fila_cli::demongrep::IndexRequest {
+        let indexed = fila_cli::dgrep::index(
+            &fila_cli::dgrep::IndexRequest {
                 path: Some(dir.path().to_path_buf()),
                 dry_run: false,
                 global: false,
@@ -305,11 +305,11 @@ mod ml {
         );
         assert!(!dir.path().join(".fastembed_cache").exists());
 
-        let req = fila_cli::demongrep::SearchRequest {
+        let req = fila_cli::dgrep::SearchRequest {
             path: Some(dir.path().to_path_buf()),
-            ..fila_cli::demongrep::SearchRequest::new("authenticate a user")
+            ..fila_cli::dgrep::SearchRequest::new("authenticate a user")
         };
-        let products = fila_cli::demongrep::search(&req, iso.paths(), false)
+        let products = fila_cli::dgrep::search(&req, iso.paths(), false)
             .await
             .expect("search should succeed");
         assert!(!products.results.is_empty());
@@ -320,25 +320,25 @@ mod ml {
     async fn search_without_index_errors() {
         let iso = hermetic::isolate();
         let dir = tempdir().unwrap();
-        let req = fila_cli::demongrep::SearchRequest {
+        let req = fila_cli::dgrep::SearchRequest {
             path: Some(dir.path().to_path_buf()),
-            ..fila_cli::demongrep::SearchRequest::new("anything")
+            ..fila_cli::dgrep::SearchRequest::new("anything")
         };
-        let err = fila_cli::demongrep::search(&req, iso.paths(), false)
+        let err = fila_cli::dgrep::search(&req, iso.paths(), false)
             .await
             .unwrap_err();
-        assert!(err.to_string().contains("no demongrep database found"));
+        assert!(err.to_string().contains("no dgrep database found"));
     }
 
-    /// Stage 3.2c: `index --global` writes under `FILAMENT_HOME`, never `~/.demongrep`.
+    /// Stage 3.2c: `index --global` writes under `FILAMENT_HOME`, never `~/.dgrep`.
     #[tokio::test]
     async fn global_index_lands_under_filament_home() {
         let iso = hermetic::isolate();
         let dir = tempdir().unwrap();
         write_fixture_repo(dir.path());
 
-        let indexed = fila_cli::demongrep::index(
-            &fila_cli::demongrep::IndexRequest {
+        let indexed = fila_cli::dgrep::index(
+            &fila_cli::dgrep::IndexRequest {
                 path: Some(dir.path().to_path_buf()),
                 dry_run: false,
                 global: true,
@@ -373,8 +373,8 @@ mod ml {
         assert!(std::env::var_os("FILAMENT_HOME").is_none());
         assert!(std::env::var_os("FILAMENT_MODEL_CACHE").is_none());
 
-        let indexed = fila_cli::demongrep::index(
-            &fila_cli::demongrep::IndexRequest {
+        let indexed = fila_cli::dgrep::index(
+            &fila_cli::dgrep::IndexRequest {
                 path: Some(dir.path().to_path_buf()),
                 dry_run: false,
                 global: false,
@@ -386,11 +386,11 @@ mod ml {
         .await
         .expect("index should succeed");
 
-        let req = fila_cli::demongrep::SearchRequest {
+        let req = fila_cli::dgrep::SearchRequest {
             path: Some(dir.path().to_path_buf()),
-            ..fila_cli::demongrep::SearchRequest::new("authenticate a user")
+            ..fila_cli::dgrep::SearchRequest::new("authenticate a user")
         };
-        let products = fila_cli::demongrep::search(&req, iso.paths(), false)
+        let products = fila_cli::dgrep::search(&req, iso.paths(), false)
             .await
             .expect("search should succeed");
         assert!(!products.results.is_empty());
@@ -411,7 +411,7 @@ mod ml {
         let fake_home_entries: Vec<_> = std::fs::read_dir(hermetic::Hermetic::fake_home())
             .unwrap()
             .flatten()
-            .filter(|e| e.file_name() != ".demongrep")
+            .filter(|e| e.file_name() != ".dgrep")
             .collect();
         assert!(
             fake_home_entries.is_empty(),

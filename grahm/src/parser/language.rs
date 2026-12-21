@@ -4,7 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use fila_syntax::LanguageId;
 
-/// Enumeration of programming languages supported by the BRAHM parsing subsystem.
+/// Enumeration of programming languages supported by the GRAHM parsing subsystem.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SupportedLanguage {
     Rust,

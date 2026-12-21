@@ -1,6 +1,6 @@
 //! Integration tests for `fila-hash`: known vectors, streaming equivalence,
 //! domain separation, path normalization, determinism, and cross-crate
-//! consistency with the workspace consumers (brahm and dgrep).
+//! consistency with the workspace consumers (grahm and dgrep).
 
 use std::path::Path;
 
@@ -92,15 +92,15 @@ fn hash_file_missing_path_errors() {
 // commented out for now until cross-dependencies are resolved
 
 // /// The single `fila:file:v1:` fingerprint scheme must produce identical
-// /// digests for the same file content whether it is hashed through brahm's
+// /// digests for the same file content whether it is hashed through grahm's
 // /// analysis path or dgrep's incremental-index path.
 // #[test]
 // fn grahm_and_dgrep_agree_on_file_fingerprint() {
 //     let dir = tempfile::tempdir().unwrap();
 //     let path = write_multi_chunk_file(dir.path());
 
-//     let grahm_hash = brahm::analysis::compute_file_hash(&path).unwrap();
-//     let dgrep_hash = demongrep::vectordb::compute_hash(&path).unwrap();
+//     let grahm_hash = grahm::analysis::compute_file_hash(&path).unwrap();
+//     let dgrep_hash = dgrep::vectordb::compute_hash(&path).unwrap();
 //     let direct = hash_file(FILE_DOMAIN, &path).unwrap();
 
 //     assert_eq!(grahm_hash, dgrep_hash);

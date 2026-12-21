@@ -1,7 +1,7 @@
 //! Stage 02 JSON artifact generators:
-//! - BRAHM_ARCHITECTURE.json
-//! - BRAHM_DEPENDENCY_GRAPH.json
-//! - BRAHM_SYMBOL_INDEX.json
+//! - GRAHM_ARCHITECTURE.json
+//! - GRAHM_DEPENDENCY_GRAPH.json
+//! - GRAHM_SYMBOL_INDEX.json
 
 use chrono::Utc;
 use std::fs;
@@ -12,7 +12,7 @@ use crate::errors::Result;
 use crate::graph::GraphExport;
 use crate::symbols::SymbolIndex;
 
-/// Generate and optionally write `BRAHM_ARCHITECTURE.json`.
+/// Generate and optionally write `GRAHM_ARCHITECTURE.json`.
 pub fn generate_architecture_json(
     report: &ArchitectureReport,
     output_path: Option<&Path>,
@@ -22,7 +22,7 @@ pub fn generate_architecture_json(
     Ok(json_str)
 }
 
-/// Generate and optionally write `BRAHM_DEPENDENCY_GRAPH.json`.
+/// Generate and optionally write `GRAHM_DEPENDENCY_GRAPH.json`.
 pub fn generate_dependency_graph_json(
     graph_export: &GraphExport,
     output_path: Option<&Path>,
@@ -32,7 +32,7 @@ pub fn generate_dependency_graph_json(
     Ok(json_str)
 }
 
-/// Generate and optionally write `BRAHM_SYMBOL_INDEX.json`.
+/// Generate and optionally write `GRAHM_SYMBOL_INDEX.json`.
 pub fn generate_symbol_index_json(
     symbol_index: &SymbolIndex,
     output_path: Option<&Path>,

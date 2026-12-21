@@ -241,7 +241,7 @@ impl PathResolver {
         }
     }
 
-    /// Resolve Java package imports (e.g. `com.brahm.core.*`, `java.util.List`).
+    /// Resolve Java package imports (e.g. `com.grahm.core.*`, `java.util.List`).
     fn resolve_java(&self, _source_file: &Path, raw: &str) -> ResolutionResult {
         if raw.starts_with("java.") || raw.starts_with("javax.") {
             ResolutionResult::External("java.stdlib".to_string())

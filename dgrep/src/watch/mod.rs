@@ -25,7 +25,7 @@ pub enum FileEvent {
 /// 1. Native Rust implementation (faster than Node.js chokidar)
 /// 2. Built-in debouncing (configurable)
 /// 3. Batched events for efficient processing
-/// 4. Respects .gitignore, .demongrepignore, and .osgrepignore
+/// 4. Respects .gitignore, .filaignore, .dgrepignore, and .osgrepignore
 pub struct FileWatcher {
     root: PathBuf,
     debouncer: Option<Debouncer<RecommendedWatcher, FileIdMap>>,
@@ -47,7 +47,7 @@ impl FileWatcher {
         }
     }
 
-    /// Build gitignore matcher from .gitignore, .filaignore, .demongrepignore, and .osgrepignore
+    /// Build gitignore matcher from .gitignore, .filaignore, .dgrepignore, and .osgrepignore
     fn build_gitignore(root: &Path) -> Option<Gitignore> {
         let mut builder = GitignoreBuilder::new(root);
 
@@ -63,10 +63,10 @@ impl FileWatcher {
             let _ = builder.add(filaignore_path);
         }
 
-        // Add .demongrepignore
-        let demongrepignore_path = root.join(".demongrepignore");
-        if demongrepignore_path.exists() {
-            let _ = builder.add(demongrepignore_path);
+        // Add .dgrepignore
+        let dgrepignore_path = root.join(".dgrepignore");
+        if dgrepignore_path.exists() {
+            let _ = builder.add(dgrepignore_path);
         }
 
         // Add .osgrepignore (for compatibility)
@@ -78,7 +78,6 @@ impl FileWatcher {
         // Add common ignore patterns
         let _ = builder.add_line(None, ".git");
         let _ = builder.add_line(None, ".fila.db");
-        let _ = builder.add_line(None, ".demongrep.db"); // legacy local index DB
         let _ = builder.add_line(None, "node_modules");
         let _ = builder.add_line(None, "target");
         let _ = builder.add_line(None, ".venv");
@@ -94,8 +93,8 @@ impl FileWatcher {
         builder.build().ok()
     }
 
-    /// Add custom ignore patterns (deprecated - use .demongrepignore instead)
-    #[deprecated(note = "Use .demongrepignore file instead")]
+    /// Add custom ignore patterns (deprecated - use .dgrepignore instead)
+    #[deprecated(note = "Use .dgrepignore file instead")]
     pub fn with_ignore_patterns(self, _patterns: Vec<String>) -> Self {
         self
     }

@@ -74,7 +74,7 @@ mod tests {
     fn test_streaming_content_hash_known_vector() {
         let dir = tempdir().unwrap();
         let file_path = dir.path().join("sample.txt");
-        fs::write(&file_path, "BRAHM deterministic integrity testing\n").unwrap();
+        fs::write(&file_path, "GRAHM deterministic integrity testing\n").unwrap();
 
         let hash1 = compute_file_hash(&file_path).expect("Hashing must succeed");
         let hash2 = compute_file_hash(&file_path).expect("Hashing must be deterministic");

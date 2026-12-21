@@ -15,7 +15,7 @@ use super::error::ParserError;
 use super::language::SupportedLanguage;
 use super::parsed::ParsedSource;
 
-/// Trait defining the syntax parsing contract for BRAHM.
+/// Trait defining the syntax parsing contract for GRAHM.
 pub trait LanguageParser: Send + Sync {
     /// Parse raw source code string using the specified language and configuration.
     fn parse_source(

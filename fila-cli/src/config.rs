@@ -1,11 +1,11 @@
 //! The project-wide `fila.toml` schema: loading, validation, and serialization.
 //!
 //! The scanner section type (`ScannerConfig` and friends) stays in
-//! `brahm::config` — brahm's pipeline consumes it directly, and fila-cli
-//! depends on brahm (not vice versa), so a crate-level move is not possible.
+//! `grahm::config` — grahm's pipeline consumes it directly, and fila-cli
+//! depends on grahm (not vice versa), so a crate-level move is not possible.
 //!
 //! `fila.toml` is owned by filament as a whole, not by any one backend: the
-//! `[scanner]` section configures brahm's repository scan, while `[index]` and
+//! `[scanner]` section configures grahm's repository scan, while `[index]` and
 //! `[search]` pin the dgrep settings that must not drift between invocations
 //! (a model or `enrich` change silently corrupts the index).
 //!
@@ -17,11 +17,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use demongrep::paths::Paths;
+use dgrep::paths::Paths;
 use serde::{Deserialize, Serialize};
 use toml_edit::{DocumentMut, Item, Table};
 
-pub use brahm::config::{BrahmConfig, ExclusionConfig, ScannerConfig};
+pub use grahm::config::{GrahmConfig, ExclusionConfig, ScannerConfig};
 
 /// The environment's influence on the effective configuration, for
 /// `config show`. Precedence: environment > `fila.toml` > built-in default.
@@ -48,7 +48,7 @@ const ENV_VARS: &[&str] = &[
     "FILAMENT_MODEL_CACHE",
     "HF_HOME",
     "HF_HUB_OFFLINE",
-    "DEMONGREP_BATCH_SIZE",
+    "DGREP_BATCH_SIZE",
     "FASTEMBED_CACHE_DIR",
     "RUST_LOG",
 ];
@@ -83,7 +83,7 @@ pub const CONFIG_FILENAME: &str = "fila.toml";
 /// Current `fila.toml` schema version written by [`FilaConfig::default`].
 pub const CONFIG_SCHEMA_VERSION: &str = "3.0";
 
-/// Project-wide `fila.toml`: scanner (brahm), indexing, and search settings.
+/// Project-wide `fila.toml`: scanner (grahm), indexing, and search settings.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct FilaConfig {
@@ -120,7 +120,7 @@ pub struct IndexConfig {
     /// Embedding model name; `None` uses the built-in default model.
     #[serde(default)]
     pub model: Option<String>,
-    /// Feed brahm symbol context into chunks before embedding (changes
+    /// Feed grahm symbol context into chunks before embedding (changes
     /// embeddings; toggling requires a re-index).
     #[serde(default)]
     pub enrich: bool,
@@ -307,7 +307,7 @@ impl FilaConfig {
 
     /// Like [`FilaConfig::find_or_default`], but a `fila.toml` that exists
     /// yet fails to parse the full schema falls back to a scanner-only
-    /// parse (a legacy `BrahmConfig`-shaped file); only a file that fails
+    /// parse (a legacy `GrahmConfig`-shaped file); only a file that fails
     /// both is a hard error. A file carrying `schema_version` never falls
     /// back: it claims to be a full `fila.toml` and must parse as one.
     pub fn find_or_error<P: AsRef<Path>>(repo_path: P) -> Result<(Self, Option<PathBuf>)> {
@@ -344,14 +344,14 @@ impl FilaConfig {
             .unwrap_or(false)
     }
 
-    /// Parses a legacy `BrahmConfig`-shaped `fila.toml` (scanner keys only,
-    /// no `schema_version`/`[index]`/`[search]`) via brahm's scanner-only
+    /// Parses a legacy `GrahmConfig`-shaped `fila.toml` (scanner keys only,
+    /// no `schema_version`/`[index]`/`[search]`) via grahm's scanner-only
     /// parser; unknown keys are rejected at every level.
     fn parse_scanner_only(path: &Path) -> Result<Self> {
-        let brahm_cfg = BrahmConfig::load_scanner_only(path)
+        let grahm_cfg = GrahmConfig::load_scanner_only(path)
             .with_context(|| format!("invalid config '{}'", path.display()))?;
         Ok(Self {
-            scanner: brahm_cfg.scanner,
+            scanner: grahm_cfg.scanner,
             ..Self::default()
         })
     }
@@ -403,9 +403,9 @@ impl FilaConfig {
         Ok(Self::default())
     }
 
-    /// The brahm-shaped view of this config (scanner section only).
-    pub fn to_brahm(&self) -> BrahmConfig {
-        BrahmConfig {
+    /// The grahm-shaped view of this config (scanner section only).
+    pub fn to_grahm(&self) -> GrahmConfig {
+        GrahmConfig {
             schema_version: self.schema_version.clone(),
             scanner: self.scanner.clone(),
         }
@@ -499,11 +499,11 @@ vector_only = true
     }
 
     #[test]
-    fn to_brahm_carries_scanner_only() {
+    fn to_grahm_carries_scanner_only() {
         let cfg: FilaConfig = toml::from_str(FULL_CONFIG).unwrap();
-        let brahm_cfg = cfg.to_brahm();
-        assert_eq!(brahm_cfg.schema_version, "3.0");
-        assert_eq!(brahm_cfg.scanner, cfg.scanner);
+        let grahm_cfg = cfg.to_grahm();
+        assert_eq!(grahm_cfg.schema_version, "3.0");
+        assert_eq!(grahm_cfg.scanner, cfg.scanner);
     }
 
     #[test]

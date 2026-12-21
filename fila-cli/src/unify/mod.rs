@@ -1,14 +1,14 @@
-//! In-memory mediation between dgrep's chunk-level hits and brahm's symbol graph.
+//! In-memory mediation between dgrep's chunk-level hits and grahm's symbol graph.
 //!
 //! This module is the Stage 2 join: it maps search-hit locations (`path` + line
-//! range) onto brahm symbols and architecture-graph nodes, and expands hits with
+//! range) onto grahm symbols and architecture-graph nodes, and expands hits with
 //! graph neighbors (callers, callees, siblings, module context). Nothing here
 //! prints; rendering lives in `crate::render`.
 //!
 //! Line conventions (deliberately kept apart, never mixed):
 //!
 //! - dgrep `SearchResult` lines are **0-based, end-exclusive** (chunker convention).
-//! - brahm `SourceSpan` lines are **1-based, end-inclusive**.
+//! - grahm `SourceSpan` lines are **1-based, end-inclusive**.
 //! - Everything this module exposes to consumers uses **1-based, end-inclusive**
 //!   lines, converted once at the boundary in [`Location::from_search_result`].
 
@@ -18,16 +18,16 @@ use std::path::Path;
 use anyhow::Result;
 use serde::Serialize;
 
-// Leading `::` disambiguates the extern crates from the `crate::brahm` /
-// `crate::demongrep` wrapper modules imported below (same names).
-use ::brahm::architecture::ArchitectureAnalysisBundle;
-use ::brahm::graph::{normalize_file_id, ArchitectureGraph, EdgeKind, GraphNode};
-use ::brahm::symbols::{Symbol, SymbolIndex};
-use ::demongrep::chunker::Chunk;
-use ::demongrep::paths::Paths;
+// Leading `::` disambiguates the extern crates from the `crate::grahm` /
+// `crate::dgrep` wrapper modules imported below (same names).
+use ::grahm::architecture::ArchitectureAnalysisBundle;
+use ::grahm::graph::{normalize_file_id, ArchitectureGraph, EdgeKind, GraphNode};
+use ::grahm::symbols::{Symbol, SymbolIndex};
+use ::dgrep::chunker::Chunk;
+use ::dgrep::paths::Paths;
 
-use crate::brahm::{self, ScanRequest};
-use crate::demongrep::{self, SearchRequest, SearchResult};
+use crate::grahm::{self, ScanRequest};
+use crate::dgrep::{self, SearchRequest, SearchResult};
 
 /// A source location on a 1-based, end-inclusive line range.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -120,7 +120,7 @@ pub struct Neighbor {
     pub node_id: String,
 }
 
-/// Lightweight reference to a brahm symbol.
+/// Lightweight reference to a grahm symbol.
 #[derive(Debug, Clone, Serialize)]
 pub struct SymbolRef {
     pub id: String,
@@ -240,14 +240,14 @@ impl std::fmt::Debug for JoinedIndex {
 }
 
 impl JoinedIndex {
-    /// Run the brahm Stage 01+02 pipeline over `repo` and index its symbols.
+    /// Run the grahm Stage 01+02 pipeline over `repo` and index its symbols.
     pub async fn load(repo: &Path) -> Result<Self> {
         let req = ScanRequest {
             repository: repo.to_path_buf(),
             arch: true,
             ..ScanRequest::new(repo)
         };
-        let products = brahm::analyze(&req).await?;
+        let products = grahm::analyze(&req).await?;
         let bundle = products
             .architecture
             .ok_or_else(|| anyhow::anyhow!("architecture bundle missing despite arch=true"))?;
@@ -493,7 +493,7 @@ pub async fn trace(
     max_results: usize,
     depth: Option<usize>,
     include_entry_points: bool,
-    model: Option<::demongrep::embed::ModelType>,
+    model: Option<::dgrep::embed::ModelType>,
     paths: &Paths,
 ) -> Result<TraceProducts> {
     let req = SearchRequest {
@@ -502,7 +502,7 @@ pub async fn trace(
         model,
         ..SearchRequest::new(query)
     };
-    let products = demongrep::search(&req, paths, false).await?;
+    let products = dgrep::search(&req, paths, false).await?;
     trace_from_results(repo, query, &products.results, depth, include_entry_points).await
 }
 
@@ -664,9 +664,9 @@ pub struct EnrichStats {
     pub nested: usize,
 }
 
-/// Feed brahm symbol context into dgrep chunks before embedding (Stage 2.4).
+/// Feed grahm symbol context into dgrep chunks before embedding (Stage 2.4).
 ///
-/// For each chunk, the innermost brahm symbol overlapping the chunk's first
+/// For each chunk, the innermost grahm symbol overlapping the chunk's first
 /// line is attached: its signature fills a missing chunk signature, its
 /// qualified name and doc comment are appended to the context breadcrumbs,
 /// and its graph blast radius becomes a `Graph: N dependents` breadcrumb.
@@ -689,7 +689,7 @@ pub fn enrich_chunks(chunks: &mut [Chunk], index: &JoinedIndex) -> EnrichStats {
 
 /// Enrich a single chunk; returns whether the match was a nested symbol.
 fn enrich_chunk(chunk: &mut Chunk, index: &JoinedIndex) -> Option<bool> {
-    // Chunk lines are 0-based; brahm spans are 1-based.
+    // Chunk lines are 0-based; grahm spans are 1-based.
     let line = chunk.start_line.saturating_add(1);
     let sym = index.symbol_at(&chunk.path, line)?;
 

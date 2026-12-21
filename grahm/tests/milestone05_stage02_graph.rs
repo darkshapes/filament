@@ -1,14 +1,14 @@
 //! Integration test suite for Milestone 05: Architecture & Dependency Graph Engine.
 
-use brahm::dependencies::analyzer::DependencyAnalysisResult;
-use brahm::graph::{
+use grahm::dependencies::analyzer::DependencyAnalysisResult;
+use grahm::graph::{
     ArchitectureGraph, EdgeKind, GraphBuilder, GraphEdge, GraphExport, GraphNode, NodeKind,
 };
-use brahm::parser::{ParserRegistry, SupportedLanguage};
-use brahm::structure::analyzer::ApplicationStructureResult;
-use brahm::structure::types::{ApiRoute, EntryPoint, EntryPointKind, HttpMethod};
-use brahm::symbols::extractor::{DefaultSymbolExtractor, SymbolExtractor};
-use brahm::symbols::SymbolIndex;
+use grahm::parser::{ParserRegistry, SupportedLanguage};
+use grahm::structure::analyzer::ApplicationStructureResult;
+use grahm::structure::types::{ApiRoute, EntryPoint, EntryPointKind, HttpMethod};
+use grahm::symbols::extractor::{DefaultSymbolExtractor, SymbolExtractor};
+use grahm::symbols::SymbolIndex;
 use std::path::PathBuf;
 
 #[test]
@@ -165,7 +165,7 @@ fn init() {}
         external_dependencies: std::collections::HashMap::new(),
         unique_external_packages: vec!["tokio".to_string()].into_iter().collect(),
         cycles: Vec::new(),
-        stats: brahm::dependencies::analyzer::DependencyStats::default(),
+        stats: grahm::dependencies::analyzer::DependencyStats::default(),
     };
     dep_results
         .external_dependencies
@@ -176,7 +176,7 @@ fn init() {}
             file_path: main_path.clone(),
             kind: EntryPointKind::Executable,
             symbol_name: Some("main".to_string()),
-            span: Some(brahm::parser::SourceSpan::new(2, 0, 4, 1, 0, 20)),
+            span: Some(grahm::parser::SourceSpan::new(2, 0, 4, 1, 0, 20)),
             description: "Main executable entry point".to_string(),
             confidence: 1.0,
         }],
@@ -185,11 +185,11 @@ fn init() {}
             path_pattern: "/api/init".to_string(),
             handler_name: Some("init".to_string()),
             file_path: main_path.clone(),
-            span: brahm::parser::SourceSpan::new(2, 0, 2, 20, 0, 20),
+            span: grahm::parser::SourceSpan::new(2, 0, 2, 20, 0, 20),
             framework: "Custom".to_string(),
         }],
         data_models: Vec::new(),
-        summary: brahm::structure::analyzer::StructureSummary::default(),
+        summary: grahm::structure::analyzer::StructureSummary::default(),
     };
 
     let graph = builder.build(

@@ -1,7 +1,7 @@
 //! Statistics calculation and repository analysis pipeline.
 
 use crate::analysis::hasher::fingerprint_files;
-use crate::config::BrahmConfig;
+use crate::config::GrahmConfig;
 use crate::detection::{detect_frameworks, is_configuration_or_manifest, is_manifest};
 use crate::errors::Result;
 use crate::models::{
@@ -17,7 +17,7 @@ use std::path::Path;
 use std::time::Instant;
 
 /// Orchestrates full repository analysis: scanning, detection, hashing, and statistical aggregation.
-pub fn run_repository_analysis(repo_root: &Path, config: BrahmConfig) -> Result<RepositoryReport> {
+pub fn run_repository_analysis(repo_root: &Path, config: GrahmConfig) -> Result<RepositoryReport> {
     let start_instant = Instant::now();
     let started_at = Utc::now();
 
@@ -66,7 +66,7 @@ pub fn run_repository_analysis(repo_root: &Path, config: BrahmConfig) -> Result<
     let duration_ms = start_instant.elapsed().as_millis();
 
     let scan_metadata = ScanMetadata {
-        brahm_version: env!("CARGO_PKG_VERSION").to_string(),
+        grahm_version: env!("CARGO_PKG_VERSION").to_string(),
         started_at,
         completed_at,
         duration_ms,
@@ -82,7 +82,7 @@ pub fn run_repository_analysis(repo_root: &Path, config: BrahmConfig) -> Result<
 
     Ok(RepositoryReport {
         schema_version: "1.0".to_string(),
-        brahm_version: env!("CARGO_PKG_VERSION").to_string(),
+        grahm_version: env!("CARGO_PKG_VERSION").to_string(),
         repository,
         scan_metadata,
         statistics,

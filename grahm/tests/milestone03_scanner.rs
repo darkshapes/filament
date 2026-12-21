@@ -1,8 +1,8 @@
 //! Milestone 03 Recursive Scanner Integration Tests
 
-use brahm::config::BrahmConfig;
-use brahm::models::FileType;
-use brahm::scanner::{detect_binary_content, Scanner};
+use grahm::config::GrahmConfig;
+use grahm::models::FileType;
+use grahm::scanner::{detect_binary_content, Scanner};
 use std::fs::{self, File};
 use std::io::Write;
 use tempfile::tempdir;
@@ -31,7 +31,7 @@ fn test_recursive_scanning_nested_hierarchy() {
     )
     .unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let scanner = Scanner::new(root, config);
     let output = scanner.scan();
 
@@ -70,7 +70,7 @@ fn test_unicode_and_special_paths() {
     let unusual_file = root.join("file with spaces and #@! symbols.txt");
     fs::write(&unusual_file, "text").unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let scanner = Scanner::new(root, config);
     let output = scanner.scan();
 
@@ -102,7 +102,7 @@ fn test_binary_file_detection() {
     assert!(!detect_binary_content(&text_path).unwrap());
     assert!(detect_binary_content(&binary_path).unwrap());
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let scanner = Scanner::new(root, config);
     let output = scanner.scan();
 
@@ -130,7 +130,7 @@ fn test_hidden_file_detection() {
     fs::write(root.join(".env.example"), "KEY=VALUE").unwrap();
     fs::write(root.join("regular.txt"), "Regular").unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let scanner = Scanner::new(root, config);
     let output = scanner.scan();
 
@@ -174,7 +174,7 @@ fn test_exclusion_filtering() {
     // Create valid file
     fs::write(root.join("src_valid.rs"), "fn valid() {}").unwrap();
 
-    let config = BrahmConfig::default();
+    let config = GrahmConfig::default();
     let scanner = Scanner::new(root, config);
     let output = scanner.scan();
 
@@ -208,7 +208,7 @@ fn test_maximum_file_size_handling() {
     let two_mb = vec![0x41u8; 2 * 1024 * 1024];
     fs::write(&file_path, &two_mb).unwrap();
 
-    let mut config = BrahmConfig::default();
+    let mut config = GrahmConfig::default();
     // Configure max file size to 1 MB
     config.scanner.max_file_size_mb = 1;
 

@@ -3,15 +3,15 @@
 //!
 //! Hermetic: no DB, no model, no network, no subprocess. Fixtures come from
 //! `grahm/tests/fixtures/`; dgrep products are faked in memory. Each test runs inside
-//! `hermetic::isolate()` (Stage 3.2), which asserts the real `~/.demongrep` stays
+//! `hermetic::isolate()` (Stage 3.2), which asserts the real `~/.dgrep` stays
 //! untouched.
 
 mod hermetic;
 
 use std::path::PathBuf;
 
-use fila_cli::brahm::{AnalysisSummary, LanguageSummary};
-use fila_cli::demongrep::{IndexProducts, SearchProducts, SearchTimings, StatsProducts};
+use fila_cli::grahm::{AnalysisSummary, LanguageSummary};
+use fila_cli::dgrep::{IndexProducts, SearchProducts, SearchTimings, StatsProducts};
 use fila_cli::render;
 use fila_cli::unify::{
     ExpandedHit, HitContext, HitResultJson, ImpactedNode, Neighbor, SymbolRef, TraceProducts,
@@ -63,8 +63,8 @@ fn assert_doc_keys(doc: &serde_json::Value, expected: &[&str]) {
 // Fixtures / fakes
 // ---------------------------------------------------------------------------
 
-fn search_result_with_context() -> demongrep::SearchResult {
-    demongrep::SearchResult {
+fn search_result_with_context() -> dgrep::SearchResult {
+    dgrep::SearchResult {
         id: 1,
         content: "export function Header()".into(),
         path: "src/components/Header.jsx".into(),
@@ -86,11 +86,11 @@ fn search_products() -> SearchProducts {
     SearchProducts {
         query: "header component".into(),
         results: vec![
-            demongrep::SearchResult {
+            dgrep::SearchResult {
                 score: 0.9,
                 ..search_result_with_context()
             },
-            demongrep::SearchResult {
+            dgrep::SearchResult {
                 score: 0.4,
                 ..search_result_with_context()
             },
@@ -259,7 +259,7 @@ fn search_document_omits_absent_optionals() {
     let _iso = hermetic::isolate();
     let products = SearchProducts {
         query: "q".into(),
-        results: vec![demongrep::SearchResult {
+        results: vec![dgrep::SearchResult {
             signature: None,
             context_prev: None,
             context_next: None,
@@ -479,7 +479,7 @@ fn report_document_pins_key_sets_with_index() {
 fn report_summary_carries_architecture_when_present() {
     let _iso = hermetic::isolate();
     let s = AnalysisSummary {
-        architecture: Some(fila_cli::brahm::ArchitectureSummary {
+        architecture: Some(fila_cli::grahm::ArchitectureSummary {
             symbols: 10,
             graph_nodes: 12,
             graph_edges: 20,

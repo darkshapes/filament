@@ -1,4 +1,4 @@
-//! BRAHM — Blind Reverse-engineering & Adversarial Honeypot Mechanism
+//! GRAHM — Blind Reverse-engineering & Adversarial Honeypot Mechanism
 //!
 //! Stage 01: Repository Analyzer Core Library
 //! Stage 02: Code Intelligence & Architecture Mapping Engine.
@@ -23,4 +23,4 @@ pub mod scanner;
 pub mod structure;
 pub mod symbols;
 
-pub use errors::{BrahmError, Result};
+pub use errors::{GrahmError, Result};

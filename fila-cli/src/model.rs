@@ -26,20 +26,20 @@ use anyhow::{anyhow, Context, Result};
 use fastembed::{RerankerModel, TextRerank};
 use hf_hub::{Cache, Repo};
 
-use demongrep::paths::Paths;
+use dgrep::paths::Paths;
 
 /// Anything `fila model` can list or download.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ModelKind {
     /// An embedding model from dgrep's `ModelType`.
-    Embed(demongrep::embed::ModelType),
+    Embed(dgrep::embed::ModelType),
     /// The cross-encoder behind `fila search --rerank`.
     Reranker(RerankerModel),
 }
 
 impl ModelKind {
     /// Wrap a dgrep embedding model.
-    pub fn embed(model: demongrep::embed::ModelType) -> Self {
+    pub fn embed(model: dgrep::embed::ModelType) -> Self {
         Self::Embed(model)
     }
 
@@ -75,12 +75,12 @@ impl ModelKind {
         if name == "reranker-jina-turbo" {
             return Some(Self::Reranker(RerankerModel::JINARerankerV1TurboEn));
         }
-        demongrep::embed::ModelType::parse(name).map(Self::Embed)
+        dgrep::embed::ModelType::parse(name).map(Self::Embed)
     }
 
     /// Every model `fila model` manages, in display order.
     pub fn all() -> Vec<Self> {
-        let mut kinds: Vec<Self> = demongrep::embed::ModelType::all()
+        let mut kinds: Vec<Self> = dgrep::embed::ModelType::all()
             .iter()
             .copied()
             .map(Self::Embed)
@@ -96,8 +96,8 @@ impl fmt::Display for ModelKind {
     }
 }
 
-impl From<demongrep::embed::ModelType> for ModelKind {
-    fn from(model: demongrep::embed::ModelType) -> Self {
+impl From<dgrep::embed::ModelType> for ModelKind {
+    fn from(model: dgrep::embed::ModelType) -> Self {
         Self::Embed(model)
     }
 }
@@ -124,7 +124,7 @@ fn static_str(s: &str) -> &'static str {
 /// for the `'static str` fields the CLI surfaces. Called once per process at most,
 /// so the leak is deliberate and bounded.
 fn fastembed_model_info(
-    model: &demongrep::embed::ModelType,
+    model: &dgrep::embed::ModelType,
 ) -> Option<&'static fastembed::ModelInfo<fastembed::EmbeddingModel>> {
     let fe_model = model.to_fastembed_model();
     let info = fastembed::TextEmbedding::get_model_info(&fe_model).ok()?;
@@ -387,7 +387,7 @@ mod tests {
         let paths = Paths::new(tmp.path().to_path_buf(), cache.clone());
         let _guard = EnvGuard { _lock: lock };
 
-        let kind = ModelKind::Embed(demongrep::embed::ModelType::default());
+        let kind = ModelKind::Embed(dgrep::embed::ModelType::default());
         let name = kind.name();
         let err = ensure_cached(kind, &paths).expect_err("empty cache must fail the preflight");
         let msg = format!("{err:#}");

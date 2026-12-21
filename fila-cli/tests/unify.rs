@@ -1,9 +1,9 @@
 //! Stage 2 tests: the location↔symbol mapping and graph joins must be trusted
 //! before any join output is used.
 //!
-//! All tests are hermetic (brahm fixtures only); the dgrep index/search paths
+//! All tests are hermetic (grahm fixtures only); the dgrep index/search paths
 //! stay behind `--features ml` in `library.rs`. Each runs inside `hermetic::isolate()`
-//! (Stage 3.2), which also asserts the real `~/.demongrep` stays untouched.
+//! (Stage 3.2), which also asserts the real `~/.dgrep` stays untouched.
 
 mod hermetic;
 
@@ -22,8 +22,8 @@ fn fixture_dir(name: &str) -> PathBuf {
 }
 
 /// A synthetic dgrep-style hit: 0-based, end-exclusive lines.
-fn hit(path: &str, start_line: usize, end_line: usize) -> demongrep::SearchResult {
-    demongrep::SearchResult {
+fn hit(path: &str, start_line: usize, end_line: usize) -> dgrep::SearchResult {
+    dgrep::SearchResult {
         id: 0,
         content: String::new(),
         path: path.to_string(),
@@ -63,7 +63,7 @@ async fn maps_chunk_lines_onto_symbols_in_rust_fixture() {
         .symbol_at("worker/src/processor.rs", 2)
         .expect("process_batch span");
     assert_eq!(sym.name, "process_batch");
-    assert_eq!(sym.kind, brahm::symbols::SymbolKind::Function);
+    assert_eq!(sym.kind, grahm::symbols::SymbolKind::Function);
 
     // worker/src/main.rs: `pub fn main()` on 1-based line 3.
     let sym = joined
@@ -276,8 +276,8 @@ async fn trace_without_seeds_is_empty_not_an_error() {
 
 #[tokio::test]
 async fn enrichment_attaches_symbol_context_to_chunks() {
-    use demongrep::chunker::SemanticChunker;
-    use demongrep::Language;
+    use dgrep::chunker::SemanticChunker;
+    use dgrep::Language;
 
     let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_d_mixed");
@@ -315,8 +315,8 @@ async fn enrichment_attaches_symbol_context_to_chunks() {
 
 #[tokio::test]
 async fn enrichment_is_idempotent_per_field() {
-    use demongrep::chunker::SemanticChunker;
-    use demongrep::Language;
+    use dgrep::chunker::SemanticChunker;
+    use dgrep::Language;
 
     let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_d_mixed");

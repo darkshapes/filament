@@ -1,13 +1,13 @@
-//! Centralized error definitions for BRAHM.
+//! Centralized error definitions for GRAHM.
 //!
 //! Provides strongly-typed domain errors utilizing `thiserror`.
 
 use std::path::PathBuf;
 use thiserror::Error;
 
-/// Centralized domain error type for BRAHM operations.
+/// Centralized domain error type for GRAHM operations.
 #[derive(Error, Debug)]
-pub enum BrahmError {
+pub enum GrahmError {
     #[error("I/O error encountered: {0}")]
     Io(#[from] std::io::Error),
 
@@ -51,5 +51,5 @@ pub enum BrahmError {
     Integration(String),
 }
 
-/// Standard Result alias for BRAHM operations.
-pub type Result<T> = std::result::Result<T, BrahmError>;
+/// Standard Result alias for GRAHM operations.
+pub type Result<T> = std::result::Result<T, GrahmError>;

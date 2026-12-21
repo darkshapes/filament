@@ -1,7 +1,7 @@
 //! Core filesystem traversal, safe symbolic link handling, and file inspection engine.
 
 use crate::classification::classify_file;
-use crate::config::BrahmConfig;
+use crate::config::GrahmConfig;
 use crate::detection::detect_language;
 use crate::models::{DirectoryEntry, FileEntry, FileType, ScanWarning};
 
@@ -17,7 +17,7 @@ use walkdir::{DirEntry, WalkDir};
 pub struct Scanner {
     pub root: PathBuf,
     pub canonical_root: PathBuf,
-    pub config: BrahmConfig,
+    pub config: GrahmConfig,
 }
 
 /// Raw output collected during scanning traversal.
@@ -31,7 +31,7 @@ pub struct RawScanOutput {
 
 impl Scanner {
     /// Constructs a new Scanner instance.
-    pub fn new<P: AsRef<Path>>(root: P, config: BrahmConfig) -> Self {
+    pub fn new<P: AsRef<Path>>(root: P, config: GrahmConfig) -> Self {
         let root_buf = root.as_ref().to_path_buf();
         let canonical_root = fs::canonicalize(&root_buf).unwrap_or_else(|_| root_buf.clone());
         Self {

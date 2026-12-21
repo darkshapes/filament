@@ -1,8 +1,8 @@
 //! Stage 02 Milestone 02 Verification Test Suite
 //! Multi-Language Symbol Extraction Engine & Symbol Index
 
-use brahm::parser::{ParserRegistry, SupportedLanguage};
-use brahm::symbols::{extract_and_index, SymbolKind, Visibility};
+use grahm::parser::{ParserRegistry, SupportedLanguage};
+use grahm::symbols::{extract_and_index, SymbolKind, Visibility};
 
 #[test]
 fn test_01_rust_symbol_extraction() {
@@ -304,7 +304,7 @@ const DefaultPort = 8080
 fn test_05_java_symbol_extraction() {
     let registry = ParserRegistry::new();
     let java_code = r#"
-package com.brahm.security;
+package com.grahm.security;
 
 /**
  * Enterprise token authenticator.
@@ -354,7 +354,7 @@ public class TokenAuthenticator {
 fn test_06_c_cpp_symbol_extraction() {
     let registry = ParserRegistry::new();
     let cpp_code = r#"
-namespace brahm {
+namespace grahm {
     class SecurityContext {
     public:
         SecurityContext();
@@ -384,19 +384,19 @@ int initialize_subsystem(int flags) {
 
     let modules = index.get_by_kind(SymbolKind::Module);
     assert_eq!(modules.len(), 1);
-    assert_eq!(modules[0].name, "brahm");
+    assert_eq!(modules[0].name, "grahm");
 
     let classes = index.get_by_kind(SymbolKind::Class);
     assert_eq!(classes.len(), 1);
-    assert_eq!(classes[0].qualified_name, "brahm::SecurityContext");
+    assert_eq!(classes[0].qualified_name, "grahm::SecurityContext");
 
     let structs = index.get_by_kind(SymbolKind::Struct);
     assert_eq!(structs.len(), 1);
-    assert_eq!(structs[0].qualified_name, "brahm::SessionData");
+    assert_eq!(structs[0].qualified_name, "grahm::SessionData");
 
     let enums = index.get_by_kind(SymbolKind::Enum);
     assert_eq!(enums.len(), 1);
-    assert_eq!(enums[0].qualified_name, "brahm::AccessLevel");
+    assert_eq!(enums[0].qualified_name, "grahm::AccessLevel");
 
     let fns = index.get_by_kind(SymbolKind::Function);
     assert_eq!(fns.len(), 1);

@@ -1,24 +1,24 @@
-//! brahm-backed commands: `analyze`/`arch` as a data-returning function.
+//! grahm-backed commands: `analyze`/`arch` as a data-returning function.
 //!
-//! [`analyze`] runs the brahm pipeline and returns the products in memory; writing
-//! reports to disk is a separate, explicit [`dump`] call (via `brahm::reporting`).
+//! [`analyze`] runs the grahm pipeline and returns the products in memory; writing
+//! reports to disk is a separate, explicit [`dump`] call (via `grahm::reporting`).
 
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
 use serde::Serialize;
 
-use brahm::analysis::run_repository_analysis;
-use brahm::architecture::{ArchitectureAnalysisBundle, ArchitectureEngine};
-use brahm::models::RepositoryReport;
-use brahm::reporting::{
+use grahm::analysis::run_repository_analysis;
+use grahm::architecture::{ArchitectureAnalysisBundle, ArchitectureEngine};
+use grahm::models::RepositoryReport;
+use grahm::reporting::{
     dispatch_architecture_reports, dispatch_reports, generate_json_report,
     generate_markdown_report, print_terminal_report,
 };
 
-use crate::config::{BrahmConfig, FilaConfig};
+use crate::config::{GrahmConfig, FilaConfig};
 
-/// Inputs for [`analyze`]; mirrors `brahm`'s scan flags minus rendering concerns.
+/// Inputs for [`analyze`]; mirrors `grahm`'s scan flags minus rendering concerns.
 pub struct ScanRequest {
     /// Target repository path.
     pub repository: PathBuf,
@@ -51,7 +51,7 @@ impl ScanRequest {
 /// In-memory products of [`analyze`], available before any dump.
 pub struct AnalysisProducts {
     /// Effective configuration (defaults + repo `fila.toml` + CLI overrides).
-    pub config: BrahmConfig,
+    pub config: GrahmConfig,
     /// Canonical repository root the products describe.
     pub repository: PathBuf,
     /// Stage 01 report; always present.
@@ -88,7 +88,7 @@ pub struct ArchitectureSummary {
     pub graph_edges: usize,
 }
 
-/// Validate inputs, load configuration, and run the brahm analysis pipeline.
+/// Validate inputs, load configuration, and run the grahm analysis pipeline.
 ///
 /// Touches no stdout and writes no files; see [`dump`] for that.
 pub async fn analyze(req: &ScanRequest) -> Result<AnalysisProducts> {
@@ -119,7 +119,7 @@ pub async fn analyze(req: &ScanRequest) -> Result<AnalysisProducts> {
                 .0
         }
     };
-    let mut config = fila_config.to_brahm();
+    let mut config = fila_config.to_grahm();
     if req.no_hash {
         config.scanner.calculate_hashes = false;
     }
@@ -152,7 +152,7 @@ pub async fn analyze(req: &ScanRequest) -> Result<AnalysisProducts> {
 pub enum ReportTarget<'a> {
     /// Print to the terminal (the `text` format).
     Stdout,
-    /// Write `brahm::reporting` artifacts into this directory.
+    /// Write `grahm::reporting` artifacts into this directory.
     Directory(&'a Path),
 }
 
@@ -162,19 +162,19 @@ pub async fn dump(products: &AnalysisProducts, target: ReportTarget<'_>) -> Resu
         ReportTarget::Stdout => {
             print_terminal_report(&products.report);
             if let Some(bundle) = &products.architecture {
-                brahm::reporting::terminal::print_architecture_report(&bundle.report);
+                grahm::reporting::terminal::print_architecture_report(&bundle.report);
             }
         }
         ReportTarget::Directory(dir) => {
             dispatch_reports(
                 &products.report,
-                brahm::reporting::OutputFormat::All,
+                grahm::reporting::OutputFormat::All,
                 Some(dir),
             )?;
             if let Some(bundle) = &products.architecture {
                 dispatch_architecture_reports(
                     bundle,
-                    brahm::reporting::OutputFormat::All,
+                    grahm::reporting::OutputFormat::All,
                     Some(dir),
                 )?;
             }

@@ -2,7 +2,7 @@
 
 `grahm` (Graph Repository Analyzer & Hierarchy Monitor) is a local-first deterministic code intelligence library written purely in Rust and notably absent of ML runtime dependencies. It performs repository analysis, software architecture mapping, and integrity fingerprinting that produces graphs of architecture, symbol, dependency, calls, and route intelligence.
 
-It has been distilled from the BRAHM (Blind Reverse-engineering & Adversarial Honeypot Mechanism) cybersecurity suite Stages 01-02. This crate isolates the structural and cryptographic read-only scanner components. The Stage 03-07 cybersecurity countermeasures of the original crate have been removed.
+It has been distilled from the GRAHM (Blind Reverse-engineering & Adversarial Honeypot Mechanism) cybersecurity suite Stages 01-02. This crate isolates the structural and cryptographic read-only scanner components. The Stage 03-07 cybersecurity countermeasures of the original crate have been removed.
 
 The software analyzes a production repository with BLAKE3 attestation of read-only state, producing a structural baseline that can be shared for review. Though it is designed not to expose runtime behavior or execution semantics, the capability is of a lower priority for this library.
 
@@ -23,8 +23,8 @@ flowchart LR
 Build from source:
 
 ```bash
-git clone https://github.com/exdysa/brahm.git
-cd brahm
+git clone https://github.com/exdysa/grahm.git
+cd grahm
 cargo build
 ```
 
@@ -38,7 +38,7 @@ cargo build
 ## File Structure
 
 ```text
-brahm/
+grahm/
 ├── src/                        # Engine
 └── tests/                      # Integration suites & Unit tests
 ```
