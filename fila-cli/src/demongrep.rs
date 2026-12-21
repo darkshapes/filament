@@ -17,6 +17,7 @@ use demongrep::embed::{EmbeddingService, ModelType};
 use demongrep::file::FileWalker;
 use demongrep::fts::FtsStore;
 use demongrep::index::get_search_db_paths;
+use demongrep::paths::Paths;
 use demongrep::rerank::{rrf_fusion, vector_only, FusedResult, NeuralReranker};
 use demongrep::vectordb::VectorStore;
 
@@ -65,6 +66,7 @@ pub struct IndexProducts {
 
 /// Index a repository into its vector store and return the products.
 pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
+    let paths = Paths::from_env();
     let project_path = req.path.clone().unwrap_or_else(|| PathBuf::from("."));
     let canonical = fs::canonicalize(&project_path)
         .with_context(|| format!("path '{}' does not exist", project_path.display()))?;
@@ -192,7 +194,7 @@ pub async fn index(req: &IndexRequest) -> Result<IndexProducts> {
 
     // Phase 3: embeddings (preflight: no implicit model download)
     crate::model::ensure_cached(model.into())?;
-    let mut embedding_service = EmbeddingService::with_model(model)?;
+    let mut embedding_service = EmbeddingService::with_model_and_paths(model, &paths)?;
     let embedded_chunks = if all_chunks.is_empty() {
         vec![]
     } else {
@@ -401,6 +403,7 @@ fn no_database(path: &Path) -> anyhow::Error {
 
 /// Run a semantic search and return the ranked results.
 pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchProducts> {
+    let paths = Paths::from_env();
     let search_root = req.path.clone().unwrap_or_else(|| PathBuf::from("."));
     let db_paths = get_search_db_paths(Some(search_root.clone()))
         .with_context(|| format!("could not resolve path '{}'", search_root.display()))?;
@@ -428,7 +431,7 @@ pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchPro
     crate::model::ensure_cached(model_type.into())?;
 
     let total_start = Instant::now();
-    let mut embedding_service = EmbeddingService::with_model(model_type)?;
+    let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, &paths)?;
     let embed_start = Instant::now();
     let query_embedding = embedding_service.embed_query(&req.query)?;
     let embed_duration = embed_start.elapsed();
@@ -493,7 +496,7 @@ pub async fn search(req: &SearchRequest, with_timings: bool) -> Result<SearchPro
     let results = dedupe_and_sort(all_results);
     let (results, rerank_duration) = if req.rerank {
         let start = Instant::now();
-        let out = neural_rerank(&req.query, results)?;
+        let out = neural_rerank(&req.query, results, &paths)?;
         (out, start.elapsed())
     } else {
         (results, Duration::ZERO)
@@ -561,11 +564,15 @@ fn dedupe_and_sort(results: Vec<SearchResult>) -> Vec<SearchResult> {
 }
 
 /// Neural reranking; failures degrade to the pre-rerank order rather than erroring.
-fn neural_rerank(query: &str, results: Vec<SearchResult>) -> Result<Vec<SearchResult>> {
+fn neural_rerank(
+    query: &str,
+    results: Vec<SearchResult>,
+    paths: &Paths,
+) -> Result<Vec<SearchResult>> {
     if results.is_empty() {
         return Ok(results);
     }
-    let Ok(mut reranker) = NeuralReranker::new() else {
+    let Ok(mut reranker) = NeuralReranker::with_paths(paths) else {
         tracing::warn!("could not load reranker; keeping original order");
         return Ok(results);
     };

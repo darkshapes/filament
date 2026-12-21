@@ -16,18 +16,12 @@ impl CodeParser {
 
     /// Parse source code for a given language
     pub fn parse(&self, language: Language, source: &str) -> Result<ParsedCode> {
-        let language_id = language.language_id().ok_or_else(|| {
-            anyhow!(
-                "Language {} does not support tree-sitter",
-                language.name()
-            )
-        })?;
+        let language_id = language
+            .language_id()
+            .ok_or_else(|| anyhow!("Language {} does not support tree-sitter", language.name()))?;
 
         let parsed = parse_source(source, language_id, &ParseOptions::new())?;
-        Ok(ParsedCode {
-            parsed,
-            language,
-        })
+        Ok(ParsedCode { parsed, language })
     }
 }
 

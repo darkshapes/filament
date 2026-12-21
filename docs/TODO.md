@@ -7,9 +7,9 @@
 high -
 
 - prune `grahm/.dockerignore` and inert fixture manifests/credentials
+- Finish renaming`demongrep` to `dgrep` and `brahm` to `grahm`
 - dgrep/src/server/mod.rs:25-48 and :176-182 privately redefine DatabaseEntry, DatabaseType, CombinedStats. Should reuse crate::database's public?
 - DatabaseType::name() unused
-- Finish renaming`demongrep` to `dgrep` and `brahm` to `grahm`
 
 high +
 
@@ -21,7 +21,7 @@ high +
 
 med
 
-- switch fastembed to rustic-ai/uni-xervo/ or for gpu support and modern models
+- switch fastembed to rustic-ai/uni-xervo/ or for gpu support and modern models (fastembed only supports directml on windows for some reason)
 - line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
 - dgrep's `output::set_quiet` is global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it. review this
 - brahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each

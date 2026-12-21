@@ -9,6 +9,8 @@ pub use embedder::{FastEmbedder, ModelType, PREFIX_VERSION};
 use anyhow::Result;
 use std::sync::{Arc, Mutex};
 
+use crate::paths::Paths;
+
 /// High-level embedding service that combines all features
 pub struct EmbeddingService {
     cached_embedder: CachedBatchEmbedder,
@@ -23,7 +25,13 @@ impl EmbeddingService {
 
     /// Create a new embedding service with specified model
     pub fn with_model(model_type: ModelType) -> Result<Self> {
-        let embedder = FastEmbedder::with_model(model_type)?;
+        Self::with_model_and_paths(model_type, &Paths::from_env())
+    }
+
+    /// Create a new embedding service with specified model, resolving the
+    /// model cache from the given [`Paths`].
+    pub fn with_model_and_paths(model_type: ModelType, paths: &Paths) -> Result<Self> {
+        let embedder = FastEmbedder::with_model_and_paths(model_type, paths)?;
         let arc_embedder = Arc::new(Mutex::new(embedder));
         let batch_embedder = BatchEmbedder::new(arc_embedder);
         let cached_embedder = CachedBatchEmbedder::new(batch_embedder);

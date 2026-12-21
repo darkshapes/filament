@@ -4,6 +4,8 @@ use fastembed::{EmbeddingModel as FastEmbedModel, InitOptions, TextEmbedding};
 use ort::ep::CPU as CPUExecutionProvider;
 use std::str::FromStr;
 
+use crate::paths::Paths;
+
 /// Available embedding models
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ModelType {
@@ -261,6 +263,12 @@ impl FastEmbedder {
 
     /// Create a new embedder with specified model
     pub fn with_model(model_type: ModelType) -> Result<Self> {
+        Self::with_model_and_paths(model_type, &Paths::from_env())
+    }
+
+    /// Create a new embedder with specified model, resolving the model cache
+    /// from the given [`Paths`].
+    pub fn with_model_and_paths(model_type: ModelType, paths: &Paths) -> Result<Self> {
         info_print!("⧖ Loading embedding model: {}", model_type.name());
         info_print!("   Dimensions: {}", model_type.dimensions());
 
@@ -271,7 +279,7 @@ impl FastEmbedder {
 
         let model = TextEmbedding::try_new(
             InitOptions::new(model_type.to_fastembed_model())
-                .with_cache_dir(crate::paths::model_cache_dir())
+                .with_cache_dir(paths.model_cache().to_path_buf())
                 .with_show_download_progress(true)
                 .with_execution_providers(vec![cpu_ep]),
         )

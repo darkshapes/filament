@@ -451,13 +451,13 @@ fn sync_database(db_path: &Path, model_type: ModelType) -> Result<()> {
     // stored embeddings were produced by a different model/dimension set.
     if let Some(db_meta) = store.get_db_metadata()? {
         if !db_meta.is_current(model_type.name(), model_type.dimensions()) {
-        println!(
-            "  ⟁  Model changed ({} -> {}), full re-index required",
-            db_meta.model_name,
-            model_type.name()
-        );
-        let _ = std::fs::remove_dir_all(db_path);
-        store = VectorStore::new(db_path, model_type.dimensions())?;
+            println!(
+                "  ⟁  Model changed ({} -> {}), full re-index required",
+                db_meta.model_name,
+                model_type.name()
+            );
+            let _ = std::fs::remove_dir_all(db_path);
+            store = VectorStore::new(db_path, model_type.dimensions())?;
         }
     }
 

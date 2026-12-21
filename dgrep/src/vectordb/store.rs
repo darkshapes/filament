@@ -202,9 +202,7 @@ impl VectorStore {
 
         // One-time cleanup of the retired JSON metadata store
         let legacy_meta = db_path.join("file_meta.json");
-        if legacy_meta.exists()
-            && std::fs::remove_file(&legacy_meta).is_err()
-        {
+        if legacy_meta.exists() && std::fs::remove_file(&legacy_meta).is_err() {
             eprintln!("Warning: could not remove legacy {}", legacy_meta.display());
         }
 
@@ -1106,7 +1104,10 @@ mod tests {
         store.check_file_needs_reindex(&file).unwrap();
         store.update_file_metadata(&file, vec![1]).unwrap();
 
-        set_mtime(&file, SystemTime::now() + std::time::Duration::from_secs(10));
+        set_mtime(
+            &file,
+            SystemTime::now() + std::time::Duration::from_secs(10),
+        );
         let (needs, ids) = store.check_file_needs_reindex(&file).unwrap();
         assert!(!needs);
         assert!(ids.is_empty());
@@ -1225,7 +1226,10 @@ mod tests {
             .unwrap()
             .expect("metadata just written");
         legacy.version = 1;
-        store.db_metadata.put(&mut wtxn, "metadata", &legacy).unwrap();
+        store
+            .db_metadata
+            .put(&mut wtxn, "metadata", &legacy)
+            .unwrap();
         wtxn.commit().unwrap();
         drop(store);
 
@@ -1288,9 +1292,7 @@ mod tests {
 
         {
             let mut store = VectorStore::new(&dir.path().join("db"), 384).unwrap();
-            store
-                .save_db_metadata("model-a", 384, true)
-                .unwrap();
+            store.save_db_metadata("model-a", 384, true).unwrap();
         }
 
         // Reopen: the stored model must be reported verbatim, not synthesized

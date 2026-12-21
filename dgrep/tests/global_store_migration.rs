@@ -78,7 +78,7 @@ fn no_mapping_entry_means_no_migration() {
         let repo = repo.path().canonicalize().unwrap();
 
         fs::create_dir_all(home.join("stores")).unwrap();
-        write_mapping(&repo, &Path::new("/nonexistent/other/repo"));
+        write_mapping(&repo, Path::new("/nonexistent/other/repo"));
 
         demongrep::index::migrate_legacy_global_store_for_test(&repo);
         assert!(!paths::global_db_path(&repo).exists());

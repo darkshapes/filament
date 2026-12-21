@@ -27,31 +27,87 @@ pub const STORE_HASH_DOMAIN: &str = "fila:store:v1:";
 /// digest, keeping directory names compact).
 pub const STORE_HASH_LEN: usize = 16;
 
+/// Resolved on-disk layout. Built once by the caller and passed down.
+///
+/// [`Paths::from_env`] resolves [`Self::state_root`] and [`Self::model_cache`]
+/// from `$FILAMENT_HOME` / `$FILAMENT_MODEL_CACHE` / `dirs::home_dir()`;
+/// [`Paths::new`] takes explicit roots and is what tests use.
+#[derive(Debug, Clone)]
+pub struct Paths {
+    state_root: PathBuf,
+    model_cache: PathBuf,
+}
+
+impl Paths {
+    /// Reads `$FILAMENT_HOME` / `$FILAMENT_MODEL_CACHE` / `dirs::home_dir()`.
+    /// The only place env and `dirs` are touched.
+    pub fn from_env() -> Self {
+        let state_root = std::env::var_os("FILAMENT_HOME")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home_dir().join(".config").join("fila"));
+        let model_cache = std::env::var_os("FILAMENT_MODEL_CACHE")
+            .filter(|v| !v.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| home_dir().join(".cache").join("huggingface").join("hub"));
+        Self {
+            state_root,
+            model_cache,
+        }
+    }
+
+    /// Explicit roots, no env, no `dirs`. What tests use.
+    pub fn new(state_root: PathBuf, model_cache: PathBuf) -> Self {
+        Self {
+            state_root,
+            model_cache,
+        }
+    }
+
+    pub fn state_root(&self) -> &Path {
+        &self.state_root
+    }
+
+    pub fn model_cache(&self) -> &Path {
+        &self.model_cache
+    }
+
+    /// Root directory holding global index stores (`<state_root>/stores`).
+    pub fn global_stores_root(&self) -> PathBuf {
+        self.state_root.join("stores")
+    }
+
+    /// `<state_root>/projects.json`
+    pub fn mapping_file(&self) -> PathBuf {
+        self.state_root.join(PROJECTS_FILE)
+    }
+
+    /// Global index DB for a repo: `<global_stores_root>/<hash(canonical repo)>`.
+    pub fn global_db_path(&self, repo: &Path) -> PathBuf {
+        let id = &fila_hash::path_id(STORE_HASH_DOMAIN, repo)[..STORE_HASH_LEN];
+        self.global_stores_root().join(id)
+    }
+}
+
 /// State root: `$FILAMENT_HOME` if set and non-empty, else `~/.config/fila`.
 pub fn config_dir() -> PathBuf {
-    std::env::var_os("FILAMENT_HOME")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home_dir().join(".config").join("fila"))
+    Paths::from_env().state_root().to_path_buf()
 }
 
 /// Root directory holding global index stores (`<config_dir>/stores`).
 pub fn global_stores_root() -> PathBuf {
-    config_dir().join("stores")
+    Paths::from_env().global_stores_root()
 }
 
 /// `<config_dir>/projects.json`
 pub fn mapping_file() -> PathBuf {
-    config_dir().join(PROJECTS_FILE)
+    Paths::from_env().mapping_file()
 }
 
 /// Root for embedding/reranker model downloads: `$FILAMENT_MODEL_CACHE`
 /// if set and non-empty, else `~/.cache/huggingface/hub` (standard HF cache).
 pub fn model_cache_dir() -> PathBuf {
-    std::env::var_os("FILAMENT_MODEL_CACHE")
-        .filter(|v| !v.is_empty())
-        .map(PathBuf::from)
-        .unwrap_or_else(|| home_dir().join(".cache").join("huggingface").join("hub"))
+    Paths::from_env().model_cache().to_path_buf()
 }
 
 /// Local (per-repo) index DB: `<repo>/.fila.db`. `repo` is canonicalized when
@@ -64,8 +120,7 @@ pub fn local_db_path(repo: &Path) -> PathBuf {
 /// `repo` is canonicalized before hashing; a non-canonical or non-existent
 /// path is hashed as given (matches historical call-site behavior).
 pub fn global_db_path(repo: &Path) -> PathBuf {
-    let id = &fila_hash::path_id(STORE_HASH_DOMAIN, repo)[..STORE_HASH_LEN];
-    global_stores_root().join(id)
+    Paths::from_env().global_db_path(repo)
 }
 
 /// True if `p` is a global store, i.e. its parent is `<config_dir>/stores`.
