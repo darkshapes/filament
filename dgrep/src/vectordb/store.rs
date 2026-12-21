@@ -1176,11 +1176,17 @@ mod tests {
         store.update_file_metadata(&file, vec![4, 5]).unwrap();
 
         // Second change: only the new IDs may come back; the old generation
-        // must be gone.
-        std::fs::write(&file, "v3").unwrap();
+        // must be gone. mtime is stored with whole-second granularity, so
+        // the bump must clear the second stored above (which was itself a
+        // future timestamp), and the size must change too — equal size plus
+        // a colliding mtime second is exactly the fast path's "unchanged"
+        // condition.
+        std::fs::write(&file, "v3-longer").unwrap();
         set_mtime(
             &file,
-            SystemTime::now() + std::time::Duration::from_secs(20),
+            SystemTime::now()
+                + std::time::Duration::from_secs(10)
+                + std::time::Duration::from_secs(5),
         );
         let (needs, ids) = store.check_file_needs_reindex(&file).unwrap();
         assert!(needs);

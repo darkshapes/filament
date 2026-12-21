@@ -272,7 +272,12 @@ date"); a JSON-only database re-indexes once, then reports up to date.
 - Step 3: `reindex_records_new_chunk_ids_after_update` — v1 indexed with IDs
   (1,2,3), edit → check returns (1,2,3), re-index records (4,5), second edit →
   check returns exactly (4,5), never the old generation; after re-index the
-  file is unchanged with no IDs.
+  file is unchanged with no IDs. (Fixed after two manual-run failures: the
+  fast path is `mtime && size` at whole-second granularity, and the mtime
+  stored at step "re-index records (4,5)" is a *future* timestamp
+  (`now+10s`), so the second edit must change the size and bump the mtime a
+  clear 5s beyond it — `now+15s` — or the check legitimately reports
+  unchanged.)
 - `cargo clippy --all-targets` clean (only the pre-existing
   `global_store_migration.rs` warning); `cargo test --lib` 100 passed, 13
   sandbox sysv-semaphore failures — the 9 known ones plus the 4 new LMDB
