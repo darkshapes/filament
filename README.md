@@ -110,7 +110,7 @@ See [CONFIG.md](docs/CONFIG.md) and [FILA-TOML.md](docs/FILA-TOML.md)
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md)
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [TODO.md](/docs/TODO.md)
 
 Code assisted using:
 
