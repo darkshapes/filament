@@ -66,7 +66,7 @@ Commands:
   index   Build or update the semantic index for a repository
   report  Repository report: structure, architecture graph, and index statistics
   trace   Trace blast radius / dependencies using natural-language search
-  config  Manage filament configuration (`fila.toml`; see fila-cli/docs/fila-toml.md)
+  config  Manage filament configuration (see `docs/FILA-TOML.md`)
   model   List, download, and inspect embedding/reranker models
   help    Print this message or the help of the given subcommand(s)
 

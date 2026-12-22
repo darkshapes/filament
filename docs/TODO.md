@@ -4,11 +4,6 @@
 >
 > Through 2026 it is safe to assume current usage of this software is zero. Resultingly, breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
 
-high -
-
-- dgrep/src/server/mod.rs:25-48 and :176-182 privately redefine DatabaseEntry, DatabaseType, CombinedStats. Should reuse crate::database's public?
-- DatabaseType::name() unused
-
 high +
 
 - https://github.com/lightonai/fastkmeans-rs
@@ -50,3 +45,4 @@ done
 - ~~consolidate toml, anyhow, dirs, tokio, toml_edit~~
 - ~~migrate paths to `fila-cli` and reduce hermetic test complexity~~
 - ~~prune `grahm/.dockerignore` and inert fixture manifests/credentials~~
+- ~~Finish renaming`demongrep` to `dgrep` and `brahm` to `grahm`~~

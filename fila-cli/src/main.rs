@@ -47,7 +47,7 @@ enum Command {
     /// Trace blast radius / dependencies using natural-language search
     Trace(TraceArgs),
 
-    /// Manage filament configuration (`fila.toml`; see fila-cli/docs/fila-toml.md)
+    /// Manage filament configuration (see `docs/FILA-TOML.md`)
     Config(ConfigArgs),
 
     /// List, download, and inspect embedding/reranker models
