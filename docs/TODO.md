@@ -4,11 +4,26 @@
 >
 > Through 2026 it is safe to assume current usage of this software is zero. Resultingly, breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
 
+high ~
+
+- recursive bench/eval improvement loop
+
 high +
 
-- https://github.com/lightonai/fastkmeans-rs
 - https://github.com/rustic-ai/uni-xervo/
 - https://github.com/protortyp/rerank-mini
+- https://github.com/beir-cellar/beir
+- https://github.com/facebookresearch/faiss
+- https://github.com/lightonai/fastkmeans-rs
+
+research
+
+- https://github.com/homevision/rs-scout
+- https://github.com/joe32140/fast-plaid/
+- https://github.com/torunf/CodeSearch
+- https://github.com/pykeio/ort
+- https://github.com/EthicalML/awesome-production-machine-learning
+
 - switch fastembed out for gpu support library (as above) and modern models (fastembed directml is windows only)
 - collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
 - collapse the `watch` feature (daemon) and scan options into a command

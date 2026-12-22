@@ -13,7 +13,7 @@ Use care when changing these settings.
 | `fila config show`         | Prints current config and location of each setting     |
 | `fila config <any >--help` | notes which keys are environment flags                 |
 
-## `fila search` Flags
+## `fila search` Per-Run Override Flags
 
 | Flag          | Meaning                                  |
 | ------------- | ---------------------------------------- |
@@ -22,11 +22,6 @@ Use care when changing these settings.
 | `rerank_top`  | Number of top results to rerank          |
 | `rrf_k`       | RRF k parameter for score fusion         |
 | `vector_only` | Vector-only search (disable hybrid FTS)  |
-
-> [!NOTE]
-> Using`-m/--max-results`, `--rrf-k`, `--rerank-top` changes `fila.toml`**\*** settings
-> and will persist through multiple runs.
-> Using `--rerank` and `--vector-only` will apply the change for just one run.
 
 ## Environment Settings
 

@@ -1,12 +1,10 @@
-<div align="center">
+<div align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila_red_dark_clear.png">
+  <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila_red_light_clear.png">
+  <img alt="An elegant, recursive filigree" src="https://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila_red_dark_clear.png" width="50%">
+</picture></div>
 
-![An elegant, recursive filigree](https://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila50.png)
-
-</div>
-
-# filament
-
-`filament` makes code easier to search. Quickly reveal dependencies and find relevant code directly from the command line. For autonomous work, eliminate wasteful `grep`/`read`/`sed` probing. By building a hybrid graph and semantic vector store of a codebase, `filament` improves overall retrieval efficiency, performance and accuracy while providing a natural language tool useful for both manual CLI or automated assistant use. It does not a require network connection, does not provide telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
+**`filament`** makes code easier to search. Quickly reveal dependencies and find relevant code directly from the command line. For autonomous work, eliminate wasteful `grep`/`read`/`sed` probing. By building a hybrid graph and semantic vector store of a codebase, `filament` improves overall retrieval efficiency, performance and accuracy while providing a natural language tool useful for both manual CLI or automated assistant use. It does not a require network connection, does not provide telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
 
 ## Setup
 
@@ -64,8 +62,8 @@ Usage: fila [OPTIONS] <COMMAND>
 Commands:
   search  Search an indexed codebase using natural language
   index   Build or update the semantic index for a repository
-  report  Repository report: structure, architecture graph, and index statistics
   trace   Trace blast radius / dependencies using natural-language search
+  report  General repository information. Structure, architecture graph, and index statistics
   config  Manage filament configuration (see `docs/FILA-TOML.md`)
   model   List, download, and inspect embedding/reranker models
   help    Print this message or the help of the given subcommand(s)
@@ -117,16 +115,17 @@ Code assisted using:
 - https://hf.co/ggml-org/Qwen4-35B-A3B-GGUF (local)
 - https://hf.co/ggml-org/NVIDIA-Nemotron-3.5-Super-VL-120B-A12B-GGUF (local)
 
-## Gratitude
-
 ## Acknowledgements
 
 - https://github.com/yxanul/demongrep dgrep library
 - https://github.com/DDharm007/brahm grahm library
 - https://github.com/Mirrowel/Anvil/
+
+## Prior Art
+
+- https://github.com/zvec-ai/zvec-grep/
+- https://github.com/colbymchenry/codegraph
 - https://github.com/flupkede/codesearch
 - https://github.com/Ryandonofrio3/osgrep
 - https://github.com/mixedbread-ai/mgrep
 - https://github.com/esanmohammad/Anvil
-- https://github.com/HackerInRed/SimpliCheck
-- https://github.com/colbymchenry/codegraph

@@ -41,11 +41,11 @@ enum Command {
     /// Build or update the semantic index for a repository
     Index(IndexArgs),
 
-    /// Repository report: structure, architecture graph, and index statistics
-    Report(ReportArgs),
-
     /// Trace blast radius / dependencies using natural-language search
     Trace(TraceArgs),
+
+    /// General repository information. Structure, architecture graph, and index statistics
+    Report(ReportArgs),
 
     /// Manage filament configuration (see `docs/FILA-TOML.md`)
     Config(ConfigArgs),
@@ -158,6 +158,37 @@ struct IndexArgs {
 }
 
 #[derive(Args, Debug)]
+struct TraceArgs {
+    /// Path to a specific fila.toml configuration
+    #[arg(long)]
+    config: Option<PathBuf>,
+
+    /// Natural-language query whose hits seed the traversal
+    query: String,
+
+    /// Repository to search and analyze (defaults to the current directory)
+    #[arg(long)]
+    path: Option<PathBuf>,
+
+    /// Output format; json emits exactly one machine-readable document
+    #[arg(short, long, value_enum, default_value = "text")]
+    format: OutputFormat,
+
+    /// Search results used as seeds (default: `search.max_results` from fila.toml, else 10)
+    #[arg(short = 'm', long)]
+    max_results: Option<usize>,
+
+    /// Maximum traversal depth (unbounded by default)
+    #[arg(long)]
+    depth: Option<usize>,
+
+    /// Also seed from detected entry points
+    #[arg(long)]
+    entry_points: bool,
+}
+
+
+#[derive(Args, Debug)]
 struct ReportArgs {
     /// Repository to report on (defaults to the current directory)
     repository: Option<PathBuf>,
@@ -191,35 +222,6 @@ struct ReportArgs {
     no_index: bool,
 }
 
-#[derive(Args, Debug)]
-struct TraceArgs {
-    /// Path to a specific fila.toml configuration
-    #[arg(long)]
-    config: Option<PathBuf>,
-
-    /// Natural-language query whose hits seed the traversal
-    query: String,
-
-    /// Repository to search and analyze (defaults to the current directory)
-    #[arg(long)]
-    path: Option<PathBuf>,
-
-    /// Output format; json emits exactly one machine-readable document
-    #[arg(short, long, value_enum, default_value = "text")]
-    format: OutputFormat,
-
-    /// Search results used as seeds (default: `search.max_results` from fila.toml, else 10)
-    #[arg(short = 'm', long)]
-    max_results: Option<usize>,
-
-    /// Maximum traversal depth (unbounded by default)
-    #[arg(long)]
-    depth: Option<usize>,
-
-    /// Also seed from detected entry points
-    #[arg(long)]
-    entry_points: bool,
-}
 
 #[derive(Args, Debug)]
 struct ConfigArgs {
