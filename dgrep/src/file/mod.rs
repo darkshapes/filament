@@ -142,8 +142,15 @@ impl FileWalker {
 
                     let size = entry.metadata().ok().map(|m| m.len()).unwrap_or(0);
 
+                    // Canonicalize so every caller (index, sync, daemon) keys
+                    // the same file under one spelling. On macOS `/var` is a
+                    // symlink to `/private/var`; without this, a raw walk root
+                    // and a canonicalized one produce two `file_metadata` keys
+                    // for one file and the deletion sweep never matches.
+                    let path = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+
                     let file_info = FileInfo {
-                        path: path.to_path_buf(),
+                        path,
                         language,
                         size,
                     };

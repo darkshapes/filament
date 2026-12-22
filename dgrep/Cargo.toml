@@ -60,6 +60,10 @@ tempfile = { workspace = true }
 pretty_assertions = "1.4"
 serial_test = "3.2"
 
+[[example]]
+name = "sync_stats_diff"
+required-features = ["watch"]
+
 [features]
 default = []
 watch = ["dep:notify", "dep:notify-debouncer-full"]

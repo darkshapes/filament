@@ -6,6 +6,8 @@
 //! search between batches.
 
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use anyhow::{anyhow, Result};
@@ -19,7 +21,14 @@ use crate::vectordb::VectorStore;
 use crate::watch::{FileEvent, FileWatcher};
 
 /// Run the watch daemon over the project at `path` (default: cwd).
-pub async fn run(paths: &Paths, path: Option<PathBuf>) -> Result<()> {
+///
+/// `watching` flips to true once the filesystem watcher is active; callers
+/// that need to know when edits will be observed should poll it.
+pub async fn run_with_signal(
+    paths: &Paths,
+    path: Option<PathBuf>,
+    watching: Arc<AtomicBool>,
+) -> Result<()> {
     let root = path
         .clone()
         .unwrap_or_else(|| PathBuf::from("."))
@@ -60,7 +69,12 @@ pub async fn run(paths: &Paths, path: Option<PathBuf>) -> Result<()> {
     );
 
     println!("\n{}", " Watching for file changes...".dimmed());
-    watch_loop(db_path, root, model_type, paths).await
+    watch_loop(db_path, root, model_type, paths, watching).await
+}
+
+/// Run the watch daemon over the project at `path` (default: cwd).
+pub async fn run(paths: &Paths, path: Option<PathBuf>) -> Result<()> {
+    run_with_signal(paths, path, Arc::new(AtomicBool::new(false))).await
 }
 
 async fn watch_loop(
@@ -68,9 +82,11 @@ async fn watch_loop(
     root: PathBuf,
     model_type: ModelType,
     paths: &Paths,
+    watching: Arc<AtomicBool>,
 ) -> Result<()> {
     let mut watcher = FileWatcher::new(root);
     watcher.start(300)?; // 300ms debounce
+    watching.store(true, Ordering::SeqCst);
 
     loop {
         // Poll for events (non-blocking)
