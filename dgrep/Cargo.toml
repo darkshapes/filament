@@ -36,11 +36,6 @@ walkdir = { workspace = true }
 # Search & Ranking
 tantivy = "0.22"
 
-# Server
-axum = { version = "0.7", optional = true }
-tower = { version = "0.5", optional = true }
-tower-http = { version = "0.6", features = ["cors", "trace"], optional = true }
-
 # Utilities
 rayon = "1.10"
 dashmap = "6.1"
@@ -67,8 +62,7 @@ serial_test = "3.2"
 
 [features]
 default = []
-server = ["dep:axum", "dep:tower", "dep:tower-http", "dep:notify", "dep:notify-debouncer-full"]
-full = ["server"]
+watch = ["dep:notify", "dep:notify-debouncer-full"]
 coreml = ["ort/coreml"]                                                                         # Enable CoreML acceleration (Apple devices)
 cuda = ["ort/cuda"]                                                                             # Enable CUDA GPU acceleration (requires cuDNN)
 tensorrt = ["ort/tensorrt"]                                                                     # Enable TensorRT acceleration (NVIDIA only)

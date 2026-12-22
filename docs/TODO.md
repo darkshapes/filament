@@ -11,7 +11,7 @@ high +
 - https://github.com/protortyp/rerank-mini
 - switch fastembed out for gpu support library (as above) and modern models (fastembed directml is windows only)
 - collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
-- collapse `server`/`watch` and scan options into a command
+- collapse the `watch` feature (daemon) and scan options into a command
 - find way to integrate 'calling' into library
 - agent SKILL.md file instruct `fila` command usage OR consider CLI option
 - parallelization or concurrency or async of `dgrep` and `grahm`
@@ -26,7 +26,7 @@ med
 
 low
 
-1 - wire `serve()`/`FileWatcher` (already kept behind dgrep's `server` feature) into `fila` subcommands; decide feature pass-through vs default, and an idle-shutdown policy (e.g. auto shutdown after 15 min?)
+1 - wire the dgrep `watch` daemon (`daemon::`, `watch::`) into `fila` subcommands; decide feature pass-through vs default, and an idle-shutdown policy (e.g. auto shutdown after 15 min?)
 2 - tree sitter expansion: go, java, c#, php, ruby,swift, kotlin
 3 - color search results, html server highlighting?
 4 - parallelize embedding, `rayon`, thread pool, batching `DGREP_BATCH_SIZE,

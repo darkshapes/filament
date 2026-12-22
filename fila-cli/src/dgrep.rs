@@ -429,7 +429,7 @@ pub async fn search(
             );
         }
     }
-    let (model_type, dimensions) = resolve_index_model(&db_paths[0], req.model)?;
+    let (model_type, _dimensions) = resolve_index_model(&db_paths[0], req.model)?;
     crate::model::ensure_cached(model_type.into(), paths)?;
 
     let total_start = Instant::now();
@@ -444,10 +444,11 @@ pub async fn search(
     for db_path in &db_paths {
         let db_start = Instant::now();
         if req.sync {
-            sync_store(db_path, model_type, paths)?;
+            dgrep::sync::sync(db_path, model_type, paths)?;
         }
 
-        let store = VectorStore::new(db_path, dimensions)?;
+        // Read-only open: search must not take the LMDB write lock.
+        let store = VectorStore::open_readonly(db_path)?;
         let retrieval_limit = if req.vector_only {
             req.max_results
         } else {
@@ -604,55 +605,6 @@ fn apply_path_filter(results: Vec<SearchResult>, filter: Option<&str>) -> Vec<Se
         .into_iter()
         .filter(|r| r.path.trim_start_matches("./").starts_with(filter))
         .collect()
-}
-
-/// Re-embed changed files in an existing store, mirroring `dgrep search --sync`.
-fn sync_store(db_path: &Path, model_type: ModelType, paths: &Paths) -> Result<()> {
-    let project_root = db_path.parent().unwrap_or(Path::new("."));
-
-    let walker = FileWalker::new(project_root.to_path_buf());
-    let (files, _) = walker.walk()?;
-
-    let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
-    let mut chunker = SemanticChunker::new(100, 2000, 10);
-    let mut store = VectorStore::new(db_path, model_type.dimensions())?;
-
-    let mut changes = 0;
-    for file in &files {
-        let (needs_reindex, old_chunk_ids) = store.check_file_needs_reindex(&file.path)?;
-        if !needs_reindex {
-            continue;
-        }
-        changes += 1;
-        if !old_chunk_ids.is_empty() {
-            store.delete_chunks(&old_chunk_ids)?;
-        }
-        let Ok(source) = fs::read_to_string(&file.path) else {
-            continue;
-        };
-        let chunks = chunker.chunk_semantic(file.language, &file.path, &source)?;
-        if chunks.is_empty() {
-            store.update_file_metadata(&file.path, vec![])?;
-            continue;
-        }
-        let embedded = embedding_service.embed_chunks(chunks)?;
-        let chunk_ids = store.insert_chunks_with_ids(embedded)?;
-        store.update_file_metadata(&file.path, chunk_ids)?;
-    }
-
-    for (path, chunk_ids) in store.find_deleted_files()? {
-        changes += 1;
-        if !chunk_ids.is_empty() {
-            store.delete_chunks(&chunk_ids)?;
-        }
-        store.remove_file_metadata(Path::new(&path))?;
-    }
-
-    if changes > 0 {
-        store.build_index()?;
-        tracing::debug!("{changes} file(s) synced into {db_path:?}");
-    }
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------

@@ -1,6 +1,3 @@
-// Allow dead code - this is a library with public APIs for future use
-#![allow(dead_code)]
-
 pub mod chunker;
 pub mod database; // NEW: Add database module
 pub mod embed;
@@ -10,11 +7,11 @@ pub mod index;
 pub mod output;
 pub mod paths;
 pub mod rerank;
-pub mod search;
-#[cfg(feature = "server")]
-pub mod server;
+#[cfg(feature = "watch")]
+pub mod daemon;
+pub mod sync;
 pub mod vectordb;
-#[cfg(feature = "server")]
+#[cfg(feature = "watch")]
 pub mod watch;
 
 // Re-export commonly used types

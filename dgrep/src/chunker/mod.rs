@@ -1,3 +1,6 @@
+// Allow dead code in private chunker submodules - reserved for planned chunking features
+#![allow(dead_code)]
+
 use anyhow::Result;
 use std::path::Path;
 

@@ -1,195 +1,278 @@
-use crate::embed::EmbeddedChunk;
-use crate::info_print;
-use anyhow::{anyhow, Result};
-use arroy::distances::Cosine;
-use arroy::{Database as ArroyDatabase, ItemId, Reader, Writer};
-use heed::byteorder::BigEndian;
-use heed::types::*;
-use heed::{Database, EnvOpenOptions};
-use rand::rngs::StdRng;
-use rand::SeedableRng;
-use serde::{Deserialize, Serialize};
+//! Vector store: arroy (ANN) vectors plus heed (LMDB) metadata.
+//!
+//! Two openers, two handles: [`VectorStore`] is read/write and [`ReadStore`]
+//! is a read-only view whose LMDB environment takes no write transactions.
+//! Write methods exist only on the read/write handle, so misuse is a compile
+//! error. A read-only open requires an already-built index; a missing or
+//! unindexed database is an error, never an empty result.
+
 use std::num::NonZeroUsize;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::SystemTime;
 
-/// Outcome of comparing a file's on-disk state against its stored metadata.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ReindexDecision {
-    /// mtime and size match the stored record; content is assumed unchanged.
-    Unchanged,
-    /// mtime/size differ but the content hash matches (e.g. `touch`); the
-    /// stored mtime/size must be refreshed so later checks take the fast path.
-    TouchOnly,
-    /// Content changed; the carried chunk IDs belong to the old content.
-    Changed { old_chunk_ids: Vec<u32> },
-    /// No stored metadata; a new file.
-    New,
-}
+use anyhow::{anyhow, Result};
+use arroy::distances::Cosine;
+use arroy::{Database as ArroyDatabase, Reader, Writer};
+use heed::byteorder::BigEndian;
+use heed::types::*;
+use heed::{Database, Env, EnvOpenOptions};
+use rand::rngs::StdRng;
+use rand::SeedableRng;
 
-impl ReindexDecision {
-    pub fn needs_reindex(&self) -> bool {
-        !matches!(self, Self::Unchanged | Self::TouchOnly)
-    }
+use crate::embed::EmbeddedChunk;
+use crate::info_print;
+use crate::vectordb::types::{
+    self, get_mtime, ChunkMetadata, DbMetadata, FileMeta, FileStat, ReindexDecision, SearchResult,
+    StoreStats,
+};
 
-    pub fn is_touch_only(&self) -> bool {
-        matches!(self, Self::TouchOnly)
-    }
-
-    pub fn old_chunk_ids(&self) -> Vec<u32> {
-        match self {
-            Self::Changed { old_chunk_ids } => old_chunk_ids.clone(),
-            _ => vec![],
-        }
-    }
-}
-
-/// Current on-disk state of a file, sampled once per check.
-#[derive(Debug, Clone, Copy)]
-pub struct FileStat {
-    pub mtime: u64,
-    pub size: u64,
-}
-
-/// Pure re-index decision; hashing the file is the caller's job and only
-/// happens when this comparison cannot settle the question.
-fn reindex_decision(stored: Option<&FileMeta>, cur: FileStat, cur_hash: &str) -> ReindexDecision {
-    match stored {
-        None => ReindexDecision::New,
-        Some(meta) if meta.mtime == cur.mtime && meta.size == cur.size => {
-            ReindexDecision::Unchanged
-        }
-        Some(meta) if meta.hash == cur_hash => ReindexDecision::TouchOnly,
-        Some(meta) => ReindexDecision::Changed {
-            old_chunk_ids: meta.chunk_ids.clone(),
-        },
-    }
-}
-
-/// Streaming content fingerprint (`fila:file:v1:` domain, BLAKE3 via
-/// `fila-hash`). Never loads the whole file into memory.
-pub fn compute_hash(path: &Path) -> Result<String> {
-    Ok(fila_hash::hash_file("fila:file:v1:", path)?)
-}
-
-/// File modification time as unix seconds.
-fn get_mtime(path: &Path) -> Result<u64> {
-    let mtime = std::fs::metadata(path)?.modified()?;
-    Ok(mtime.duration_since(SystemTime::UNIX_EPOCH)?.as_secs())
-}
-
-/// Schema version of the on-disk store. Bumped to 2 when content hashing
-/// moved from raw SHA-256 to `fila-hash` domain-separated BLAKE3; stores
-/// with a lower version carry incompatible digests and must be re-indexed.
-pub const SCHEMA_VERSION: u32 = 2;
-
-/// Chunk metadata stored in the database
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ChunkMetadata {
-    pub content: String,
-    pub path: String,
-    pub start_line: usize,
-    pub end_line: usize,
-    pub kind: String,
-    pub signature: Option<String>,
-    pub docstring: Option<String>,
-    pub context: Option<String>,
-    pub hash: String,
-    /// Lines of code immediately before this chunk (for context)
-    #[serde(default)]
-    pub context_prev: Option<String>,
-    /// Lines of code immediately after this chunk (for context)
-    #[serde(default)]
-    pub context_next: Option<String>,
-}
-
-/// File metadata for incremental indexing
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FileMeta {
-    /// Content fingerprint (`fila:file:v1:` BLAKE3 digest, see `fila-hash`)
-    pub hash: String,
-    /// File modification time (for quick change detection)
-    pub mtime: u64,
-    /// File size in bytes
-    pub size: u64,
-    /// Number of chunks extracted from this file
-    pub chunk_count: usize,
-    /// Chunk IDs in the vector store (for deletion on update)
-    pub chunk_ids: Vec<u32>,
-}
-
-/// Database metadata for model tracking
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct DbMetadata {
-    /// Model name used for embeddings
-    pub model_name: String,
-    /// Embedding dimensions
-    pub dimensions: usize,
-    /// Last full index timestamp
-    pub last_full_index: Option<u64>,
-    /// Version for format compatibility
-    pub version: u32,
-}
-
-impl DbMetadata {
-    fn current(model_name: &str, dimensions: usize) -> Self {
-        Self {
-            model_name: model_name.to_string(),
-            dimensions,
-            last_full_index: None,
-            version: SCHEMA_VERSION,
-        }
-    }
-
-    /// True when the stored model/dims match what the caller is about to use.
-    pub fn is_current(&self, model_name: &str, dimensions: usize) -> bool {
-        self.model_name == model_name && self.dimensions == dimensions
-    }
-}
-
-impl ChunkMetadata {
-    fn from_embedded_chunk(chunk: &EmbeddedChunk) -> Self {
-        Self {
-            content: chunk.chunk.content.clone(),
-            path: chunk.chunk.path.clone(),
-            start_line: chunk.chunk.start_line,
-            end_line: chunk.chunk.end_line,
-            kind: format!("{:?}", chunk.chunk.kind),
-            signature: chunk.chunk.signature.clone(),
-            docstring: chunk.chunk.docstring.clone(),
-            context: if chunk.chunk.context.is_empty() {
-                None
-            } else {
-                Some(chunk.chunk.context.join(" > "))
-            },
-            hash: chunk.chunk.hash.clone(),
-            context_prev: chunk.chunk.context_prev.clone(),
-            context_next: chunk.chunk.context_next.clone(),
-        }
-    }
-}
-
-/// Vector database using arroy + heed (LMDB)
-///
-/// Single-file database with:
-/// - Vector search via arroy (ANN with random projections)
-/// - Metadata storage via heed (LMDB)
-/// - File metadata for incremental indexing
-/// - ACID transactions
-/// - Memory-mapped for performance
-pub struct VectorStore {
-    env: heed::Env,
+/// Raw LMDB + arroy handle shared by the read and read/write views.
+struct StoreInner {
+    env: Env,
     vectors: ArroyDatabase<Cosine>,
     chunks: Database<U32<BigEndian>, SerdeBincode<ChunkMetadata>>,
     file_metadata: Database<Str, SerdeBincode<FileMeta>>,
     db_metadata: Database<Str, SerdeBincode<DbMetadata>>,
-    next_id: u32,
     dimensions: usize,
+}
+
+type SubDbs = (
+    ArroyDatabase<Cosine>,
+    Database<U32<BigEndian>, SerdeBincode<ChunkMetadata>>,
+    Database<Str, SerdeBincode<FileMeta>>,
+    Database<Str, SerdeBincode<DbMetadata>>,
+);
+
+fn open_sub_dbs(env: &Env) -> Result<SubDbs> {
+    let rtxn = env.read_txn()?;
+    let vectors: ArroyDatabase<Cosine> = env
+        .open_database(&rtxn, Some("vectors"))?
+        .ok_or_else(|| anyhow!("missing 'vectors' sub-database"))?;
+    let chunks: Database<U32<BigEndian>, SerdeBincode<ChunkMetadata>> = env
+        .open_database(&rtxn, Some("chunks"))?
+        .ok_or_else(|| anyhow!("missing 'chunks' sub-database"))?;
+    let file_metadata: Database<Str, SerdeBincode<FileMeta>> = env
+        .open_database(&rtxn, Some("file_metadata"))?
+        .ok_or_else(|| anyhow!("missing 'file_metadata' sub-database"))?;
+    let db_metadata: Database<Str, SerdeBincode<DbMetadata>> = env
+        .open_database(&rtxn, Some("db_metadata"))?
+        .ok_or_else(|| anyhow!("missing 'db_metadata' sub-database"))?;
+    Ok((vectors, chunks, file_metadata, db_metadata))
+}
+
+/// Probe the arroy index; `false` when the database holds no built index.
+fn probe_indexed(env: &Env, vectors: &ArroyDatabase<Cosine>) -> Result<bool> {
+    let rtxn = env.read_txn()?;
+    Ok(Reader::open(&rtxn, 0, *vectors).is_ok())
+}
+
+/// LMDB refuses a second open of an environment whose options differ from the
+/// ones first written into the data file, so both openers must agree on every
+/// option.
+const MAP_SIZE_BYTES: usize = 10 * 1024 * 1024 * 1024;
+const MAX_DBS: u32 = 10;
+
+/// Read-only view of an indexed vector store. No write transactions are
+/// possible; obtain one via [`VectorStore::open_readonly`].
+pub struct ReadStore {
+    inner: StoreInner,
+    indexed: bool,
+}
+
+impl ReadStore {
+    /// Dimensions of the stored embeddings.
+    pub fn dimensions(&self) -> usize {
+        self.inner.dimensions
+    }
+
+    /// Check if the index is built.
+    pub fn is_indexed(&self) -> bool {
+        self.indexed
+    }
+
+    /// Search for similar chunks
+    ///
+    /// # Arguments
+    /// * `query_embedding` - The query vector
+    /// * `limit` - Maximum number of results to return
+    ///
+    /// # Returns
+    /// Vector of search results with metadata and scores
+    pub fn search(&self, query_embedding: &[f32], limit: usize) -> Result<Vec<SearchResult>> {
+        if query_embedding.len() != self.inner.dimensions {
+            return Err(anyhow!(
+                "Query embedding dimension mismatch: expected {}, got {}",
+                self.inner.dimensions,
+                query_embedding.len()
+            ));
+        }
+
+        if !self.indexed {
+            return Err(anyhow!(
+                "Index not built. Call build_index() after inserting chunks."
+            ));
+        }
+
+        let rtxn = self.inner.env.read_txn()?;
+        let reader = Reader::open(&rtxn, 0, self.inner.vectors)?;
+
+        // Perform ANN search with quality boost
+        let mut query = reader.nns(limit);
+
+        // Improve search quality by exploring more candidates
+        if let Some(n_trees) = NonZeroUsize::new(reader.n_trees()) {
+            if let Some(search_k) = NonZeroUsize::new(limit * n_trees.get() * 15) {
+                query.search_k(search_k);
+            }
+        }
+
+        let results = query.by_vector(&rtxn, query_embedding)?;
+
+        // Fetch metadata for each result
+        let mut search_results = Vec::new();
+
+        for (id, distance) in results {
+            if let Some(metadata) = self.inner.chunks.get(&rtxn, &id)? {
+                search_results.push(SearchResult {
+                    id,
+                    content: metadata.content,
+                    path: metadata.path,
+                    start_line: metadata.start_line,
+                    end_line: metadata.end_line,
+                    kind: metadata.kind,
+                    signature: metadata.signature,
+                    docstring: metadata.docstring,
+                    context: metadata.context,
+                    hash: metadata.hash,
+                    distance,
+                    score: 1.0 - distance, // Convert distance to similarity score
+                    context_prev: metadata.context_prev,
+                    context_next: metadata.context_next,
+                });
+            }
+        }
+
+        Ok(search_results)
+    }
+
+    pub fn stats(&self) -> Result<StoreStats> {
+        let rtxn = self.inner.env.read_txn()?;
+
+        let total_chunks = self.inner.chunks.len(&rtxn)?;
+
+        // Count unique files
+        let mut unique_files = std::collections::HashSet::new();
+        for result in self.inner.chunks.iter(&rtxn)? {
+            let (_, metadata) = result?;
+            unique_files.insert(metadata.path.clone());
+        }
+
+        Ok(StoreStats {
+            total_chunks: total_chunks as usize,
+            total_files: unique_files.len(),
+            indexed: self.indexed,
+            dimensions: self.inner.dimensions,
+        })
+    }
+
+    /// Get a chunk by ID
+    pub fn get_chunk(&self, id: u32) -> Result<Option<ChunkMetadata>> {
+        let rtxn = self.inner.env.read_txn()?;
+        Ok(self.inner.chunks.get(&rtxn, &id)?)
+    }
+
+    /// Get a chunk as SearchResult (for hybrid search)
+    pub fn get_chunk_as_result(&self, id: u32) -> Result<Option<SearchResult>> {
+        let rtxn = self.inner.env.read_txn()?;
+        if let Some(meta) = self.inner.chunks.get(&rtxn, &id)? {
+            Ok(Some(SearchResult {
+                id,
+                content: meta.content,
+                path: meta.path,
+                start_line: meta.start_line,
+                end_line: meta.end_line,
+                kind: meta.kind,
+                signature: meta.signature,
+                docstring: meta.docstring,
+                context: meta.context,
+                hash: meta.hash,
+                distance: 0.0,
+                score: 0.0, // Will be set by caller
+                context_prev: meta.context_prev,
+                context_next: meta.context_next,
+            }))
+        } else {
+            Ok(None)
+        }
+    }
+
+    /// Get the database file size in bytes
+    pub fn db_size(&self) -> Result<u64> {
+        let info = self.inner.env.info();
+        Ok(info.map_size as u64)
+    }
+
+    /// Paths of all tracked files, in arbitrary order.
+    pub fn tracked_files(&self) -> Result<Vec<String>> {
+        let rtxn = self.inner.env.read_txn()?;
+        let mut files = Vec::new();
+        for item in self.inner.file_metadata.iter(&rtxn)? {
+            let (path_str, _meta) = item?;
+            files.push(path_str.to_string());
+        }
+        Ok(files)
+    }
+
+    /// Find files that were deleted (exist in metadata but not on disk)
+    pub fn find_deleted_files(&self) -> Result<Vec<(String, Vec<u32>)>> {
+        let rtxn = self.inner.env.read_txn()?;
+        let mut deleted = Vec::new();
+
+        for item in self.inner.file_metadata.iter(&rtxn)? {
+            let (path_str, meta) = item?;
+            let path = std::path::PathBuf::from(path_str);
+            if !path.exists() {
+                deleted.push((path_str.to_string(), meta.chunk_ids.clone()));
+            }
+        }
+
+        Ok(deleted)
+    }
+
+    /// The database metadata exactly as stored, or `None` for a new database.
+    /// Compare with [`DbMetadata::is_current`] to detect model changes.
+    pub fn get_db_metadata(&self) -> Result<Option<DbMetadata>> {
+        let rtxn = self.inner.env.read_txn()?;
+        Ok(self.inner.db_metadata.get(&rtxn, "metadata")?)
+    }
+
+    /// Get file metadata statistics
+    pub fn file_metadata_stats(&self) -> Result<(usize, usize, u64)> {
+        let rtxn = self.inner.env.read_txn()?;
+        let mut total_files = 0;
+        let mut total_chunks = 0;
+        let mut total_size = 0u64;
+
+        for item in self.inner.file_metadata.iter(&rtxn)? {
+            let (_path, meta) = item?;
+            total_files += 1;
+            total_chunks += meta.chunk_count;
+            total_size += meta.size;
+        }
+
+        Ok((total_files, total_chunks, total_size))
+    }
+}
+
+/// Read/write vector store handle.
+pub struct VectorStore {
+    inner: StoreInner,
+    next_id: u32,
     indexed: bool,
 }
 
 impl VectorStore {
-    /// Create or open a vector store
+    /// Create or open a vector store (read/write)
     ///
     /// # Arguments
     /// * `db_path` - Path to the database directory (e.g., ".fila.db")
@@ -209,8 +292,8 @@ impl VectorStore {
         // Open LMDB environment
         let env = unsafe {
             EnvOpenOptions::new()
-                .map_size(10 * 1024 * 1024 * 1024) // 10GB max
-                .max_dbs(10)
+                .map_size(MAP_SIZE_BYTES)
+                .max_dbs(MAX_DBS)
                 .open(db_path)?
         };
 
@@ -241,15 +324,133 @@ impl VectorStore {
         info_print!("✔ Database opened (next_id: {})", next_id);
 
         Ok(Self {
-            env,
-            vectors,
-            chunks,
-            file_metadata,
-            db_metadata,
+            inner: StoreInner {
+                env,
+                vectors,
+                chunks,
+                file_metadata,
+                db_metadata,
+                dimensions,
+            },
             next_id,
-            dimensions,
             indexed,
         })
+    }
+
+    /// Open an existing, indexed store for search only (read-only).
+    ///
+    /// Mirrors [`crate::fts::FtsStore::open_readonly`]'s contract: a missing or
+    /// unindexed database is an error, never an empty result. Takes no LMDB
+    /// write transaction, so it does not contend with other writers.
+    pub fn open_readonly(db_path: &Path) -> Result<ReadStore> {
+        if !db_path.is_dir() {
+            return Err(anyhow!(
+                "Vector database not found at {} (run `fila index` first)",
+                db_path.display()
+            ));
+        }
+
+        // SAFETY: heed requires unsafe for env open; options must match `new`.
+        let env = unsafe {
+            EnvOpenOptions::new()
+                .map_size(MAP_SIZE_BYTES)
+                .max_dbs(MAX_DBS)
+                .open(db_path)?
+        };
+        let (vectors, chunks, file_metadata, db_metadata) = open_sub_dbs(&env)?;
+        if !probe_indexed(&env, &vectors)? {
+            return Err(anyhow!(
+                "Vector index not built at {} (run `fila index` first)",
+                db_path.display()
+            ));
+        }
+        let rtxn = env.read_txn()?;
+        let dimensions = db_metadata
+            .get(&rtxn, "metadata")?
+            .map(|meta| meta.dimensions)
+            .ok_or_else(|| {
+                anyhow!(
+                    "Database at {} has no stored metadata (run `fila index` first)",
+                    db_path.display()
+                )
+            })?;
+        drop(rtxn);
+
+        Ok(ReadStore {
+            inner: StoreInner {
+                env,
+                vectors,
+                chunks,
+                file_metadata,
+                db_metadata,
+                // Read from the stored DbMetadata: search validates query
+                // embeddings against the database's real dimensions.
+                dimensions,
+            },
+            indexed: true,
+        })
+    }
+
+    /// Dimensions of the stored embeddings.
+    pub fn dimensions(&self) -> usize {
+        self.inner.dimensions
+    }
+
+    /// Check if the index is built
+    pub fn is_indexed(&self) -> bool {
+        self.indexed
+    }
+
+    pub fn search(&self, query_embedding: &[f32], limit: usize) -> Result<Vec<SearchResult>> {
+        self.as_read().search(query_embedding, limit)
+    }
+
+    pub fn stats(&self) -> Result<StoreStats> {
+        self.as_read().stats()
+    }
+
+    pub fn get_chunk(&self, id: u32) -> Result<Option<ChunkMetadata>> {
+        self.as_read().get_chunk(id)
+    }
+
+    pub fn get_chunk_as_result(&self, id: u32) -> Result<Option<SearchResult>> {
+        self.as_read().get_chunk_as_result(id)
+    }
+
+    pub fn db_size(&self) -> Result<u64> {
+        self.as_read().db_size()
+    }
+
+    pub fn tracked_files(&self) -> Result<Vec<String>> {
+        self.as_read().tracked_files()
+    }
+
+    pub fn find_deleted_files(&self) -> Result<Vec<(String, Vec<u32>)>> {
+        self.as_read().find_deleted_files()
+    }
+
+    pub fn get_db_metadata(&self) -> Result<Option<DbMetadata>> {
+        self.as_read().get_db_metadata()
+    }
+
+    pub fn file_metadata_stats(&self) -> Result<(usize, usize, u64)> {
+        self.as_read().file_metadata_stats()
+    }
+
+    /// Borrow the read-only view; the write handle keeps the full read API
+    /// without duplicating implementations.
+    pub fn as_read(&self) -> ReadStore {
+        ReadStore {
+            inner: StoreInner {
+                env: self.inner.env.clone(),
+                vectors: self.inner.vectors,
+                chunks: self.inner.chunks,
+                file_metadata: self.inner.file_metadata,
+                db_metadata: self.inner.db_metadata,
+                dimensions: self.inner.dimensions,
+            },
+            indexed: self.indexed,
+        }
     }
 
     /// Insert embedded chunks into the database
@@ -262,17 +463,17 @@ impl VectorStore {
 
         println!("Inserting {} chunks...", chunks.len());
 
-        let mut wtxn = self.env.write_txn()?;
-        let writer = Writer::new(self.vectors, 0, self.dimensions);
+        let mut wtxn = self.inner.env.write_txn()?;
+        let writer = Writer::new(self.inner.vectors, 0, self.inner.dimensions);
 
         for chunk in &chunks {
             let id = self.next_id;
 
             // Check embedding dimensions
-            if chunk.embedding.len() != self.dimensions {
+            if chunk.embedding.len() != self.inner.dimensions {
                 return Err(anyhow!(
                     "Embedding dimension mismatch: expected {}, got {}",
-                    self.dimensions,
+                    self.inner.dimensions,
                     chunk.embedding.len()
                 ));
             }
@@ -282,7 +483,7 @@ impl VectorStore {
 
             // Store metadata
             let metadata = ChunkMetadata::from_embedded_chunk(chunk);
-            self.chunks.put(&mut wtxn, &id, &metadata)?;
+            self.inner.chunks.put(&mut wtxn, &id, &metadata)?;
 
             self.next_id += 1;
         }
@@ -308,8 +509,8 @@ impl VectorStore {
     pub fn build_index(&mut self) -> Result<()> {
         println!(" Building vector index...");
 
-        let mut wtxn = self.env.write_txn()?;
-        let writer = Writer::new(self.vectors, 0, self.dimensions);
+        let mut wtxn = self.inner.env.write_txn()?;
+        let writer = Writer::new(self.inner.vectors, 0, self.inner.dimensions);
 
         let mut rng = StdRng::seed_from_u64(rand::random());
         writer.builder(&mut rng).build(&mut wtxn)?;
@@ -322,92 +523,6 @@ impl VectorStore {
         Ok(())
     }
 
-    /// Search for similar chunks
-    ///
-    /// # Arguments
-    /// * `query_embedding` - The query vector
-    /// * `limit` - Maximum number of results to return
-    ///
-    /// # Returns
-    /// Vector of search results with metadata and scores
-    pub fn search(&self, query_embedding: &[f32], limit: usize) -> Result<Vec<SearchResult>> {
-        if query_embedding.len() != self.dimensions {
-            return Err(anyhow!(
-                "Query embedding dimension mismatch: expected {}, got {}",
-                self.dimensions,
-                query_embedding.len()
-            ));
-        }
-
-        if !self.indexed {
-            return Err(anyhow!(
-                "Index not built. Call build_index() after inserting chunks."
-            ));
-        }
-
-        let rtxn = self.env.read_txn()?;
-        let reader = Reader::open(&rtxn, 0, self.vectors)?;
-
-        // Perform ANN search with quality boost
-        let mut query = reader.nns(limit);
-
-        // Improve search quality by exploring more candidates
-        if let Some(n_trees) = NonZeroUsize::new(reader.n_trees()) {
-            if let Some(search_k) = NonZeroUsize::new(limit * n_trees.get() * 15) {
-                query.search_k(search_k);
-            }
-        }
-
-        let results = query.by_vector(&rtxn, query_embedding)?;
-
-        // Fetch metadata for each result
-        let mut search_results = Vec::new();
-
-        for (id, distance) in results {
-            if let Some(metadata) = self.chunks.get(&rtxn, &id)? {
-                search_results.push(SearchResult {
-                    id,
-                    content: metadata.content,
-                    path: metadata.path,
-                    start_line: metadata.start_line,
-                    end_line: metadata.end_line,
-                    kind: metadata.kind,
-                    signature: metadata.signature,
-                    docstring: metadata.docstring,
-                    context: metadata.context,
-                    hash: metadata.hash,
-                    distance,
-                    score: 1.0 - distance, // Convert distance to similarity score
-                    context_prev: metadata.context_prev,
-                    context_next: metadata.context_next,
-                });
-            }
-        }
-
-        Ok(search_results)
-    }
-
-    /// Get statistics about the vector store
-    pub fn stats(&self) -> Result<StoreStats> {
-        let rtxn = self.env.read_txn()?;
-
-        let total_chunks = self.chunks.len(&rtxn)?;
-
-        // Count unique files
-        let mut unique_files = std::collections::HashSet::new();
-        for result in self.chunks.iter(&rtxn)? {
-            let (_, metadata) = result?;
-            unique_files.insert(metadata.path.clone());
-        }
-
-        Ok(StoreStats {
-            total_chunks: total_chunks as usize,
-            total_files: unique_files.len(),
-            indexed: self.indexed,
-            dimensions: self.dimensions,
-        })
-    }
-
     /// Delete chunks by their IDs
     ///
     /// Returns the number of chunks deleted
@@ -416,8 +531,8 @@ impl VectorStore {
             return Ok(0);
         }
 
-        let mut wtxn = self.env.write_txn()?;
-        let writer = Writer::new(self.vectors, 0, self.dimensions);
+        let mut wtxn = self.inner.env.write_txn()?;
+        let writer = Writer::new(self.inner.vectors, 0, self.inner.dimensions);
 
         let mut deleted = 0;
         for &id in chunk_ids {
@@ -426,7 +541,7 @@ impl VectorStore {
                 deleted += 1;
             }
             // Delete from metadata
-            self.chunks.delete(&mut wtxn, &id)?;
+            self.inner.chunks.delete(&mut wtxn, &id)?;
         }
 
         wtxn.commit()?;
@@ -444,10 +559,10 @@ impl VectorStore {
     /// Returns the IDs of deleted chunks
     pub fn delete_file_chunks(&mut self, file_path: &str) -> Result<Vec<u32>> {
         // First, find all chunk IDs for this file
-        let rtxn = self.env.read_txn()?;
+        let rtxn = self.inner.env.read_txn()?;
         let mut chunk_ids = Vec::new();
 
-        for result in self.chunks.iter(&rtxn)? {
+        for result in self.inner.chunks.iter(&rtxn)? {
             let (id, metadata) = result?;
             if metadata.path == file_path {
                 chunk_ids.push(id);
@@ -474,23 +589,23 @@ impl VectorStore {
         }
 
         let start_id = self.next_id;
-        let mut wtxn = self.env.write_txn()?;
-        let writer = Writer::new(self.vectors, 0, self.dimensions);
+        let mut wtxn = self.inner.env.write_txn()?;
+        let writer = Writer::new(self.inner.vectors, 0, self.inner.dimensions);
 
         for chunk in &chunks {
             let id = self.next_id;
 
-            if chunk.embedding.len() != self.dimensions {
+            if chunk.embedding.len() != self.inner.dimensions {
                 return Err(anyhow!(
                     "Embedding dimension mismatch: expected {}, got {}",
-                    self.dimensions,
+                    self.inner.dimensions,
                     chunk.embedding.len()
                 ));
             }
 
             writer.add_item(&mut wtxn, id, &chunk.embedding)?;
             let metadata = ChunkMetadata::from_embedded_chunk(chunk);
-            self.chunks.put(&mut wtxn, &id, &metadata)?;
+            self.inner.chunks.put(&mut wtxn, &id, &metadata)?;
 
             self.next_id += 1;
         }
@@ -506,13 +621,13 @@ impl VectorStore {
     pub fn clear(&mut self) -> Result<()> {
         println!("  Clearing database...");
 
-        let mut wtxn = self.env.write_txn()?;
+        let mut wtxn = self.inner.env.write_txn()?;
 
         // Clear all databases
-        self.chunks.clear(&mut wtxn)?;
-        self.vectors.clear(&mut wtxn)?;
-        self.file_metadata.clear(&mut wtxn)?;
-        self.db_metadata.clear(&mut wtxn)?;
+        self.inner.chunks.clear(&mut wtxn)?;
+        self.inner.vectors.clear(&mut wtxn)?;
+        self.inner.file_metadata.clear(&mut wtxn)?;
+        self.inner.db_metadata.clear(&mut wtxn)?;
 
         wtxn.commit()?;
 
@@ -522,82 +637,6 @@ impl VectorStore {
         println!("✔ Database cleared");
         Ok(())
     }
-
-    /// Get a chunk by ID
-    pub fn get_chunk(&self, id: u32) -> Result<Option<ChunkMetadata>> {
-        let rtxn = self.env.read_txn()?;
-        Ok(self.chunks.get(&rtxn, &id)?)
-    }
-
-    /// Get a chunk as SearchResult (for hybrid search)
-    pub fn get_chunk_as_result(&self, id: u32) -> Result<Option<SearchResult>> {
-        let rtxn = self.env.read_txn()?;
-        if let Some(meta) = self.chunks.get(&rtxn, &id)? {
-            Ok(Some(SearchResult {
-                id,
-                content: meta.content,
-                path: meta.path,
-                start_line: meta.start_line,
-                end_line: meta.end_line,
-                kind: meta.kind,
-                signature: meta.signature,
-                docstring: meta.docstring,
-                context: meta.context,
-                hash: meta.hash,
-                distance: 0.0,
-                score: 0.0, // Will be set by caller
-                context_prev: meta.context_prev,
-                context_next: meta.context_next,
-            }))
-        } else {
-            Ok(None)
-        }
-    }
-
-    /// Get the database file size in bytes
-    pub fn db_size(&self) -> Result<u64> {
-        let info = self.env.info();
-        Ok(info.map_size as u64)
-    }
-
-    /// Check if the index is built
-    pub fn is_indexed(&self) -> bool {
-        self.indexed
-    }
-}
-
-/// Search result with metadata
-#[derive(Debug, Clone)]
-pub struct SearchResult {
-    pub id: ItemId,
-    pub content: String,
-    pub path: String,
-    pub start_line: usize,
-    pub end_line: usize,
-    pub kind: String,
-    pub signature: Option<String>,
-    pub docstring: Option<String>,
-    pub context: Option<String>,
-    pub hash: String,
-    pub distance: f32,
-    pub score: f32, // 1.0 - distance (higher is better)
-    /// Lines of code immediately before this chunk (for context)
-    pub context_prev: Option<String>,
-    /// Lines of code immediately after this chunk (for context)
-    pub context_next: Option<String>,
-}
-
-/// Statistics about the vector store
-#[derive(Debug, Clone)]
-pub struct StoreStats {
-    pub total_chunks: usize,
-    pub total_files: usize,
-    pub indexed: bool,
-    pub dimensions: usize,
-}
-
-impl VectorStore {
-    // ========== File Metadata Methods for Incremental Indexing ==========
 
     /// Check whether a file needs re-indexing.
     /// Returns: (needs_reindex, existing_chunk_ids_to_delete)
@@ -616,8 +655,8 @@ impl VectorStore {
             size: stat.len(),
         };
 
-        let rtxn = self.env.read_txn()?;
-        let stored = self.file_metadata.get(&rtxn, &path_str)?;
+        let rtxn = self.inner.env.read_txn()?;
+        let stored = self.inner.file_metadata.get(&rtxn, &path_str)?;
         let Some(stored) = stored else {
             drop(rtxn);
             return Ok((true, vec![]));
@@ -626,12 +665,12 @@ impl VectorStore {
         let cur_hash = if stored.mtime == cur.mtime && stored.size == cur.size {
             None
         } else {
-            Some(compute_hash(path)?)
+            Some(types::compute_hash(path)?)
         };
 
         let decision = match cur_hash {
-            None => reindex_decision(Some(&stored), cur, ""),
-            Some(hash) => reindex_decision(Some(&stored), cur, &hash),
+            None => types::reindex_decision(Some(&stored), cur, ""),
+            Some(hash) => types::reindex_decision(Some(&stored), cur, &hash),
         };
         drop(rtxn);
 
@@ -641,8 +680,8 @@ impl VectorStore {
                 let mut meta = stored;
                 meta.mtime = cur.mtime;
                 meta.size = cur.size;
-                let mut wtxn = self.env.write_txn()?;
-                self.file_metadata.put(&mut wtxn, &path_str, &meta)?;
+                let mut wtxn = self.inner.env.write_txn()?;
+                self.inner.file_metadata.put(&mut wtxn, &path_str, &meta)?;
                 wtxn.commit()?;
                 Ok((false, vec![]))
             }
@@ -653,21 +692,10 @@ impl VectorStore {
         }
     }
 
-    /// Paths of all tracked files, in arbitrary order.
-    pub fn tracked_files(&self) -> Result<Vec<String>> {
-        let rtxn = self.env.read_txn()?;
-        let mut files = Vec::new();
-        for item in self.file_metadata.iter(&rtxn)? {
-            let (path_str, _meta) = item?;
-            files.push(path_str.to_string());
-        }
-        Ok(files)
-    }
-
     /// Update metadata for a file after indexing
     pub fn update_file_metadata(&mut self, path: &Path, chunk_ids: Vec<u32>) -> Result<()> {
         let path_str = path.to_string_lossy().to_string();
-        let hash = compute_hash(path)?;
+        let hash = types::compute_hash(path)?;
         let mtime = get_mtime(path)?;
         let size = std::fs::metadata(path)?.len();
 
@@ -679,8 +707,8 @@ impl VectorStore {
             chunk_ids,
         };
 
-        let mut wtxn = self.env.write_txn()?;
-        self.file_metadata.put(&mut wtxn, &path_str, &meta)?;
+        let mut wtxn = self.inner.env.write_txn()?;
+        self.inner.file_metadata.put(&mut wtxn, &path_str, &meta)?;
         wtxn.commit()?;
 
         Ok(())
@@ -691,39 +719,17 @@ impl VectorStore {
     pub fn remove_file_metadata(&mut self, path: &Path) -> Result<Option<Vec<u32>>> {
         let path_str = path.to_string_lossy().to_string();
 
-        let mut wtxn = self.env.write_txn()?;
+        let mut wtxn = self.inner.env.write_txn()?;
         let chunk_ids = self
+            .inner
             .file_metadata
             .get(&wtxn, &path_str)?
             .map(|meta| meta.chunk_ids.clone());
 
-        self.file_metadata.delete(&mut wtxn, &path_str)?;
+        self.inner.file_metadata.delete(&mut wtxn, &path_str)?;
         wtxn.commit()?;
 
         Ok(chunk_ids)
-    }
-
-    /// Find files that were deleted (exist in metadata but not on disk)
-    pub fn find_deleted_files(&self) -> Result<Vec<(String, Vec<u32>)>> {
-        let rtxn = self.env.read_txn()?;
-        let mut deleted = Vec::new();
-
-        for item in self.file_metadata.iter(&rtxn)? {
-            let (path_str, meta) = item?;
-            let path = PathBuf::from(path_str);
-            if !path.exists() {
-                deleted.push((path_str.to_string(), meta.chunk_ids.clone()));
-            }
-        }
-
-        Ok(deleted)
-    }
-
-    /// The database metadata exactly as stored, or `None` for a new database.
-    /// Compare with [`DbMetadata::is_current`] to detect model changes.
-    pub fn get_db_metadata(&self) -> Result<Option<DbMetadata>> {
-        let rtxn = self.env.read_txn()?;
-        Ok(self.db_metadata.get(&rtxn, "metadata")?)
     }
 
     /// Save database metadata
@@ -743,28 +749,11 @@ impl VectorStore {
             );
         }
 
-        let mut wtxn = self.env.write_txn()?;
-        self.db_metadata.put(&mut wtxn, "metadata", &meta)?;
+        let mut wtxn = self.inner.env.write_txn()?;
+        self.inner.db_metadata.put(&mut wtxn, "metadata", &meta)?;
         wtxn.commit()?;
 
         Ok(())
-    }
-
-    /// Get file metadata statistics
-    pub fn file_metadata_stats(&self) -> Result<(usize, usize, u64)> {
-        let rtxn = self.env.read_txn()?;
-        let mut total_files = 0;
-        let mut total_chunks = 0;
-        let mut total_size = 0u64;
-
-        for item in self.file_metadata.iter(&rtxn)? {
-            let (_path, meta) = item?;
-            total_files += 1;
-            total_chunks += meta.chunk_count;
-            total_size += meta.size;
-        }
-
-        Ok((total_files, total_chunks, total_size))
     }
 }
 
@@ -773,6 +762,8 @@ mod tests {
     use super::*;
     use crate::chunker::{Chunk, ChunkKind};
     use crate::embed::EmbeddedChunk;
+    use crate::vectordb::SCHEMA_VERSION;
+    use std::time::SystemTime;
     use tempfile::tempdir;
 
     #[test]
@@ -784,7 +775,7 @@ mod tests {
         assert!(store.is_ok());
 
         let store = store.unwrap();
-        assert_eq!(store.dimensions, 384);
+        assert_eq!(store.dimensions(), 384);
         assert!(!store.is_indexed());
     }
 
@@ -993,7 +984,7 @@ mod tests {
         };
         // Hash is irrelevant on the fast path; empty string proves it is unused.
         assert_eq!(
-            reindex_decision(Some(&stored), cur, ""),
+            types::reindex_decision(Some(&stored), cur, ""),
             ReindexDecision::Unchanged
         );
     }
@@ -1005,7 +996,7 @@ mod tests {
             mtime: 200,
             size: 42,
         };
-        let decision = reindex_decision(Some(&stored), cur, "h");
+        let decision = types::reindex_decision(Some(&stored), cur, "h");
         assert!(decision.is_touch_only());
         assert!(!decision.needs_reindex());
         assert!(decision.old_chunk_ids().is_empty());
@@ -1018,7 +1009,7 @@ mod tests {
             mtime: 200,
             size: 50,
         };
-        let decision = reindex_decision(Some(&stored), cur, "new");
+        let decision = types::reindex_decision(Some(&stored), cur, "new");
         assert_eq!(
             decision,
             ReindexDecision::Changed {
@@ -1034,7 +1025,7 @@ mod tests {
             mtime: 100,
             size: 42,
         };
-        let decision = reindex_decision(None, cur, "h");
+        let decision = types::reindex_decision(None, cur, "h");
         assert_eq!(decision, ReindexDecision::New);
         assert!(decision.needs_reindex());
         assert!(decision.old_chunk_ids().is_empty());
@@ -1219,14 +1210,16 @@ mod tests {
 
         // Simulate a pre-fila-hash database: rewrite the record with an old
         // schema version.
-        let mut wtxn = store.env.write_txn().unwrap();
+        let mut wtxn = store.inner.env.write_txn().unwrap();
         let mut legacy = store
+            .inner
             .db_metadata
             .get(&wtxn, "metadata")
             .unwrap()
             .expect("metadata just written");
         legacy.version = 1;
         store
+            .inner
             .db_metadata
             .put(&mut wtxn, "metadata", &legacy)
             .unwrap();
@@ -1277,7 +1270,7 @@ mod tests {
         std::fs::write(&file, "hello fila-hash").unwrap();
 
         assert_eq!(
-            compute_hash(&file).unwrap(),
+            types::compute_hash(&file).unwrap(),
             fila_hash::hash_file("fila:file:v1:", &file).unwrap()
         );
     }
@@ -1356,9 +1349,9 @@ mod tests {
     /// Assert the stored mtime equals the file's current mtime, proving a
     /// previous check refreshed it (the fast-path condition).
     fn assert_stored_mtime_matches_disk(store: &VectorStore, file: &std::path::Path) {
-        let rtxn = store.env.read_txn().unwrap();
+        let rtxn = store.inner.env.read_txn().unwrap();
         let key = file.to_string_lossy().to_string();
-        let stored = store.file_metadata.get(&rtxn, &key).unwrap();
+        let stored = store.inner.file_metadata.get(&rtxn, &key).unwrap();
         let Some(stored) = stored else {
             panic!("no stored metadata for {:?}", file);
         };
