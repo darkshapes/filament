@@ -120,8 +120,8 @@ struct SearchArgs {
 
     /// Narrow results to files named by a candidate document: `ARCHITECTURE.json`
     /// from `fila report -o DIR -f json`, a bare `{"paths": [...]}`, or `-` for stdin
-    #[arg(short = 'C', long, value_name = "FILE|-")]
-    use_candidates: Option<String>,
+    #[arg(short = 'n', long, value_name = "FILE|-")]
+    narrow: Option<String>,
 
     /// Expand each hit with graph neighbors (callers, callees, siblings) via grahm
     #[arg(short = 'x', long)]
@@ -284,7 +284,7 @@ struct ConfigInitArgs {
 
     /// Fully regenerate an existing `fila.toml` from defaults (without this,
     /// init only completes missing keys and keeps existing values)
-    #[arg(short, long)]
+    #[arg(long)]
     force: bool,
 }
 
@@ -427,7 +427,7 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     set_offline_flag();
     // Read the candidate document before the index is touched: a bad document or an
     // unreadable file should fail before any model work starts.
-    let candidates = match args.use_candidates.as_deref() {
+    let candidates = match args.narrow.as_deref() {
         None => None,
         Some(target) => Some(fila_cli::candidates::CandidateSet::load(target)?),
     };

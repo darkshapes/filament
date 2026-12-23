@@ -1,5 +1,5 @@
 //! Stage 2 pipe seam: narrow a search to graph-relevant files
-//! (`search --use-candidates`).
+//! (`search --narrow`).
 //!
 //! Two accepted documents: a `fila report -o DIR -f json` architecture artifact
 //! (`ARCHITECTURE.json`, whose `schema_version` is pinned by
@@ -29,7 +29,7 @@ fn read_stdin() -> Result<Vec<u8>> {
     io::stdin().read_to_end(&mut raw)?;
     if raw.iter().all(u8::is_ascii_whitespace) {
         return Err(anyhow!(
-            "search --use-candidates - requires a candidate document on stdin; got empty input"
+            "search --narrow - requires a candidate document on stdin; got empty input"
         ));
     }
     Ok(raw)
@@ -71,7 +71,7 @@ fn from_architecture(doc: &Value) -> Result<Vec<String>> {
     if version != grahm::architecture::ARCHITECTURE_SCHEMA_VERSION {
         return Err(anyhow!(
             "schema_version mismatch: candidate document is v{version}, this `fila search \
-             --use-candidates` consumes v{} — re-run `fila report` with this same `fila` build",
+             --narrow` consumes v{} — re-run `fila report` with this same `fila` build",
             grahm::architecture::ARCHITECTURE_SCHEMA_VERSION
         ));
     }

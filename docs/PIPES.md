@@ -19,7 +19,7 @@ The full chain narrows retrieval to graph-relevant files, then reports blast rad
 
 ```sh
 fila report -o .fila -f json
-fila search "auth middleware" -C .fila/ARCHITECTURE.json -m 10 -f json -q \
+fila search "auth middleware" -n .fila/ARCHITECTURE.json -m 10 -f json -q \
   | fila trace --attached -d 2 -f json -q \
   | jq -c '{impacted: [.impacted[].name]}'
 ```
@@ -32,7 +32,7 @@ fila search "auth middleware" -f json -q | fila trace --attached -f json -q
 
 # candidate document from stdin
 jq -c '{paths: ["src/auth", "src/middleware"]}' \
-  | fila search "token validation" -C - -f json -q
+  | fila search "token validation" -n - -f json -q
 ```
 
 ## JSON Shapes and Schema Versions
@@ -50,7 +50,7 @@ Consumed by `trace --attached` and by `jq`. Schema version `1` (integer).
 | `query`              | string | The query that produced the results                             |
 | `results`            | array  | Hits, sorted by score descending                                |
 | `timing`             | object | Present only with `--scores`; otherwise `null`                  |
-| `candidates_applied` | bool   | Present only with `-C`; `false` means the search ran unfiltered |
+| `candidates_applied` | bool   | Present only with `-n`; `false` means the search ran unfiltered |
 
 Each `results[]` entry: `path`, `start_line`, `end_line`, `kind`, `content`,
 `score`, plus `signature`, `context_prev`, `context_next` when the index carries
@@ -59,12 +59,12 @@ requires `query`, `results` (non-empty), and `schema_version`; the rest is ignor
 
 ### `ARCHITECTURE.json` (from `report -o DIR -f json`)
 
-Consumed by `search --use-candidates`. Schema version `"3.0"` (string). The
+Consumed by `search --narrow`. Schema version `"3.0"` (string). The
 allowlist is drawn from `hotspots[].file_path`, `entry_points[].file_path`,
 `api_routes[].file_path`, and `layers[].directory_paths` (directory prefixes). An
 empty allowlist is an error, not a silent pass-through.
 
-### `search --use-candidates` also accepts bare path lists
+### `search --narrow` also accepts bare path lists
 
 ```json
 { "paths": ["src/auth", "src/main.rs"] }
@@ -104,12 +104,12 @@ fila search "<query>" -f json -q
   in a `truncated: {content, results}` key only when something actually was; an
   unbounded or already-fitting document is byte-identical to the plain one.
 - `-b` and `-j` are hard errors in text format.
-- `-C` preflights the allowlist against the index: zero overlap means the search
+- `-n` preflights the allowlist against the index: zero overlap means the search
   runs unfiltered and the document says so (`candidates_applied: false`) rather
   than failing or silently narrowing.
 
 Flag convention: single-letter shorts are hot-path tuning (`-m`, `-q`, `-b`,
-`-j`, `-C`, `-a`); structural options stay spelled out (`--use-candidates`,
+`-j`, `-n`, `-a`); structural options stay spelled out (`--narrow`,
 `--attached`, `--max-bytes`). Model overrides use `-e` / `--embedder`
 (`-c` means `--content` on `search`).
 
@@ -133,7 +133,7 @@ fila trace --attached -f json -q \
 # candidate allowlist from hotspots, piped straight into search
 fila report -o .fila -f json -q
 jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
-  | fila search "auth" -C - -f json -q
+  | fila search "auth" -n - -f json -q
 ```
 
 ## Schema Compatibility
@@ -143,7 +143,7 @@ jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
 | Producer                  | Consumer                 | Version      |
 | ------------------------- | ------------------------ | ------------ |
 | `search -f json`          | `trace --attached`       | `1` (int)    |
-| `report -o DIR`           | `search --use-candidates` | `"3.0"` (str) |
+| `report -o DIR`           | `search --narrow` | `"3.0"` (str) |
 
 A mismatch is a clear error naming the producer version and the consumer version;
 the fix is to re-run the producer with the same `fila` build.

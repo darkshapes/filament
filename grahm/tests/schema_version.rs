@@ -1,6 +1,6 @@
 //! Pins the `ARCHITECTURE.json` schema version: the constant in
 //! `grahm::architecture::ARCHITECTURE_SCHEMA_VERSION` and the version stamped on
-//! every generated document must agree, so `fila search --use-candidates` can
+//! every generated document must agree, so `fila search --narrow` can
 //! trust the check instead of reading a decorative string.
 //!
 //! Hermetic: no repository scan, the report is built in memory.

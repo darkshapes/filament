@@ -355,7 +355,7 @@ pub struct SearchRequest {
     pub rrf_k: f32,
     pub rerank: bool,
     pub rerank_top: usize,
-    /// Post-retrieval, pre-rerank allowlist (`--use-candidates`).
+    /// Post-retrieval, pre-rerank allowlist (`--narrow`).
     pub candidates: Option<CandidateSet>,
 }
 

@@ -13,7 +13,7 @@ use crate::symbols::{Symbol, SymbolIndex, SymbolSummary};
 
 /// Pins the `ArchitectureReport` document shape: bump it alongside any key-set
 /// change here. `tests/schema_version.rs` enforces that the constant and the
-/// serialized document agree, and consumers (e.g. `fila search --use-candidates`)
+/// serialized document agree, and consumers (e.g. `fila search --narrow`)
 /// hard-fail on a mismatch instead of guessing.
 pub const ARCHITECTURE_SCHEMA_VERSION: &str = "3.0";
 
