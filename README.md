@@ -17,7 +17,7 @@ Automated assistants can use the `fila` [SKILL.md](filament/SKILL.md) to install
 
 ```sh
 mkdir -p ~/.agents/skills/filament  # global installation
-curl -fsSL https://github.com/darkshapes/filament/blob/60d9ad417b54b360b77276cc98df25fcd6912d40/filament/SKILL.md -o .agents/skills/filament/SKILL.md
+curl -fsSL https://raw.githubusercontent.com/darkshapes/filament/refs/heads/main/filament/SKILL.md -o ~/.agents/skills/filament/SKILL.md
 ```
 
 If `git clone filament` has been run:

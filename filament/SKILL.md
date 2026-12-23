@@ -1,6 +1,6 @@
 ---
 name: filament
-description: How to use the `fila` command to search, index, and trace a codebase
+description: Use the`fila` command to search, index, and trace a codebase
 ---
 
 # filament
