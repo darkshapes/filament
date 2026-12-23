@@ -9,6 +9,7 @@
 //! that single error path.
 
 pub mod attached;
+pub mod budget;
 pub mod candidates;
 pub mod grahm;
 pub mod config;

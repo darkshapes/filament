@@ -1,29 +1,21 @@
-### TODO
+---
+language:
+  - en
+library_name: filament
+license_name: MPL-2.0 + Commons Clause 1.0
+description: Kanban issue and todo list
+---
+
+# TODO
 
 > [!IMPORTANT]
 >
 > Through 2026 it is safe to assume current usage of this software is zero. Resultingly, breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
 
-high ~
+## High Priority
 
+- chain search commands into each other
 - recursive bench/eval improvement loop
-
-high +
-
-- https://github.com/rustic-ai/uni-xervo/
-- https://github.com/protortyp/rerank-mini
-- https://github.com/beir-cellar/beir
-- https://github.com/facebookresearch/faiss
-- https://github.com/lightonai/fastkmeans-rs
-
-research
-
-- https://github.com/homevision/rs-scout
-- https://github.com/joe32140/fast-plaid/
-- https://github.com/torunf/CodeSearch
-- https://github.com/pykeio/ort
-- https://github.com/EthicalML/awesome-production-machine-learning
-
 - switch fastembed out for gpu support library (as above) and modern models (fastembed directml is windows only)
 - collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
 - collapse the `watch` feature (daemon) and scan options into a command
@@ -31,7 +23,19 @@ research
 - agent SKILL.md file instruct `fila` command usage OR consider CLI option
 - parallelization or concurrency or async of `dgrep` and `grahm`
 
-med
+- potential dependencies and inspirations:
+- https://github.com/rustic-ai/uni-xervo/
+- https://github.com/protortyp/rerank-mini
+- https://github.com/beir-cellar/beir
+- https://github.com/facebookresearch/faiss
+- https://github.com/lightonai/fastkmeans-rs
+- https://github.com/homevision/rs-scout
+- https://github.com/joe32140/fast-plaid/
+- https://github.com/torunf/CodeSearch
+- https://github.com/pykeio/ort
+- https://github.com/EthicalML/awesome-production-machine-learning
+
+## Medium Priority
 
 - line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
 - dgrep's `output::set_quiet` is global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it. review this
@@ -39,7 +43,7 @@ med
   field came from. `fila report` keeps the layers separate within one document. mind the drift
 - review anvil methodology for optimization ideas
 
-low
+## Low Priority
 
 1 - wire the dgrep `watch` daemon (`daemon::`, `watch::`) into `fila` subcommands; decide feature pass-through vs default, and an idle-shutdown policy (e.g. auto shutdown after 15 min?)
 2 - tree sitter expansion: go, java, c#, php, ruby,swift, kotlin
@@ -47,7 +51,7 @@ low
 4 - parallelize embedding, `rayon`, thread pool, batching `DGREP_BATCH_SIZE,
 5 - database self maintenance, vector re-indexing, drop orphan chunks
 
-done
+## Completed
 
 - ~~grahm binary and dgrep binary should not publish alongside `fila`~~
 - ~~consolidate all file fingerprint hash to BLAKE3 standard used in `grahm` through new `fila-hash` crate~~

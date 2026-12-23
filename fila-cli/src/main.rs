@@ -89,6 +89,15 @@ struct SearchArgs {
     #[arg(short = 'l', long)]
     locate: bool,
 
+    /// Emit only result metadata: path, line range, kind, score (JSON format)
+    #[arg(short = 'j', long)]
+    json_metadata: bool,
+
+    /// Bound the emitted JSON document to N bytes (truncate content first,
+    /// then drop trailing results; JSON format only)
+    #[arg(short = 'b', long, value_name = "N")]
+    max_bytes: Option<usize>,
+
     /// Use vector-only search (disable hybrid FTS; default: `search.vector_only`)
     #[arg(short = 'o', long)]
     vector_only: bool,
@@ -405,6 +414,14 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
         .path
         .clone()
         .unwrap_or_else(|| std::path::PathBuf::from("."));
+    if args.format != OutputFormat::Json {
+        if args.json_metadata {
+            anyhow::bail!("--json-metadata applies to `--format json` only");
+        }
+        if args.max_bytes.is_some() {
+            anyhow::bail!("--max-bytes applies to `--format json` only");
+        }
+    }
     let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
     let effective = resolution::resolve_search(&cfg);
     set_offline_flag();
@@ -439,7 +456,16 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
         }
     } else {
         match args.format {
-            OutputFormat::Json => render::search_json(&products),
+            OutputFormat::Json => {
+                let mut doc = render::search_json_value(&products);
+                if args.json_metadata {
+                    fila_cli::budget::keep_metadata_only(&mut doc);
+                }
+                if let Some(max) = args.max_bytes {
+                    fila_cli::budget::apply(&mut doc, max);
+                }
+                render::write_json(&doc)
+            }
             OutputFormat::Text => {
                 render::search_text(&products, args.content, args.locate, args.scores)
             }

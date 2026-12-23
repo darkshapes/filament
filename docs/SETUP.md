@@ -1,0 +1,63 @@
+---
+language:
+  - en
+library_name: filament
+license_name: MPL-2.0 + Commons Clause 1.0
+description: Setup instructions
+compatibility:
+  - macos
+  - linux
+---
+
+# Setup
+
+`filament` supports MacOS and Linux. Windows users should use Windows Subsystem for Linux.
+
+Install prerequisites:
+
+```sh
+# (Ubuntu/Debian)
+sudo apt-get update
+sudo apt-get install -y build-essential protobuf-compiler libssl-dev pkg-config rustup
+
+# (Fedora/RHEL)
+sudo dnf install -y gcc protobuf-compiler openssl-devel pkg-config rustup
+# MacOS
+brew install protobuf openssl pkgconf rustup
+```
+
+Build from source:
+
+```sh
+git clone https://github.com/darkshapes/filament
+cd filament
+cargo build --release
+```
+
+`fila` standalone app will be in `/target/release` folder
+
+Download the embedding model (~24MB):
+
+```sh
+fila model download minilm-l6-q   # or any model from `fila model list`
+```
+
+Optionally, download the reranking model (~150MB):
+
+```sh
+fila model download reranker-jina-turbo # default
+```
+
+**Only the `fila model download` command connects online.** Commands will fail if models are not downloaded.
+
+Though its faster and more reliable to use `fila model`, the model repositories can also be found here:
+
+- [Xenova/all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2)
+- [jinaai/jina-reranker-v1-turbo-en](https://huggingface.co/jinaai/jina-reranker-v1-turbo-en)
+
+> [!NOTE]
+> Repositories scanned by `filament` should gitignore `.fila.db` files and, optionally, commit a `.filaignore` with extra exclusion patterns.
+
+See [CONFIG.md#Storage Defaults](CONFIG.md#Storage%20Defaults) for expected model location
+
+More information at [CONFIG.md](CONFIG.md) and [FILA-TOML.md](FILA-TOML.md)

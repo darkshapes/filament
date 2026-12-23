@@ -4,57 +4,20 @@
   <img alt="An elegant, recursive filigree" src="https://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila_red_dark_clear.png" width="50%">
 </picture></div>
 
-**`filament`** makes code easier to search. Quickly reveal dependencies and find relevant code directly from the command line. For autonomous work, eliminate wasteful `grep`/`read`/`sed` probing. By building a hybrid graph and semantic vector store of a codebase, `filament` improves overall retrieval efficiency, performance and accuracy while providing a natural language tool useful for both manual and automated CLI use. It does not a require network connection, does not report telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
+**`filament`** makes code easier to search. Quickly reveal dependencies and find relevant symbols directly from the command line. Leave autonomous `grep`/`read`/`sed` probing behind. By building a hybrid graph and semantic vector store of a codebase, `filament` provides a tool driven by natural language that handles retrieval efficiency, performance and accuracy in a format suitable for manual and automated use. It does not a require network connection, does not report telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
+
+More project rationale and details [WHY.md](docs/WHY.md)
 
 ## Setup
 
-Install prerequisites:
+![Linux](https://darkshapes.org/img/linux.svg)<sup> shell</sup>
+![MacOS](https://darkshapes.org/img/macos.svg)<sup> Terminal</sup>
 
-```sh
-# (Ubuntu/Debian)
-sudo apt-get update
-sudo apt-get install -y build-essential protobuf-compiler libssl-dev pkg-config rustup
-
-# (Fedora/RHEL)
-sudo dnf install -y gcc protobuf-compiler openssl-devel pkg-config rustup
-# MacOS
-brew install protobuf openssl pkgconf rustup
-```
-
-Build from source:
-
-```sh
-git clone https://github.com/darkshapes/filament
-cd filament
-cargo build --release
-```
-
-`fila` standalone app will be in `/target/release` folder
-
-Download the embedding model (~24MB):
-
-```sh
-fila model download minilm-l6-q   # or any model from `fila model list`
-```
-
-Optionally, download the reranking model (~150MB):
-
-```sh
-fila model download reranker-jina-turbo # default
-```
-
-**Only the `fila model download` command connects online.** Commands will fail if models are not downloaded.
-
-Though its faster and more reliable to use `fila model`, the model repositories can also be found here:
-
-- [Xenova/all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2)
-- [jinaai/jina-reranker-v1-turbo-en](https://huggingface.co/jinaai/jina-reranker-v1-turbo-en)
-
-See [Storage](README.md#storage) for expected location
+See [SETUP.md](docs/SETUP.md)
 
 ## Usage
 
-```sh
+```zsh
 filament ultralight code analysis
 
 Usage: fila [OPTIONS] <COMMAND>
@@ -75,9 +38,6 @@ Options:
   -V, --version  Print version
 ```
 
-> [!NOTE]
-> Repositories should gitignore `.fila.db` files and, optionally, commit a `.filaignore` with extra exclusion patterns.
-
 ## Components
 
 File structure:
@@ -86,7 +46,7 @@ File structure:
 filament/
 ├── dgrep/        # Vector search and embedding database library. Distilled from `yxanul/demongrep`
 ├── docs/         # Specific configuration details and settings descriptions
-├── fila-cli/     # `fila` terminal command line interface
+├── fila-cli/     # `fila` command line interface
 ├── fila-hash/    # Domain-separated BLAKE3 hash fingerprinting
 ├── fila-syntax/  # Tree-sitter, grammars, AST parsing, tree helpers
 ├── grahm/        # Graphing and repo analysis library. Distilled from `DDharm007/brahm`
@@ -102,13 +62,11 @@ External dependencies:
 - `arroy` approximate nearest neighbor search
 - `LMDB` for ACID transactions and persistence
 
-## Configuration
-
-See [CONFIG.md](docs/CONFIG.md) and [FILA-TOML.md](docs/FILA-TOML.md)
-
 ## Development
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) and [TODO.md](/docs/TODO.md)
+
+## Assistance Disclosure
 
 Code assisted using:
 

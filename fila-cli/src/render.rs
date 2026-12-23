@@ -767,7 +767,7 @@ pub fn trace_json(products: &TraceProducts) -> Result<()> {
 }
 
 /// Write one JSON document as a single line on stdout.
-fn write_json(value: &Value) -> Result<()> {
+pub fn write_json(value: &Value) -> Result<()> {
     let mut stdout = io::stdout().lock();
     writeln!(stdout, "{value}")?;
     Ok(())

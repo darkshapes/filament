@@ -16,15 +16,38 @@ description: Justification for the software's existence
 
 All solutions are a trade-off.
 
+## Design Approach
+
+`filament` is a read-only code analysis tool, a hybrid of ast parsing, vector search, m25, graphing, and machine learning. The project is named after [_galaxy filaments_](https://en.wikipedia.org/wiki/Galaxy_filament), the thread shapes of superclustered galaxies spanning the known universe.
+
+The "Plasma" logo represents the [_filament_](https://en.wikipedia.org/wiki/Incandescent_light_bulb) concept of a thin heated element central to lightbulbs,
+the phenomeon known as a [_solar filament_](https://en.wikipedia.org/wiki/Solar_prominence), the [_thermoplastics_](https://en.wikipedia.org/wiki/3D_printing_filament) used for 3d printing,
+and other similar representations of filament. The form also suggests the computational ideas of recursion, repetition, and heirarchial structures.
+
+As such, core philosophy is externalized. Explicitly:
+
+```text
+- thinness      : minimalism, focused objectives, trim unnecessary features
+- resilience    : work extremely fast and repeatably (heat as the source/by-product of activity)
+- immensity     : chart and search extraordinarily large code bases, or multiple repositories
+- eternality    : few dependencies, offline operation, no provider or harness plugin allegiances
+```
+
 ## Prior Art Comparison
 
-| name       | language   | difference                           | url                                       |
-| ---------- | ---------- | ------------------------------------ | ----------------------------------------- |
-|            |            |                                      | https://github.com/zvec-ai/zvec-grep/     |
-| codesearch | rust       | just vector search, larger models    | https://github.com/flupkede/codesearch    |
-| demongrep  | rust       | just vector search, mcp              | https://github.com/yxanul/demongrep       |
-| anvil      | typescript | mostly reprompts to external llms    | https://github.com/Mirrowel/Anvil/        |
-| anvil      | typescript | limited chunking                     | https://github.com/esanmohammad/Anvil/    |
-| osgrep     | typescript | just vector search                   | https://github.com/Ryandonofrio3/osgrep   |
-| mgrep      | typescript | just vector search, locked into mxai | https://github.com/mixedbread-ai/mgrep    |
-| codegraph  | typescript | just graphing                        | https://github.com/colbymchenry/codegraph |
+A chart of differences between code analysis tools (and an attempt at non-judgemental impartiality)
+
+| Name       | Language   | Pattern | Vector | Graph | MCP | Plugins | Notes                            | URL                                       |
+| ---------- | ---------- | ------- | ------ | ----- | --- | ------- | -------------------------------- | ----------------------------------------- |
+| filament   | rust       | ✓       | ✓      | ✓     |     |         | this package                     | https://github.com/darkshapes/filament    |
+| zg         | rust       | ✓       | ✓      | ✓     | ✓   | ✓       | strong competitor, other goals   | https://github.com/zvec-ai/zvec-grep/     |
+| ast-grep   | rust       | ✓       |        |       | ✓   | ✓       | for rewriting code               | https://github.com/ast-grep/ast-grep      |
+| codesearch | rust       | ✓       | ✓      |       | ✓   | ✓       | larger ML models                 | https://github.com/flupkede/codesearch    |
+| demongrep  | rust       | ✓       | ✓      |       | ✓   | ✓       | ancestor of `filament`'s `dgrep` | https://github.com/yxanul/demongrep       |
+| anvil      | typescript | ✓       | ✓      | ✓     | ✓   | ✓       | hard-coded prompts               | https://github.com/Mirrowel/Anvil/        |
+| anvil      | typescript | ✓       | ✓      | ✓     | ✓   | ✓       | dashboard, pipeline              | https://github.com/esanmohammad/Anvil/    |
+| osgrep     | typescript | ✓       | ✓      |       | ✓   | ✓       | vendor unlocked                  | https://github.com/Ryandonofrio3/osgrep   |
+| mgrep      | typescript | ✓       | ✓      |       | ✓   | ✓       | vendor locked                    | https://github.com/mixedbread-ai/mgrep    |
+| codegraph  | typescript |         |        | ✓     | ✓   | ✓       |                                  | https://github.com/colbymchenry/codegraph |
+
+https://github.com/abhigyanpatwari/GitNexus
