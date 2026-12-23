@@ -1,11 +1,3 @@
----
-language:
-  - en
-library_name: filament
-license_name: MPL-2.0 + Commons Clause 1.0
-description: filament: local-first semantic code search and graph analysis from the command line
----
-
 <div align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila_red_dark_clear.png">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila_red_light_clear.png">
@@ -25,7 +17,7 @@ Automated assistants can use the `fila` [SKILL.md](filament/SKILL.md) to install
 
 ```sh
 mkdir -p ~/.agents/skills/filament  # global installation
-curl -fsSL https://<RAW_PERMALINK_PLACEHOLDER> -o .agents/skills/filament/SKILL.md
+curl -fsSL https://github.com/darkshapes/filament/blob/60d9ad417b54b360b77276cc98df25fcd6912d40/filament/SKILL.md -o .agents/skills/filament/SKILL.md
 ```
 
 If `git clone filament` has been run:
