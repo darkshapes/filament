@@ -86,7 +86,7 @@ pub fn dispatch_reports(
     Ok(())
 }
 
-/// Dispatches Stage 02 architectural intelligence report generation (`GRAHM_ARCHITECTURE.*`,
+/// Dispatches Stage 02 architectural intelligence report generation (`ARCHITECTURE.*`,
 /// `GRAHM_DEPENDENCY_GRAPH.json`, and `GRAHM_SYMBOL_INDEX.json`).
 pub fn dispatch_architecture_reports(
     bundle: &ArchitectureAnalysisBundle,
@@ -105,7 +105,7 @@ pub fn dispatch_architecture_reports(
             write_stage02_json_artifacts(bundle, &out_dir)?;
         }
         OutputFormat::Markdown => {
-            let md_path = out_dir.join("GRAHM_ARCHITECTURE.md");
+            let md_path = out_dir.join("ARCHITECTURE.md");
             architecture_md::generate_architecture_markdown(&bundle.report, Some(&md_path))?;
             info!("Architecture Markdown written to: {}", md_path.display());
             println!("Architecture Markdown generated: {}", md_path.display());
@@ -114,7 +114,7 @@ pub fn dispatch_architecture_reports(
             terminal::print_architecture_report(&bundle.report);
             write_stage02_json_artifacts(bundle, &out_dir)?;
 
-            let md_path = out_dir.join("GRAHM_ARCHITECTURE.md");
+            let md_path = out_dir.join("ARCHITECTURE.md");
             architecture_md::generate_architecture_markdown(&bundle.report, Some(&md_path))?;
             println!("Architecture Markdown generated: {}", md_path.display());
         }
@@ -124,7 +124,7 @@ pub fn dispatch_architecture_reports(
 }
 
 fn write_stage02_json_artifacts(bundle: &ArchitectureAnalysisBundle, out_dir: &Path) -> Result<()> {
-    let arch_path = out_dir.join("GRAHM_ARCHITECTURE.json");
+    let arch_path = out_dir.join("ARCHITECTURE.json");
     architecture_json::generate_architecture_json(&bundle.report, Some(&arch_path))?;
     println!("Architecture JSON generated: {}", arch_path.display());
 

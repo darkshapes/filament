@@ -171,8 +171,8 @@ fn test_03_secret_protection_stage02() {
     dispatch_architecture_reports(&bundle, OutputFormat::All, Some(out_dir.path())).unwrap();
 
     for artifact in [
-        "GRAHM_ARCHITECTURE.json",
-        "GRAHM_ARCHITECTURE.md",
+        "ARCHITECTURE.json",
+        "ARCHITECTURE.md",
         "GRAHM_DEPENDENCY_GRAPH.json",
         "GRAHM_SYMBOL_INDEX.json",
     ] {

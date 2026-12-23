@@ -11,10 +11,16 @@ use crate::parser::ParsedSource;
 use crate::structure::types::{ApiRoute, DataModel, EntryPoint};
 use crate::symbols::{Symbol, SymbolIndex, SymbolSummary};
 
-/// Top-level machine-readable architectural report (`GRAHM_ARCHITECTURE.json`).
+/// Pins the `ArchitectureReport` document shape: bump it alongside any key-set
+/// change here. `tests/schema_version.rs` enforces that the constant and the
+/// serialized document agree, and consumers (e.g. `fila search --use-candidates`)
+/// hard-fail on a mismatch instead of guessing.
+pub const ARCHITECTURE_SCHEMA_VERSION: &str = "3.0";
+
+/// Top-level machine-readable architectural report (`ARCHITECTURE.json`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ArchitectureReport {
-    /// Report schema version.
+    /// Document schema version; see [`ARCHITECTURE_SCHEMA_VERSION`].
     pub schema_version: String,
     /// GRAHM engine version.
     pub grahm_version: String,

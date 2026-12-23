@@ -229,7 +229,7 @@ impl ArchitectureEngine {
         let duration_ms = start_instant.elapsed().as_millis();
 
         let report = ArchitectureReport {
-            schema_version: "2.0".to_string(),
+            schema_version: crate::architecture::ARCHITECTURE_SCHEMA_VERSION.to_string(),
             grahm_version: env!("CARGO_PKG_VERSION").to_string(),
             generated_at: Utc::now(),
             analysis_duration_ms: duration_ms,

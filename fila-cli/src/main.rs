@@ -109,6 +109,11 @@ struct SearchArgs {
     #[arg(long)]
     filter_path: Option<String>,
 
+    /// Narrow results to files named by a candidate document: `ARCHITECTURE.json`
+    /// from `fila report -o DIR -f json`, a bare `{"paths": [...]}`, or `-` for stdin
+    #[arg(short = 'C', long, value_name = "FILE|-")]
+    use_candidates: Option<String>,
+
     /// Expand each hit with graph neighbors (callers, callees, siblings) via grahm
     #[arg(short = 'x', long)]
     expand: bool,
@@ -209,8 +214,8 @@ struct ReportArgs {
 
 #[derive(Args, Debug)]
 struct TraceArgs {
-    /// Natural-language query whose hits seed the traversal
-    query: String,
+    /// Natural-language query whose hits seed the traversal (required unless `--attached`)
+    query: Option<String>,
 
     /// Search results used as seeds (default: `search.max_results` from fila.toml, else 10)
     #[arg(short = 'm', long)]
@@ -223,6 +228,10 @@ struct TraceArgs {
     /// Also seed from detected entry points
     #[arg(short = 's', long)]
     seed_entry: bool,
+
+    /// Take seeds from a `fila search -f json` document on stdin instead of running a search
+    #[arg(short = 'a', long, conflicts_with = "query")]
+    attached: bool,
 
     // --- common flags ---
     /// Repository to search and analyze (defaults to the current directory)
@@ -399,11 +408,18 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
     let effective = resolution::resolve_search(&cfg);
     set_offline_flag();
+    // Read the candidate document before the index is touched: a bad document or an
+    // unreadable file should fail before any model work starts.
+    let candidates = match args.use_candidates.as_deref() {
+        None => None,
+        Some(target) => Some(fila_cli::candidates::CandidateSet::load(target)?),
+    };
     let mut req = SearchRequest {
         query: args.query.clone(),
         sync: args.update,
         path: args.path.clone(),
         filter_path: args.filter_path.clone(),
+        candidates,
         ..SearchRequest::new("")
     };
     req.max_results = args.max_results.unwrap_or(effective.max_results);
@@ -464,17 +480,27 @@ async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
     // resolution as `fila search` (tuning keys beyond `max_results` land with
     // trace flag consolidation).
     let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
-    let effective = resolution::resolve_search(&cfg);
-    let products = unify::trace(
-        &repo,
-        &args.query,
-        args.max_results.unwrap_or(effective.max_results),
-        args.depth,
-        args.seed_entry,
-        resolution::resolve_search_model(None, &cfg.index)?,
-        paths,
-    )
-    .await?;
+    let products = if args.attached {
+        let attached = fila_cli::attached::from_stdin()?;
+        let query = attached.query.clone();
+        let results = attached.to_results();
+        unify::trace_from_results(&repo, &query, &results, args.depth, args.seed_entry).await?
+    } else {
+        let Some(query) = args.query.as_deref() else {
+            anyhow::bail!("a query is required unless --attached is given");
+        };
+        let effective = resolution::resolve_search(&cfg);
+        unify::trace(
+            &repo,
+            query,
+            args.max_results.unwrap_or(effective.max_results),
+            args.depth,
+            args.seed_entry,
+            resolution::resolve_search_model(None, &cfg.index)?,
+            paths,
+        )
+        .await?
+    };
     match args.format {
         OutputFormat::Json => render::trace_json(&products),
         OutputFormat::Text => render::trace_text(&products),

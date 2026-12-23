@@ -1,5 +1,5 @@
 //! Stage 02 JSON artifact generators:
-//! - GRAHM_ARCHITECTURE.json
+//! - ARCHITECTURE.json
 //! - GRAHM_DEPENDENCY_GRAPH.json
 //! - GRAHM_SYMBOL_INDEX.json
 
@@ -12,7 +12,7 @@ use crate::errors::Result;
 use crate::graph::GraphExport;
 use crate::symbols::SymbolIndex;
 
-/// Generate and optionally write `GRAHM_ARCHITECTURE.json`.
+/// Generate and optionally write `ARCHITECTURE.json`.
 pub fn generate_architecture_json(
     report: &ArchitectureReport,
     output_path: Option<&Path>,

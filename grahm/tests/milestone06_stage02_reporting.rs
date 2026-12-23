@@ -1,7 +1,9 @@
 //! Integration test suite for Milestone 06: Architecture Intelligence & Reporting.
 
 use grahm::analysis::run_repository_analysis;
-use grahm::architecture::{ArchitectureEngine, ArchitectureReport, SymbolIndexExport};
+use grahm::architecture::{
+    ArchitectureEngine, ArchitectureReport, SymbolIndexExport, ARCHITECTURE_SCHEMA_VERSION,
+};
 use grahm::config::GrahmConfig;
 use grahm::graph::GraphExport;
 use grahm::reporting::dispatch_architecture_reports;
@@ -98,8 +100,8 @@ fn test_03_dispatch_all_stage02_artifacts() {
         .expect("Report dispatch must succeed");
 
     // Verify all 4 Stage 02 artifacts exist and parse cleanly
-    let arch_json_path = out_dir.path().join("GRAHM_ARCHITECTURE.json");
-    let arch_md_path = out_dir.path().join("GRAHM_ARCHITECTURE.md");
+    let arch_json_path = out_dir.path().join("ARCHITECTURE.json");
+    let arch_md_path = out_dir.path().join("ARCHITECTURE.md");
     let graph_json_path = out_dir.path().join("GRAHM_DEPENDENCY_GRAPH.json");
     let sym_json_path = out_dir.path().join("GRAHM_SYMBOL_INDEX.json");
 
@@ -110,7 +112,7 @@ fn test_03_dispatch_all_stage02_artifacts() {
 
     let arch_json: ArchitectureReport =
         serde_json::from_str(&fs::read_to_string(&arch_json_path).unwrap()).unwrap();
-    assert_eq!(arch_json.schema_version, "2.0");
+    assert_eq!(arch_json.schema_version, ARCHITECTURE_SCHEMA_VERSION);
 
     let graph_json: GraphExport =
         serde_json::from_str(&fs::read_to_string(&graph_json_path).unwrap()).unwrap();

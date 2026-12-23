@@ -1,4 +1,4 @@
-//! Stage 02 Markdown report generator (`GRAHM_ARCHITECTURE.md`).
+//! Stage 02 Markdown report generator (`ARCHITECTURE.md`).
 //!
 //! Produces a comprehensive, developer-oriented technical architectural blueprint
 //! strictly separating deterministic static facts from inferred architectural relationships.
@@ -9,7 +9,7 @@ use std::path::Path;
 use crate::architecture::ArchitectureReport;
 use crate::errors::Result;
 
-/// Generates `GRAHM_ARCHITECTURE.md` and writes to disk if `output_path` is provided.
+/// Generates `ARCHITECTURE.md` and writes to disk if `output_path` is provided.
 pub fn generate_architecture_markdown(
     report: &ArchitectureReport,
     output_path: Option<&Path>,

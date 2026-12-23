@@ -81,7 +81,7 @@ impl From<&SearchResult> for SearchResultJson {
 
 /// Build the search JSON document (pure; no stdout).
 pub fn search_json_value(products: &SearchProducts) -> Value {
-    versioned([
+    let mut doc = versioned([
         ("query", Value::from(products.query.clone())),
         (
             "results",
@@ -100,7 +100,15 @@ pub fn search_json_value(products: &SearchProducts) -> Value {
             "timing",
             serde_json::to_value(products.timings.as_ref()).unwrap_or(Value::Null),
         ),
-    ])
+    ]);
+    // Only when a candidate allowlist was requested: `false` means it shared no files
+    // with the index and the search ran unfiltered instead.
+    if let Some(applied) = products.candidates_applied {
+        doc.as_object_mut()
+            .expect("versioned returns an object")
+            .insert("candidates_applied".into(), Value::from(applied));
+    }
+    doc
 }
 
 /// Render a search result set as one compact JSON document on stdout.

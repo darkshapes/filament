@@ -101,6 +101,7 @@ fn search_products() -> SearchProducts {
             search_ms: 7,
             rerank_ms: None,
         }),
+        candidates_applied: None,
     }
 }
 
@@ -266,6 +267,7 @@ fn search_document_omits_absent_optionals() {
             ..search_result_with_context()
         }],
         timings: None,
+        candidates_applied: None,
     };
     let doc = render::search_json_value(&products);
     assert_doc_keys(&doc, &["query", "results", "timing"]);
@@ -279,6 +281,27 @@ fn search_document_omits_absent_optionals() {
     assert!(r.get("signature").is_none());
     assert!(r.get("context_prev").is_none());
     assert!(r.get("context_next").is_none());
+}
+
+#[test]
+fn search_document_reports_whether_candidates_narrowed() {
+    let _iso = hermetic::isolate();
+    // `false` is the fallback case: the allowlist shared no files with the index, so
+    // the search ran unfiltered and the document must say so.
+    let products = SearchProducts {
+        candidates_applied: Some(false),
+        ..search_products()
+    };
+    let doc = render::search_json_value(&products);
+    assert_doc_keys(&doc, &["query", "results", "timing", "candidates_applied"]);
+    assert_eq!(doc["candidates_applied"], false);
+
+    let applied = SearchProducts {
+        candidates_applied: Some(true),
+        ..search_products()
+    };
+    let doc = render::search_json_value(&applied);
+    assert_eq!(doc["candidates_applied"], true);
 }
 
 #[test]

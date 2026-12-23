@@ -21,6 +21,7 @@ use dgrep::paths::Paths;
 use dgrep::rerank::{rrf_fusion, vector_only, FusedResult, NeuralReranker};
 use dgrep::vectordb::VectorStore;
 
+use crate::candidates::CandidateSet;
 use crate::unify;
 
 pub use dgrep::vectordb::SearchResult;
@@ -354,6 +355,8 @@ pub struct SearchRequest {
     pub rrf_k: f32,
     pub rerank: bool,
     pub rerank_top: usize,
+    /// Post-retrieval, pre-rerank allowlist (`--use-candidates`).
+    pub candidates: Option<CandidateSet>,
 }
 
 impl SearchRequest {
@@ -371,6 +374,7 @@ impl SearchRequest {
             rrf_k: 20.0,
             rerank: false,
             rerank_top: 50,
+            candidates: None,
         }
     }
 }
@@ -391,6 +395,11 @@ pub struct SearchProducts {
     pub query: String,
     pub results: Vec<SearchResult>,
     pub timings: Option<SearchTimings>,
+    /// Whether a candidate allowlist actually narrowed the results.
+    ///
+    /// `None` when no allowlist was requested; `false` means the allowlist shared no
+    /// files with the index and the search ran unfiltered instead.
+    pub candidates_applied: Option<bool>,
 }
 
 fn no_database(path: &Path) -> anyhow::Error {
@@ -431,6 +440,25 @@ pub async fn search(
     }
     let (model_type, _dimensions) = resolve_index_model(&db_paths[0], req.model)?;
     crate::model::ensure_cached(model_type.into(), paths)?;
+
+    // Preflight: an allowlist sharing no files with the index cannot narrow anything,
+    // so decide that before spending a query embedding and a rerank pass.
+    let (candidates, candidates_applied) = match req.candidates.as_ref() {
+        None => (None, None),
+        Some(set) => {
+            let indexed = indexed_paths(&db_paths[0])?;
+            if indexed.as_ref().is_some_and(|p| set.overlaps_rooted(p, &search_root)) {
+                (Some(set.clone()), Some(true))
+            } else {
+                tracing::warn!(
+                    "candidate allowlist shares no files with the index at '{}'; \
+                     searching unfiltered",
+                    search_root.display()
+                );
+                (None, Some(false))
+            }
+        }
+    };
 
     let total_start = Instant::now();
     let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
@@ -476,6 +504,21 @@ pub async fn search(
 
         let chunk_id_to_result: HashMap<u32, &SearchResult> =
             vector_results.iter().map(|r| (r.id, r)).collect();
+
+        // Narrow before the rerank budget is spent: only graph-relevant chunks are
+        // candidates for `rerank_top` slots.
+        let fused: Vec<FusedResult> = match &candidates {
+            None => fused,
+            Some(set) => fused
+                .into_iter()
+                .filter(|f| {
+                    chunk_id_to_result
+                        .get(&f.chunk_id)
+                        .is_some_and(|r| set.contains(&r.path))
+                })
+                .collect(),
+        };
+
         let take = if req.rerank {
             req.rerank_top.min(fused.len())
         } else {
@@ -519,7 +562,22 @@ pub async fn search(
         query: req.query.clone(),
         results,
         timings,
+        candidates_applied,
     })
+}
+
+/// Files the index tracks, or `None` when the store cannot be listed.
+fn indexed_paths(db_path: &Path) -> Result<Option<Vec<String>>> {
+    match VectorStore::open_readonly(db_path) {
+        Ok(store) => Ok(Some(store.tracked_files()?)),
+        Err(e) => {
+            tracing::debug!(
+                "cannot list index files at {}: {e}",
+                db_path.display(),
+            );
+            Ok(None)
+        }
+    }
 }
 
 /// Model + dimensions for an existing index: override wins, then metadata, then default.
