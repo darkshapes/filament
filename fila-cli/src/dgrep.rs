@@ -52,6 +52,8 @@ pub struct IndexProducts {
     pub model: String,
     pub dimensions: usize,
     pub dry_run: bool,
+    /// True when an existing database was updated; false for a fresh index.
+    pub incremental: bool,
     pub files_discovered: usize,
     pub files_indexed: usize,
     pub files_unchanged: usize,
@@ -135,6 +137,7 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
 
     // Open (or create) the store; a fresh dir means a full index.
     let is_incremental = db_path.exists();
+    products.incremental = is_incremental;
     let mut store = VectorStore::new(&db_path, model.dimensions())?;
     if is_incremental {
         if let Some(meta) = store.get_db_metadata()? {

@@ -235,17 +235,26 @@ pub fn index_text(products: &IndexProducts) -> Result<()> {
     if products.dry_run {
         out.push_str("Mode:     dry run (nothing written)\n");
         out.push_str(&format!(
-            "Files that would be indexed: {}\n",
+            "Would index:  {}\n",
             products.files_discovered
         ));
     } else {
         out.push_str(&format!(
-            "Files discovered: {}\n",
+            "Discovered:   {}\n",
             products.files_discovered
         ));
-        out.push_str(&format!("Files indexed:    {}\n", products.files_indexed));
-        out.push_str(&format!("Files unchanged:  {}\n", products.files_unchanged));
-        out.push_str(&format!("Files deleted:    {}\n", products.files_deleted));
+        let mode = if products.incremental {
+            "incremental (existing database updated)"
+        } else {
+            "fresh (database created)"
+        };
+        out.push_str(&format!("Mode:         {mode}\n"));
+        out.push_str(&format!("New/changed:  {}\n", products.files_indexed));
+        out.push_str(&format!(
+            "Existing:     {} (reused)\n",
+            products.files_unchanged
+        ));
+        out.push_str(&format!("Removed:      {}\n", products.files_deleted));
         out.push_str(&format!("Chunks created:   {}\n", products.chunks_created));
         out.push_str(&format!("Chunks in store:  {}\n", products.chunks_in_store));
         out.push_str(&format!("FTS documents:    {}\n", products.fts_documents));
