@@ -20,10 +20,7 @@ description: Kanban issue and todo list
 - collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
 - collapse the `watch` feature (daemon) and scan options into a command
 - find way to integrate 'calling' into library
-- agent SKILL.md file instruct `fila` command usage OR consider CLI option
 - parallelization or concurrency or async of `dgrep` and `grahm`
-
-- potential dependencies and inspirations:
 - https://github.com/rustic-ai/uni-xervo/
 - https://github.com/protortyp/rerank-mini
 - https://github.com/beir-cellar/beir
@@ -65,3 +62,4 @@ description: Kanban issue and todo list
 - ~~migrate paths to `fila-cli` and reduce hermetic test complexity~~
 - ~~prune `grahm/.dockerignore` and inert fixture manifests/credentials~~
 - ~~Finish renaming`demongrep` to `dgrep` and `brahm` to `grahm`~~
+- ~~agent SKILL.md file instruct `fila` command usage OR consider CLI option~~

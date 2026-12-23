@@ -1,3 +1,11 @@
+---
+language:
+  - en
+library_name: filament
+license_name: MPL-2.0 + Commons Clause 1.0
+description: filament: local-first semantic code search and graph analysis from the command line
+---
+
 <div align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila_red_dark_clear.png">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila_red_light_clear.png">
@@ -6,18 +14,31 @@
 
 **`filament`** makes code easier to search. Quickly reveal dependencies and find relevant symbols directly from the command line. Leave autonomous `grep`/`read`/`sed` probing behind. By building a hybrid graph and semantic vector store of a codebase, `filament` provides a tool driven by natural language that handles retrieval efficiency, performance and accuracy in a format suitable for manual and automated use. It does not a require network connection, does not report telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
 
-More project rationale and details [WHY.md](docs/WHY.md)
+More project rationale and details: [WHY.md](docs/WHY.md)
 
-## Setup
+## Install
 
 ![Linux](https://darkshapes.org/img/linux.svg)<sup> shell</sup>
 ![MacOS](https://darkshapes.org/img/macos.svg)<sup> Terminal</sup>
 
-See [SETUP.md](docs/SETUP.md)
+Automated assistants can use the `fila` [SKILL.md](filament/SKILL.md) to install:
+
+```sh
+mkdir -p ~/.agents/skills/filament  # global installation
+curl -fsSL https://<RAW_PERMALINK_PLACEHOLDER> -o .agents/skills/filament/SKILL.md
+```
+
+If `git clone filament` has been run:
+
+```
+cp filament/SKILL.md ~/.agents/skills/filament/SKILL.md
+```
+
+Detailed manual installation: [SETUP.md](docs/SETUP.md)
 
 ## Usage
 
-See [USAGE.md](docs/USAGE.md)
+[USAGE.md](docs/USAGE.md)
 
 ## Components
 
@@ -45,7 +66,8 @@ External dependencies:
 
 ## Development
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [TODO.md](/docs/TODO.md)
+[CONTRIBUTING.md](CONTRIBUTING.md)<br>
+[TODO.md](/docs/TODO.md)
 
 ## Assistance Disclosure
 

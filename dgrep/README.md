@@ -1,3 +1,11 @@
+---
+language:
+  - en
+library_name: filament
+license_name: MPL-2.0 + Commons Clause 1.0
+description: Local-first semantic search library for code
+---
+
 # dgrep
 
 `dgrep` is a comprehensive local-first semantic search library for code featuring AST-aware chunking, hybrid vector search (vector similarity/bm25/rrf fusion), reranking, adjacent code capture, and high performance. It is a distilled version of the `dgrep` search package, a spiritual successor of `osgrep` and `mgrep`.

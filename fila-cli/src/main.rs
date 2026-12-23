@@ -17,6 +17,7 @@ use fila_cli::model::{self, ModelKind};
 use fila_cli::render;
 use fila_cli::resolution;
 use fila_cli::unify;
+use ::dgrep::output as dgrep_output;
 
 #[derive(Parser, Debug)]
 #[command(name = "fila", version, about = "filament ultralight code analysis")]
@@ -51,7 +52,7 @@ enum Command {
     /// Trace blast radius / dependencies using natural-language search
     Trace(TraceArgs),
 
-    /// Manage filament configuration (see `docs/FILA-TOML.md``)
+    /// Manage filament configuration (see `docs/FILA-TOML.md`)
     Config(ConfigArgs),
 
     /// List, download, and inspect embedding/reranker models
@@ -397,6 +398,9 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Model(a) => &a.logging,
     };
     init_logging(logging.verbose, logging.quiet, format);
+    // dgrep's `info_print!` writes progress to stdout; only the JSON document may
+    // occupy stdout in machine-readable runs.
+    dgrep_output::set_quiet(logging.quiet || format == OutputFormat::Json);
 
     let paths = Paths::from_env();
     match cli.command {

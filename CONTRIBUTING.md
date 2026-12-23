@@ -1,3 +1,11 @@
+---
+language:
+  - en
+library_name: filament
+license_name: MPL-2.0 + Commons Clause 1.0
+description: How to contribute to filament
+---
+
 ## Contributing
 
 Thank you in advance!
@@ -59,3 +67,18 @@ Keep the project license information in the header of `fila-...` Rust files
 - `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
 
 Use simple and concise language - Explain Like I'm 5 (ELI5) - as much as possible.
+
+### Documentation Style
+
+- YAML Frontmatter `language`, `library_name`, `license_name`, `description`.
+- Second person
+- Present tense
+- Short, declarative sentences.
+- Sentence case for headings and table cells.
+- Markdown-style backticks on commands, flags, files, and keys.
+- `sh` fenced blocks, one `#` comment per command.
+- Tables over paragraphs. Prefer `Key | Type | Meaning` structures.
+- `> [!NOTE]` and `> [!IMPORTANT]` callouts for warnings.
+- Relative links between documents.
+- No emoji, marketing adjectives
+- Claims must not be inflated and supported by hard evidence

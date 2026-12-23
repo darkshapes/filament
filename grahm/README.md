@@ -1,3 +1,11 @@
+---
+language:
+  - en
+library_name: filament
+license_name: MPL-2.0 + Commons Clause 1.0
+description: Deterministic repository analysis library for filament
+---
+
 # grahm
 
 `grahm` (Graph Repository Analyzer & Hierarchy Monitor) is a local-first deterministic code intelligence library written purely in Rust and notably absent of ML runtime dependencies. It performs repository analysis, software architecture mapping, and integrity fingerprinting that produces graphs of architecture, symbol, dependency, calls, and route intelligence.
