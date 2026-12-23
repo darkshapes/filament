@@ -54,4 +54,8 @@ cargo test --workspace
 cd fila-cli && cargo test
 ```
 
+Keep the project license information in the header of `fila-...` Rust files
+
+- `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
+
 Use simple and concise language - Explain Like I'm 5 (ELI5) - as much as possible.

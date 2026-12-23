@@ -1,3 +1,11 @@
+---
+language:
+  - en
+library_name: filament
+license_name: MPL-2.0 + Commons Clause 1.0
+description: fila.toml config file description and schema definition
+---
+
 # `fila.toml`
 
 Keeping the `filament` configuration consistent is important. Switching `model` or `enrich` options after indexing will impede performance. `fila.toml` is the filament project-wide configuration file that allows for settings to persist. It takes precedence over the default settings, but can be overridden by environment variables **\***

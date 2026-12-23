@@ -1,3 +1,11 @@
+---
+language:
+  - en
+library_name: filament
+license_name: MPL-2.0 + Commons Clause 1.0
+description: Persistent configuration details for `filament`
+---
+
 # Filament Configuration
 
 Keeping the `filament` configuration consistent is important. Switching the `model` or `enrich` options after indexing can corrupt the index.
@@ -15,13 +23,16 @@ Use care when changing these settings.
 
 ## `fila search` Per-Run Override Flags
 
-| Flag          | Meaning                                  |
-| ------------- | ---------------------------------------- |
-| `max_results` | Maximum total results per search         |
-| `rerank`      | Neural reranking (slower, more accurate) |
-| `rerank_top`  | Number of top results to rerank          |
-| `rrf_k`       | RRF k parameter for score fusion         |
-| `vector_only` | Vector-only search (disable hybrid FTS)  |
+These settings live in `[search]` in `fila.toml`. The matching CLI flags override
+them for one run only; nothing a flag sets is written back to the file.
+
+| Config key    | CLI flag     | Meaning                                  |
+| ------------- | ------------ | ---------------------------------------- |
+| `max_results` | `-m`         | Maximum total results per search         |
+| `rerank`      | `-r`         | Neural reranking (slower, more accurate) |
+| `rerank_top`  | `-t`         | Number of top results to rerank          |
+| `rrf_k`       | `--rrf-k`    | RRF k parameter for score fusion         |
+| `vector_only` | `-o`         | Vector-only search (disable hybrid FTS)  |
 
 ## Environment Settings
 

@@ -17,26 +17,7 @@ See [SETUP.md](docs/SETUP.md)
 
 ## Usage
 
-```zsh
-filament ultralight code analysis
-
-Usage: fila [OPTIONS] <COMMAND>
-
-Commands:
-  search  Search an indexed codebase using natural language
-  index   Build or update the semantic index for a repository
-  trace   Trace blast radius / dependencies using natural-language search
-  report  General repository information. Structure, architecture graph, and index statistics
-  config  Manage filament configuration (see `docs/FILA-TOML.md`)
-  model   List, download, and inspect embedding/reranker models
-  help    Print this message or the help of the given subcommand(s)
-
-Options:
-  -v, --verbose  Verbose diagnostic logging on stderr
-  -q, --quiet    Suppress non-essential output (implied by --format json)
-  -h, --help     Print help
-  -V, --version  Print version
-```
+See [USAGE.md](docs/USAGE.md)
 
 ## Components
 
