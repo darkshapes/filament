@@ -24,7 +24,7 @@ A mismatched version loads with a warning pointing at
 | `exclusions.files`       | string[] | `.DS_Store`, `Thumbs.db`                                                                                                             | File names to skip                                          |
 | `exclusions.extensions`  | string[] | `tmp`, `swp`, `bak`                                                                                                                  | File extensions to skip                                     |
 
-`fila report --exclude <pattern>` appends to the exclusion lists for one run.
+`fila report --ignore <pattern>` appends to the exclusion lists for one run.
 
 ### `[index]` — embedding settings (dgrep)
 

@@ -23,13 +23,17 @@ use fila_cli::unify;
 struct Cli {
     #[command(subcommand)]
     command: Command,
+}
 
+/// Output/logging flags shared by every subcommand, listed last in each.
+#[derive(Args, Debug)]
+struct LoggingArgs {
     /// Verbose diagnostic logging on stderr
-    #[arg(short, long, global = true)]
+    #[arg(short, long)]
     verbose: bool,
 
-    /// Suppress non-essential output (implied by --format json)
-    #[arg(short, long, global = true)]
+    /// Suppress non-essential output (always on if `--format json`)
+    #[arg(short, long)]
     quiet: bool,
 }
 
@@ -41,13 +45,13 @@ enum Command {
     /// Build or update the semantic index for a repository
     Index(IndexArgs),
 
+    /// Repository report: structure, architecture graph, and index statistics
+    Report(ReportArgs),
+
     /// Trace blast radius / dependencies using natural-language search
     Trace(TraceArgs),
 
-    /// General repository information. Structure, architecture graph, and index statistics
-    Report(ReportArgs),
-
-    /// Manage filament configuration (see `docs/FILA-TOML.md`)
+    /// Manage filament configuration (see `docs/FILA-TOML.md``)
     Config(ConfigArgs),
 
     /// List, download, and inspect embedding/reranker models
@@ -62,16 +66,8 @@ enum OutputFormat {
 
 #[derive(Args, Debug)]
 struct SearchArgs {
-    /// Path to a specific fila.toml configuration
-    #[arg(long)]
-    config: Option<PathBuf>,
-
     /// Natural-language query (e.g. "where do we handle authentication?")
     query: String,
-
-    /// Output format; json emits exactly one machine-readable document
-    #[arg(short, long, value_enum, default_value = "text")]
-    format: OutputFormat,
 
     /// Maximum total results (default: `search.max_results` from fila.toml, else 25)
     #[arg(short = 'm', long)]
@@ -82,7 +78,7 @@ struct SearchArgs {
     per_file: usize,
 
     /// Show full chunk content instead of snippets (text format)
-    #[arg(short, long)]
+    #[arg(short = 'c', long)]
     content: bool,
 
     /// Include timing breakdown
@@ -90,24 +86,11 @@ struct SearchArgs {
     scores: bool,
 
     /// Show file paths only, like grep -l (text format)
-    #[arg(long)]
-    compact: bool,
-
-    /// Force re-index of changed files before searching
-    #[arg(short, long)]
-    sync: bool,
-
-    /// Repository to search (defaults to the current directory)
-    #[arg(long)]
-    path: Option<PathBuf>,
-
-    /// Embedding model override (must match the index's model; default:
-    /// `index.model` from fila.toml, else the index's own model)
-    #[arg(long)]
-    model: Option<String>,
+    #[arg(short = 'l', long)]
+    locate: bool,
 
     /// Use vector-only search (disable hybrid FTS; default: `search.vector_only`)
-    #[arg(long)]
+    #[arg(short = 'o', long)]
     vector_only: bool,
 
     /// RRF k parameter for score fusion (default: `search.rrf_k` from fila.toml, else 20)
@@ -115,11 +98,11 @@ struct SearchArgs {
     rrf_k: Option<f32>,
 
     /// Enable neural reranking (default: `search.rerank` from fila.toml)
-    #[arg(long)]
+    #[arg(short = 'r', long)]
     rerank: bool,
 
     /// Number of top results to rerank (default: `search.rerank_top` from fila.toml, else 50)
-    #[arg(long)]
+    #[arg(short = 't', long)]
     rerank_top: Option<usize>,
 
     /// Filter results to files under this path (e.g. "src/")
@@ -127,23 +110,36 @@ struct SearchArgs {
     filter_path: Option<String>,
 
     /// Expand each hit with graph neighbors (callers, callees, siblings) via grahm
-    #[arg(long)]
+    #[arg(short = 'x', long)]
     expand: bool,
-}
 
-#[derive(Args, Debug)]
-struct IndexArgs {
+    /// Embedding model override (must match the index's model; default:
+    /// `index.model` from fila.toml, else the index's own model)
+    #[arg(short = 'e', long)]
+    embedder: Option<String>,
+
+    /// Repository to search (defaults to the current directory)
+    #[arg(short = 'p', long)]
+    path: Option<PathBuf>,
+
     /// Path to a specific fila.toml configuration
     #[arg(long)]
     config: Option<PathBuf>,
 
-    /// Repository to index (defaults to the current directory)
-    path: Option<PathBuf>,
-
-    /// Output format; json emits exactly one machine-readable document
+    /// Output document format
     #[arg(short, long, value_enum, default_value = "text")]
     format: OutputFormat,
 
+    /// Force re-index of changed files before searching
+    #[arg(short = 'u', long)]
+    update: bool,
+
+    #[command(flatten)]
+    logging: LoggingArgs,
+}
+
+#[derive(Args, Debug)]
+struct IndexArgs {
     /// Report what would be indexed without writing anything
     #[arg(long)]
     dry_run: bool,
@@ -152,62 +148,36 @@ struct IndexArgs {
     #[arg(short = 'g', long)]
     global: bool,
 
+    // --- common flags ---
     /// Embedding model to use
-    #[arg(long)]
-    model: Option<String>,
-}
+    #[arg(short = 'e', long)]
+    embedder: Option<String>,
 
-#[derive(Args, Debug)]
-struct TraceArgs {
+    /// Repository to index (defaults to the current directory)
+    #[arg(short = 'p', long)]
+    path: Option<PathBuf>,
+
     /// Path to a specific fila.toml configuration
     #[arg(long)]
     config: Option<PathBuf>,
 
-    /// Natural-language query whose hits seed the traversal
-    query: String,
-
-    /// Repository to search and analyze (defaults to the current directory)
-    #[arg(long)]
-    path: Option<PathBuf>,
-
-    /// Output format; json emits exactly one machine-readable document
+    /// Output document format
     #[arg(short, long, value_enum, default_value = "text")]
     format: OutputFormat,
 
-    /// Search results used as seeds (default: `search.max_results` from fila.toml, else 10)
-    #[arg(short = 'm', long)]
-    max_results: Option<usize>,
-
-    /// Maximum traversal depth (unbounded by default)
-    #[arg(long)]
-    depth: Option<usize>,
-
-    /// Also seed from detected entry points
-    #[arg(long)]
-    entry_points: bool,
+    #[command(flatten)]
+    logging: LoggingArgs,
 }
-
 
 #[derive(Args, Debug)]
 struct ReportArgs {
-    /// Repository to report on (defaults to the current directory)
-    repository: Option<PathBuf>,
-
-    /// Output format; json emits a compact summary document, text renders the report
-    #[arg(short, long, value_enum, default_value = "text")]
-    format: OutputFormat,
-
     /// Directory to write full grahm report artifacts into (creates it if missing)
     #[arg(short, long)]
     output: Option<PathBuf>,
 
-    /// Additional directories/files/glob patterns to exclude
-    #[arg(short, long)]
-    exclude: Vec<String>,
-
-    /// Path to a specific fila.toml configuration
-    #[arg(long)]
-    config: Option<PathBuf>,
+    /// Additional directories/files/glob patterns to ignore
+    #[arg(short = 'i', long)]
+    ignore: Vec<String>,
 
     /// Skip BLAKE3 file fingerprinting
     #[arg(long)]
@@ -220,13 +190,64 @@ struct ReportArgs {
     /// Skip the dgrep index statistics section
     #[arg(long)]
     no_index: bool,
+
+    // --- common flags ---
+    /// Repository to report on (defaults to the current directory)
+    repository: Option<PathBuf>,
+
+    /// Path to a specific fila.toml configuration
+    #[arg(long)]
+    config: Option<PathBuf>,
+
+    /// Output document format
+    #[arg(short, long, value_enum, default_value = "text")]
+    format: OutputFormat,
+
+    #[command(flatten)]
+    logging: LoggingArgs,
 }
 
+#[derive(Args, Debug)]
+struct TraceArgs {
+    /// Natural-language query whose hits seed the traversal
+    query: String,
+
+    /// Search results used as seeds (default: `search.max_results` from fila.toml, else 10)
+    #[arg(short = 'm', long)]
+    max_results: Option<usize>,
+
+    /// Maximum traversal depth (unbounded by default)
+    #[arg(short = 'd', long)]
+    depth: Option<usize>,
+
+    /// Also seed from detected entry points
+    #[arg(short = 's', long)]
+    seed_entry: bool,
+
+    // --- common flags ---
+    /// Repository to search and analyze (defaults to the current directory)
+    #[arg(short = 'p', long)]
+    path: Option<PathBuf>,
+
+    /// Path to a specific fila.toml configuration
+    #[arg(long)]
+    config: Option<PathBuf>,
+
+    /// Output document format
+    #[arg(short, long, value_enum, default_value = "text")]
+    format: OutputFormat,
+
+    #[command(flatten)]
+    logging: LoggingArgs,
+}
 
 #[derive(Args, Debug)]
 struct ConfigArgs {
     #[command(subcommand)]
     action: ConfigAction,
+
+    #[command(flatten)]
+    logging: LoggingArgs,
 }
 
 #[derive(Subcommand, Debug)]
@@ -255,9 +276,12 @@ struct ConfigShowArgs {
     #[arg(long)]
     path: Option<PathBuf>,
 
-    /// Output format; json emits exactly one machine-readable document
+    /// Output document format
     #[arg(short, long, value_enum, default_value = "text")]
     format: OutputFormat,
+
+    #[command(flatten)]
+    logging: LoggingArgs,
 }
 
 #[derive(Args, Debug)]
@@ -265,9 +289,12 @@ struct ModelArgs {
     #[command(subcommand)]
     action: Option<ModelAction>,
 
-    /// Output format; json emits exactly one machine-readable document
+    /// Output document format
     #[arg(short, long, value_enum, default_value = "text", global = true)]
     format: OutputFormat,
+
+    #[command(flatten)]
+    logging: LoggingArgs,
 }
 
 impl ModelArgs {
@@ -343,7 +370,15 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Config(a) => a.format(),
         Command::Model(a) => a.format,
     };
-    init_logging(cli.verbose, cli.quiet, format);
+    let logging = match &cli.command {
+        Command::Search(a) => &a.logging,
+        Command::Index(a) => &a.logging,
+        Command::Report(a) => &a.logging,
+        Command::Trace(a) => &a.logging,
+        Command::Config(a) => &a.logging,
+        Command::Model(a) => &a.logging,
+    };
+    init_logging(logging.verbose, logging.quiet, format);
 
     let paths = Paths::from_env();
     match cli.command {
@@ -366,7 +401,7 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     set_offline_flag();
     let mut req = SearchRequest {
         query: args.query.clone(),
-        sync: args.sync,
+        sync: args.update,
         path: args.path.clone(),
         filter_path: args.filter_path.clone(),
         ..SearchRequest::new("")
@@ -376,7 +411,7 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     req.rerank_top = args.rerank_top.unwrap_or(effective.rerank_top);
     req.rerank = args.rerank || effective.rerank;
     req.vector_only = args.vector_only || effective.vector_only;
-    req.model = resolution::resolve_search_model(args.model.as_deref(), &cfg.index)?;
+    req.model = resolution::resolve_search_model(args.embedder.as_deref(), &cfg.index)?;
 
     let products = dgrep::search(&req, paths, args.scores).await?;
     if args.expand {
@@ -390,7 +425,7 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
         match args.format {
             OutputFormat::Json => render::search_json(&products),
             OutputFormat::Text => {
-                render::search_text(&products, args.content, args.compact, args.scores)
+                render::search_text(&products, args.content, args.locate, args.scores)
             }
         }
     }
@@ -402,7 +437,7 @@ async fn run_index(args: &IndexArgs, paths: &Paths) -> Result<()> {
         .clone()
         .unwrap_or_else(|| std::path::PathBuf::from("."));
     let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
-    let effective = resolution::resolve_index(args.model.as_deref(), &cfg)?;
+    let effective = resolution::resolve_index(args.embedder.as_deref(), &cfg)?;
     set_offline_flag();
     let req = IndexRequest {
         path: args.path.clone(),
@@ -435,7 +470,7 @@ async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
         &args.query,
         args.max_results.unwrap_or(effective.max_results),
         args.depth,
-        args.entry_points,
+        args.seed_entry,
         resolution::resolve_search_model(None, &cfg.index)?,
         paths,
     )
@@ -547,7 +582,7 @@ async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
             .clone()
             .unwrap_or_else(|| PathBuf::from(".")),
         config: args.config.clone(),
-        exclude: args.exclude.clone(),
+        exclude: args.ignore.clone(),
         no_hash: args.no_hash,
         follow_symlinks: args.follow_symlinks,
         arch: true,

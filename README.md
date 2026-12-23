@@ -4,7 +4,7 @@
   <img alt="An elegant, recursive filigree" src="https://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila_red_dark_clear.png" width="50%">
 </picture></div>
 
-**`filament`** makes code easier to search. Quickly reveal dependencies and find relevant code directly from the command line. For autonomous work, eliminate wasteful `grep`/`read`/`sed` probing. By building a hybrid graph and semantic vector store of a codebase, `filament` improves overall retrieval efficiency, performance and accuracy while providing a natural language tool useful for both manual CLI or automated assistant use. It does not a require network connection, does not provide telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
+**`filament`** makes code easier to search. Quickly reveal dependencies and find relevant code directly from the command line. For autonomous work, eliminate wasteful `grep`/`read`/`sed` probing. By building a hybrid graph and semantic vector store of a codebase, `filament` improves overall retrieval efficiency, performance and accuracy while providing a natural language tool useful for both manual and automated CLI use. It does not a require network connection, does not report telemetry or analytics, does not rely on an MCP server, and is harness agnostic.
 
 ## Setup
 
@@ -84,12 +84,12 @@ File structure:
 
 ```text
 filament/
-├── grahm/        # ast parse and repo analysis distilled from `DDharm007/brahm`
-├── dgrep/        # vector search and database distilled from `yxanul/demongrep`
+├── dgrep/        # Vector search and embedding database library. Distilled from `yxanul/demongrep`
 ├── docs/         # Specific configuration details and settings descriptions
 ├── fila-cli/     # `fila` terminal command line interface
-├── fila-hash/    # domain-separated BLAKE3 hash fingerprinting
-├── fila-syntax/  # tree-sitter integration: grammars, parsing, parsed-tree helpers
+├── fila-hash/    # Domain-separated BLAKE3 hash fingerprinting
+├── fila-syntax/  # Tree-sitter, grammars, AST parsing, tree helpers
+├── grahm/        # Graphing and repo analysis library. Distilled from `DDharm007/brahm`
 ├── README.md     # <--  you are here
 ```
 
@@ -117,9 +117,9 @@ Code assisted using:
 
 ## Acknowledgements
 
-- https://github.com/yxanul/demongrep dgrep library
-- https://github.com/DDharm007/brahm grahm library
-- https://github.com/Mirrowel/Anvil/
+- https://github.com/yxanul/demongrep basis for dgrep library
+- https://github.com/DDharm007/brahm basis for grahm library
+- https://github.com/Mirrowel/Anvil/ project basis
 
 ## Prior Art
 
