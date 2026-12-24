@@ -19,6 +19,7 @@ description: Kanban issue and todo list
 - +: add EmbeddingGemma300M via fastembed support /// Quantized (4-bit) onnx-community/embeddinggemma-300m-ONNX
 - +: cache tree-sitter parser
 - +: integrate 'calling' feature into library
+- - Apply "Keep the project license information in the header of `fila-...` Rust files" `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
 
 ## Medium Priority
 

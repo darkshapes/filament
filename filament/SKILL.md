@@ -119,6 +119,9 @@ re-run the producer with the same `fila` build.
 - `trace --attached` reads a `fila search -f json` document from stdin and requires a
   non-empty `results[]`.
 
+## Contributing
+
+See CONTRIBUTING.md in the repository.
 
 ## Installation
 

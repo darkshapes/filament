@@ -48,18 +48,33 @@ Fork, then clone your new repo.
 
 Validate inputs and external state early. Extract common logic, prefer simple solutions. Clear error messages.
 
-Rust Tools:
+Rust Commands:
 
 ```sh
+# Test everything
+cargo test --workspace
+
+# Or individually
 cargo fmt
 cargo check
 cargo clippy
 
-# Run all tests
-cargo test --workspace
-
 # Or run specific library tests
 cd fila-cli && cargo test
+```
+
+Optional [just](https://github.com/casey/just) Commands:
+
+```sh
+cargo install just
+# List all command options
+just
+
+# Run all tests
+just test        # cargo test --workspace
+
+# All checks at once
+just ci
 ```
 
 Keep the project license information in the header of `fila-...` Rust files
