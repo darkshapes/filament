@@ -87,7 +87,7 @@ impl EmbeddingService {
 
     /// Get cache statistics
     pub fn cache_stats(&self) -> CacheStats {
-        self.cached_embedder.cache_stats()
+        self.cached_embedder.cache().stats()
     }
 
     /// Clear the cache

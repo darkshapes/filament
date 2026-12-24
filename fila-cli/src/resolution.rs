@@ -25,6 +25,8 @@ pub struct EffectiveIndex {
     pub model: Option<ModelType>,
     /// Feed grahm symbol context into chunks before embedding.
     pub enrich: bool,
+    /// Files larger than this many MB are skipped during index/sync.
+    pub max_file_size_mb: u64,
 }
 
 /// Resolved `[search]` retrieval settings for one `search` run.
@@ -65,6 +67,7 @@ pub fn resolve_index(args_model: Option<&str>, config: &FilaConfig) -> Result<Ef
     Ok(EffectiveIndex {
         model,
         enrich: config.index.enrich,
+        max_file_size_mb: config.index.max_file_size_mb,
     })
 }
 
@@ -128,6 +131,7 @@ mod tests {
         let cfg = config_with_index(IndexConfig {
             model: Some("bge-small".into()),
             enrich: false,
+            ..IndexConfig::default()
         });
         let eff = resolve_index(Some("bge-small-q"), &cfg).expect("bge-small-q is valid");
         assert_eq!(eff.model, Some(ModelType::BGESmallENV15Q));
@@ -138,6 +142,7 @@ mod tests {
         let cfg = config_with_index(IndexConfig {
             model: Some("bge-small".into()),
             enrich: false,
+            ..IndexConfig::default()
         });
         let eff = resolve_index(None, &cfg).expect("config model must resolve");
         assert_eq!(eff.model, Some(ModelType::BGESmallENV15));
@@ -155,9 +160,23 @@ mod tests {
         let cfg = config_with_index(IndexConfig {
             model: None,
             enrich: true,
+            ..IndexConfig::default()
         });
         let eff = resolve_index(None, &cfg).expect("defaults resolve");
         assert!(eff.enrich, "[index] enrich = true must reach the request");
+    }
+
+    #[test]
+    fn config_max_file_size_flows_through() {
+        let eff = resolve_index(None, &FilaConfig::default()).expect("defaults resolve");
+        assert_eq!(eff.max_file_size_mb, 2);
+
+        let cfg = config_with_index(IndexConfig {
+            max_file_size_mb: 8,
+            ..IndexConfig::default()
+        });
+        let eff = resolve_index(None, &cfg).expect("defaults resolve");
+        assert_eq!(eff.max_file_size_mb, 8);
     }
 
     #[test]
@@ -165,6 +184,7 @@ mod tests {
         let cfg = config_with_index(IndexConfig {
             model: Some("not-a-model".into()),
             enrich: false,
+            ..IndexConfig::default()
         });
         let err = resolve_index(None, &cfg).expect_err("unknown config model must fail");
         assert!(
@@ -209,6 +229,7 @@ mod tests {
         let cfg = config_with_index(IndexConfig {
             model: Some("bge-small".into()),
             enrich: false,
+            ..IndexConfig::default()
         });
         let model =
             resolve_search_model(Some("bge-base"), &cfg.index).expect("flag wins over config");
@@ -220,6 +241,7 @@ mod tests {
         let cfg = config_with_index(IndexConfig {
             model: Some("bge-small".into()),
             enrich: false,
+            ..IndexConfig::default()
         });
         let model = resolve_search_model(None, &cfg.index).expect("config model resolves");
         assert_eq!(model, Some(ModelType::BGESmallENV15));

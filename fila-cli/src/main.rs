@@ -451,6 +451,7 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     req.rerank = args.rerank || effective.rerank;
     req.vector_only = args.vector_only || effective.vector_only;
     req.model = resolution::resolve_search_model(args.embedder.as_deref(), &cfg.index)?;
+    req.max_file_size = cfg.index.max_file_size_mb as usize;
 
     let products = dgrep::search(&req, paths, args.scores).await?;
     if args.expand {
@@ -493,6 +494,7 @@ async fn run_index(args: &IndexArgs, paths: &Paths) -> Result<()> {
         global: args.global,
         model: effective.model,
         enrich: effective.enrich,
+        max_file_size: effective.max_file_size_mb as usize,
     };
 
     let products = dgrep::index(&req, paths).await?;

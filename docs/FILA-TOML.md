@@ -36,10 +36,11 @@ A mismatched version loads with a warning pointing at
 
 ### `[index]` — embedding settings (dgrep)
 
-| Key      | Type   | Default                        | Meaning                                                                                                            |
-| -------- | ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `model`  | string | unset (built-in default model) | Selected embedding model. This must be identical for index and search. `fila model list` shows supported names.    |
-| `enrich` | bool   | `false`                        | Feed grahm symbol context into chunks before embedding. Toggling requires a re-index, hence no per-invocation flag |
+| Key               | Type   | Default                        | Meaning                                                                                                            |
+| ----------------- | ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `model`           | string | unset (built-in default model) | Selected embedding model. This must be identical for index and search. `fila model list` shows supported names.    |
+| `enrich`          | bool   | `false`                        | Feed grahm symbol context into chunks before embedding. Toggling requires a re-index, hence no per-invocation flag |
+| `max_file_size_mb`| int    | `2`                            | Files larger than this many MB are skipped during index/sync instead of read and parsed.                           |
 
 #### `[search]` — retrieval tuning (dgrep)
 
@@ -65,6 +66,7 @@ directories = [".git", "vendor", "node_modules"]
 [index]
 model = "minilm-l6-q"
 enrich = true
+max_file_size_mb = 5
 
 [search]
 max_results = 50

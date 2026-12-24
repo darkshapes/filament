@@ -83,6 +83,7 @@ async fn run() -> Result<()> {
         false,
         false,
         None,
+        dgrep::chunker::DEFAULT_MAX_FILE_SIZE,
     )
     .await?;
 

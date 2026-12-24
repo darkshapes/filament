@@ -13,6 +13,7 @@ use std::time::Duration;
 use anyhow::{anyhow, Result};
 use colored::Colorize;
 
+use crate::chunker::DEFAULT_MAX_FILE_SIZE;
 use crate::database::DatabaseManager;
 use crate::embed::ModelType;
 use crate::paths::Paths;
@@ -112,7 +113,7 @@ async fn watch_loop(
             }
         }
 
-        match sync::sync(&db_path, model_type, paths) {
+        match sync::sync(&db_path, model_type, paths, DEFAULT_MAX_FILE_SIZE) {
             Ok(report) if !report.is_empty() => {
                 println!(
                     "   Index updated ({} changed, {} deleted)",

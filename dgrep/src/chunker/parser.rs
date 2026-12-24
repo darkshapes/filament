@@ -2,17 +2,28 @@ use crate::file::Language;
 use anyhow::{anyhow, Result};
 use fila_syntax::{parse_source, Node, ParseOptions, ParsedTree};
 
+/// Default maximum source size accepted for parsing (2 MB), matching
+/// `grahm::parser::config::DEFAULT_MAX_PARSE_FILE_SIZE`.
+pub const DEFAULT_MAX_FILE_SIZE: usize = 2 * 1024 * 1024;
+
 /// Parses source code into ASTs via the shared `fila-syntax` grammar registry.
 ///
 /// A `Parser` is created per call inside `fila-syntax`; this type exists only to keep the
 /// chunker's call sites unchanged.
 #[derive(Clone)]
-pub struct CodeParser;
+pub struct CodeParser {
+    max_file_size: usize,
+}
 
 impl CodeParser {
-    /// Create a new code parser
+    /// Create a new code parser with the default size cap.
     pub fn new() -> Self {
-        Self
+        Self::with_max_file_size(DEFAULT_MAX_FILE_SIZE)
+    }
+
+    /// Create a code parser rejecting sources larger than `max_file_size` bytes.
+    pub fn with_max_file_size(max_file_size: usize) -> Self {
+        Self { max_file_size }
     }
 
     /// Parse source code for a given language
@@ -21,7 +32,8 @@ impl CodeParser {
             .language_id()
             .ok_or_else(|| anyhow!("Language {} does not support tree-sitter", language.name()))?;
 
-        let parsed = parse_source(source, language_id, &ParseOptions::new())?;
+        let options = ParseOptions::new().with_max_file_size(self.max_file_size);
+        let parsed = parse_source(source, language_id, &options)?;
         Ok(ParsedCode { parsed, language })
     }
 }
@@ -264,5 +276,25 @@ fn baz() {}
 
         let parsed = result.unwrap();
         assert!(parsed.has_errors()); // But marks the tree as having errors
+    }
+
+    #[test]
+    fn test_parse_rejects_source_over_cap() {
+        let parser = CodeParser::with_max_file_size(10);
+        let err = match parser.parse(Language::Rust, "this source is far too long") {
+            Ok(_) => panic!("oversized source must be rejected"),
+            Err(e) => e,
+        };
+        assert!(
+            err.to_string().contains("file too large"),
+            "expected a file-too-large error, got: {err:#}"
+        );
+    }
+
+    #[test]
+    fn test_parse_accepts_source_under_cap() {
+        let parser = CodeParser::with_max_file_size(1024);
+        let parsed = parser.parse(Language::Rust, "fn main() {}").unwrap();
+        assert!(!parsed.has_errors());
     }
 }

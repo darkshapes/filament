@@ -14,32 +14,36 @@ description: Kanban issue and todo list
 
 ## High Priority
 
-- enable ort execution providers
-- surface schema versions in relevant locations
-- switch fastembed out for gpu support library (as above) and modern models if fastembed directml is windows only
+- dgrep: remove the unwired `tensorrt` feature from `dgrep/Cargo.toml` (no EP registration path exists; see `.plans/execution-providers.md`)
+- dgrep's `output::set_quiet` is global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it. review this
+- `sync` never writes `db_metadata` (`dgrep/src/sync/mod.rs`), so sync-built stores carry no model record and `sync`'s "model changed → wipe and re-index" check silently no-ops on them; switching models would reuse incompatible embeddings
+- dgrep embedding: Local models have no truncation in either codebase. max_input_bytes (default 24000) applies to the remote path only
+- dgrep embedding: Local ONNX has no retry in either; B .unwrap()s mutex poison
+- do not silently erase databases
+- surface schema versions in relevant locations, consolidate schemas to config.rs module(s)
+- add EmbeddingGemma300M via fastembed support /// Quantized (4-bit) onnx-community/embeddinggemma-300m-ONNX
+- cache tree-sitter parser
 - integrate 'calling' feature into library
 
 ## Medium Priority
 
-- recursive bench/eval improvement loop
-- collapse the `watch` feature (daemon) and scan options into a command?
-- line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
-- dgrep: remove the unwired `tensorrt` feature from `dgrep/Cargo.toml` (no EP registration path exists; see `.plans/execution-providers.md`)
-- dgrep's `output::set_quiet` is global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it. review this
-- `sync` never writes `db_metadata` (`dgrep/src/sync/mod.rs`), so sync-built stores carry no model record and `sync`'s "model changed → wipe and re-index" check silently no-ops on them; switching models would reuse incompatible embeddings
+- database self maintenance, vector re-indexing, drop orphan chunks
+- modularize out provider architecture
+- granular model refusal embedding? vs prefix version efuses an index whose provider/model/fingerprint/dimensions disagree with the active config.
+- store project-relative storage_key for portable DBs. instead of canonicalizing paths at walk time
+- tree sitter expansions:`grahm` go, java, c#, php, ruby,swift, kotlin, jupyter, JSON, YAML, md, Dart, Protobuf, `dgrep` jupyter, JSON, YAML, md, Dart, Protobuf (Language::Jupyter)
+- find_identifier helper (resolves Foo::bar, destructors), C++ template_declaration unwrapping, record_declaration support in Java/C#, interface/type-alias splitting in Go.
 - regression test for the uncommitted-opening EINVAL (`dgrep/src/vectordb/store.rs:open_sub_dbs`, heed#183): one `ReadStore` serving several reads, plus an assertion that a real index is never reported "not built". heed's own test is a crate-internal `#[test]` covering only its `Env` contract, so it cannot be reused and would not see our call site
-- grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
-  field came from. `fila report` keeps the layers separate within one document. mind the drift
-  - parallelization or concurrency or async of `dgrep` and `grahm`?
-- review anvil methodology for optimization ideas
 
 ## Low Priority
 
-1 - wire the dgrep `watch` daemon (`daemon::`, `watch::`) into `fila` subcommands; decide feature pass-through vs default, and an idle-shutdown policy (e.g. auto shutdown after 15 min?)
-2 - tree sitter expansion: go, java, c#, php, ruby,swift, kotlin
-3 - color search results, html server highlighting?
-4 - parallelize embedding, `rayon`, thread pool, batching `DGREP_BATCH_SIZE,
-5 - database self maintenance, vector re-indexing, drop orphan chunks
+- line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
+- recursive bench/eval improvement loop
+- wire the dgrep `watch` daemon (`daemon::`, `watch::`) into `fila` subcommands; decide feature pass-through vs default, and an idle-shutdown policy (e.g. auto shutdown after 15 min?)
+- color search results, html server highlighting?
+- explore parallelize/concurrency/async embedding for `dgrep` and `grahm`, `rayon`, thread pool, batching `DGREP_BATCH_SIZE,
+
+- review anvil methodology for optimization ideas
 
 ## Completed
 
@@ -57,9 +61,20 @@ description: Kanban issue and todo list
 - ~~Finish renaming`demongrep` to `dgrep` and `brahm` to `grahm`~~
 - ~~agent SKILL.md file instruct `fila` command usage OR consider CLI option~~
 - ~~chain search commands into each other~~
+- ~~return on utf8_text failure aborts the whole subtree walk, silently dropping nested children; consider using continue.~~
+- ~~uses return on utf8_text failure (semantic.rs:158), should use continue — this is a behavioural fix: in recursive form, return aborts the entire subtree walk for that node, so an undecodable definition node silently drops all its nested children.~~
+- ~~stride underflow panic in the dead tree_sitter.rs fallback: (max_chunk_lines - overlap_lines).max(1) panics before .max(1) can save it if overlap_lines > max_chunk_lines. Same expression in both, and in semantic.rs fallbacks.~~
+- ~~split_if_needed line attribution is wrong in both (A semantic.rs:591-594, B semantic.rs:249-252, identical code). Parts advance by stride, not by lines actually consumed, and an exclusive end is added to a start that is inclusive-based. Shared latent bug, not a regression. test_chunk_splitting never asserts line numbers.~~
+- ~~GapTracker::mark_covered off-by-one in both (A semantic.rs:677, B semantic.rs:334). ..= covers the exclusive end_position().row, so the last line of a file-ending definition is spuriously suppressed from gap output.~~
+- ~~context_lines silently discarded on the Chunker trait path — chunk_file() rebuilds a SemanticChunker from three args, resetting it to 3 and semantic.rs:108-112 uses next_start = chunk.end_line. Because start_line is a 0-based row and end_line = row+1, [start..end] is exactly the chunk's own lines. line_count() = end - start (mod.rs:109) gives the true count. internally consistent.~~
+- ~~enable ort execution providers~~
+- ~~Dead code: dedup.rs (both), tree_sitter.rs (both, private with zero references)~~
+- ~~fila-syntax's ParseOptions::with_max_file_size exists and is unused. No file-size guard in either codebase, despite fila-syntax::ParseOptions::with_max_file_size being implemented and unused~~
+- ~~ChunkDeduplicator has zero non-test callers in either repo. Real dedup in practice is the embedding cache keyed on the same chunk.hash.~~
 
 ## Skipped
 
+~~ - collapse the `watch` feature (daemon) and scan options into a command?~~ lazy search update
 ~~- collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search~~ solved by piping commands
 
 <!--

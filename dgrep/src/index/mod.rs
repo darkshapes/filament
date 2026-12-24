@@ -219,6 +219,7 @@ pub async fn index(
     _force: bool,
     global: bool,
     model: Option<ModelType>,
+    max_file_size: usize,
 ) -> Result<()> {
     let project_path = path.clone().unwrap_or_else(|| PathBuf::from("."));
     let canonical_path = project_path.canonicalize()?;
@@ -429,7 +430,7 @@ pub async fn index(
     println!("{}", "-".repeat(60));
 
     let start = Instant::now();
-    let mut chunker = SemanticChunker::new(100, 2000, 10);
+    let mut chunker = SemanticChunker::new(100, 2000, 10).with_max_file_size(max_file_size);
     let mut all_chunks = Vec::new();
 
     // Verbose runs keep plain per-file output; otherwise one shared bar.
@@ -437,7 +438,8 @@ pub async fn index(
         progress::start(files_to_index.len() as u64);
     }
 
-    let mut skipped_files = 0;
+    let mut skipped_utf8 = 0;
+    let mut skipped_oversized = 0;
     for (file, _old_chunk_ids) in &files_to_index {
         if is_verbose() {
             println!("   Chunking {}", file.path.display());
@@ -446,11 +448,18 @@ pub async fn index(
             progress::set_message(name.into_owned());
         }
 
+        // Skip oversized files before reading them into memory.
+        if file.size as usize > max_file_size {
+            skipped_oversized += 1;
+            progress::inc(1);
+            continue;
+        }
+
         // Skip files that aren't valid UTF-8
         let source_code = match std::fs::read_to_string(&file.path) {
             Ok(content) => content,
             Err(_) => {
-                skipped_files += 1;
+                skipped_utf8 += 1;
                 progress::inc(1);
                 continue;
             }
@@ -467,8 +476,14 @@ pub async fn index(
         progress::stop();
     }
 
-    if skipped_files > 0 {
-        println!("   ⟁  Skipped {} files (invalid UTF-8)", skipped_files);
+    if skipped_utf8 > 0 {
+        println!("   ⟁  Skipped {} files (invalid UTF-8)", skipped_utf8);
+    }
+    if skipped_oversized > 0 {
+        println!(
+            "   ⟁  Skipped {} files (exceeds {} byte limit)",
+            skipped_oversized, max_file_size
+        );
     }
 
     let chunking_duration = start.elapsed();

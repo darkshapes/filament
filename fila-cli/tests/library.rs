@@ -289,6 +289,7 @@ mod ml {
                 global: false,
                 model: None,
                 enrich: false,
+                max_file_size: dgrep::chunker::DEFAULT_MAX_FILE_SIZE,
             },
             iso.paths(),
         )
@@ -344,6 +345,7 @@ mod ml {
                 global: true,
                 model: None,
                 enrich: false,
+                max_file_size: dgrep::chunker::DEFAULT_MAX_FILE_SIZE,
             },
             iso.paths(),
         )
@@ -380,6 +382,7 @@ mod ml {
                 global: false,
                 model: None,
                 enrich: false,
+                max_file_size: dgrep::chunker::DEFAULT_MAX_FILE_SIZE,
             },
             iso.paths(),
         )

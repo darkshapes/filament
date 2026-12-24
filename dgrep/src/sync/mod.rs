@@ -29,17 +29,23 @@ impl SyncReport {
 }
 
 /// Re-embed changed files under the project rooted at `db_path`'s parent, then
-/// rebuild the index if anything changed.
+/// rebuild the index if anything changed. Files larger than `max_file_size`
+/// bytes are skipped (not read) with a warning.
 ///
 /// Wipes the database first when its recorded model differs from `model`:
 /// stored embeddings came from a different model/dimension set and cannot be
 /// compared against new queries.
-pub fn sync(db_path: &Path, model_type: ModelType, paths: &Paths) -> Result<SyncReport> {
+pub fn sync(
+    db_path: &Path,
+    model_type: ModelType,
+    paths: &Paths,
+    max_file_size: usize,
+) -> Result<SyncReport> {
     let project_root = db_path.parent().unwrap_or(Path::new("."));
     let (files, _) = FileWalker::new(project_root.to_path_buf()).walk()?;
 
     let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
-    let mut chunker = SemanticChunker::new(100, 2000, 10);
+    let mut chunker = SemanticChunker::new(100, 2000, 10).with_max_file_size(max_file_size);
     let mut store = VectorStore::new(db_path, model_type.dimensions())?;
 
     if let Some(meta) = store.get_db_metadata()? {
@@ -57,6 +63,15 @@ pub fn sync(db_path: &Path, model_type: ModelType, paths: &Paths) -> Result<Sync
 
     let mut report = SyncReport::default();
     for file in &files {
+        if file.size as usize > max_file_size {
+            tracing::warn!(
+                "skipping {} ({} bytes exceeds {} byte limit)",
+                file.path.display(),
+                file.size,
+                max_file_size
+            );
+            continue;
+        }
         let (needs_reindex, old_chunk_ids) = store.check_file_needs_reindex(&file.path)?;
         if !needs_reindex {
             continue;

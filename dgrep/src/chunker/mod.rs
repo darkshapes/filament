@@ -4,14 +4,12 @@
 use anyhow::Result;
 use std::path::Path;
 
-mod dedup;
 mod extractor;
 mod fallback;
 mod parser;
 mod semantic;
-mod tree_sitter;
 
-pub use parser::{CodeParser, ParsedCode};
+pub use parser::{CodeParser, ParsedCode, DEFAULT_MAX_FILE_SIZE};
 pub use semantic::SemanticChunker;
 
 /// Default number of context lines before/after a chunk
@@ -97,11 +95,6 @@ impl Chunk {
     /// (`fila:chunk:v1:` domain, BLAKE3 via `fila-hash`)
     pub fn compute_hash(content: &str) -> String {
         fila_hash::hash_bytes("fila:chunk:v1:", content.as_bytes())
-    }
-
-    /// Check if this chunk is likely a duplicate based on hash
-    pub fn is_duplicate_of(&self, other: &Chunk) -> bool {
-        self.hash == other.hash
     }
 
     /// Get the number of lines in this chunk

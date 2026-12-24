@@ -114,7 +114,7 @@ fn default_schema_version() -> String {
 
 /// `[index]`: settings that change what gets embedded. Pinning them in the
 /// repo prevents per-invocation drift between index runs.
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct IndexConfig {
     /// Embedding model name; `None` uses the built-in default model.
@@ -124,6 +124,25 @@ pub struct IndexConfig {
     /// embeddings; toggling requires a re-index).
     #[serde(default)]
     pub enrich: bool,
+    /// Files larger than this many MB are skipped during index/sync instead
+    /// of read and parsed.
+    #[serde(default = "default_max_file_size_mb")]
+    pub max_file_size_mb: u64,
+}
+
+impl Default for IndexConfig {
+    fn default() -> Self {
+        Self {
+            model: None,
+            enrich: false,
+            max_file_size_mb: default_max_file_size_mb(),
+        }
+    }
+}
+
+fn default_max_file_size_mb() -> u64 {
+    // Matches dgrep::chunker::DEFAULT_MAX_FILE_SIZE (2 MB).
+    (dgrep::chunker::DEFAULT_MAX_FILE_SIZE / (1024 * 1024)) as u64
 }
 
 /// `[search]`: retrieval tuning, stable per project.
@@ -439,6 +458,7 @@ extensions = ["tmp"]
 [index]
 model = "all-MiniLM-L6-v2"
 enrich = true
+max_file_size_mb = 5
 
 [search]
 max_results = 100
@@ -457,6 +477,7 @@ vector_only = true
         assert!(!cfg.scanner.calculate_hashes);
         assert_eq!(cfg.index.model.as_deref(), Some("all-MiniLM-L6-v2"));
         assert!(cfg.index.enrich);
+        assert_eq!(cfg.index.max_file_size_mb, 5);
         assert_eq!(cfg.search.max_results, 100);
         assert!(cfg.search.rerank);
         assert_eq!(cfg.search.rerank_top, 25);
@@ -478,6 +499,26 @@ vector_only = true
     fn parse_empty_file_is_valid() {
         let cfg: FilaConfig = toml::from_str("").unwrap();
         assert_eq!(cfg, FilaConfig::default());
+    }
+
+    #[test]
+    fn index_max_file_size_mb_defaults_and_parses() {
+        assert_eq!(IndexConfig::default().max_file_size_mb, 2);
+        assert_eq!(
+            (IndexConfig::default().max_file_size_mb as usize) * 1024 * 1024,
+            dgrep::chunker::DEFAULT_MAX_FILE_SIZE,
+            "config default must match the dgrep constant"
+        );
+
+        let cfg: FilaConfig = toml::from_str("[index]\nmax_file_size_mb = 8\n").unwrap();
+        assert_eq!(cfg.index.max_file_size_mb, 8);
+
+        let cfg: FilaConfig = toml::from_str("[index]\nenrich = true\n").unwrap();
+        assert_eq!(
+            cfg.index.max_file_size_mb,
+            default_max_file_size_mb(),
+            "absent key must fall back to the dgrep default"
+        );
     }
 
     #[test]

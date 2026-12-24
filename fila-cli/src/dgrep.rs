@@ -43,6 +43,8 @@ pub struct IndexRequest {
     /// Feed grahm symbol context into chunks before embedding (Stage 2.4).
     /// Changes embeddings; toggle consistently or re-index.
     pub enrich: bool,
+    /// Files larger than this many bytes are skipped (not read) while chunking.
+    pub max_file_size: usize,
 }
 
 /// Products of [`index`], returned before any rendering.
@@ -173,7 +175,7 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
     }
 
     // Phase 2: chunking
-    let mut chunker = SemanticChunker::new(100, 2000, 10);
+    let mut chunker = SemanticChunker::new(100, 2000, 10).with_max_file_size(req.max_file_size);
     let mut all_chunks = Vec::new();
     if !dgrep::output::is_verbose() {
         dgrep::embed::progress::start(files_to_index.len() as u64);
@@ -184,6 +186,16 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
         } else {
             let name = file.path.file_name().unwrap().to_string_lossy();
             dgrep::embed::progress::set_message(name.into_owned());
+        }
+        if file.size as usize > req.max_file_size {
+            tracing::warn!(
+                "skipping {} ({} bytes exceeds {} byte limit)",
+                file.path.display(),
+                file.size,
+                req.max_file_size
+            );
+            dgrep::embed::progress::inc(1);
+            continue;
         }
         let Ok(source) = fs::read_to_string(&file.path) else {
             dgrep::embed::progress::inc(1);
@@ -375,6 +387,9 @@ pub struct SearchRequest {
     pub rerank_top: usize,
     /// Post-retrieval, pre-rerank allowlist (`--narrow`).
     pub candidates: Option<CandidateSet>,
+    /// Files larger than this many bytes are skipped during an incremental
+    /// sync (`sync: true`).
+    pub max_file_size: usize,
 }
 
 impl SearchRequest {
@@ -393,6 +408,7 @@ impl SearchRequest {
             rerank: false,
             rerank_top: 50,
             candidates: None,
+            max_file_size: dgrep::chunker::DEFAULT_MAX_FILE_SIZE,
         }
     }
 }
@@ -493,7 +509,7 @@ pub async fn search(
     for db_path in &db_paths {
         let db_start = Instant::now();
         if req.sync {
-            dgrep::sync::sync(db_path, model_type, paths)?;
+            dgrep::sync::sync(db_path, model_type, paths, req.max_file_size)?;
         }
 
         // Read-only open: search must not take the LMDB write lock.

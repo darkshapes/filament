@@ -199,11 +199,6 @@ impl CachedBatchEmbedder {
         Ok(embedded)
     }
 
-    /// Get cache statistics
-    pub fn cache_stats(&self) -> CacheStats {
-        self.cache.stats()
-    }
-
     /// Clear the cache
     pub fn clear_cache(&self) {
         self.cache.clear();

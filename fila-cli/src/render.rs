@@ -566,6 +566,10 @@ pub fn config_show_json_value(
                     "enrich",
                     key(Value::from(config.index.enrich), source(file)),
                 ),
+                (
+                    "max_file_size_mb",
+                    key(Value::from(config.index.max_file_size_mb), source(file)),
+                ),
             ]),
         ),
         (
@@ -706,6 +710,10 @@ pub fn config_show_text(
                     .unwrap_or_else(|| "<default>".into()),
             ),
             ("enrich", config.index.enrich.to_string()),
+            (
+                "max_file_size_mb",
+                config.index.max_file_size_mb.to_string(),
+            ),
         ],
         source,
     );

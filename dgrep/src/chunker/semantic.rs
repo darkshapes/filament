@@ -33,6 +33,12 @@ impl SemanticChunker {
         self
     }
 
+    /// Set the maximum file size in bytes the parser accepts.
+    pub fn with_max_file_size(mut self, max_file_size: usize) -> Self {
+        self.parser = CodeParser::with_max_file_size(max_file_size);
+        self
+    }
+
     /// Chunk a file using semantic analysis
     pub fn chunk_semantic(
         &mut self,
@@ -429,7 +435,6 @@ impl<'a> GapTracker<'a> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::chunker::tree_sitter::TreeSitterChunker;
 
     #[test]
     fn test_semantic_chunker_creation() {
@@ -440,24 +445,33 @@ mod tests {
     }
 
     #[test]
+    fn test_chunk_semantic_rejects_source_over_cap() {
+        let mut chunker = SemanticChunker::new(100, 2000, 10).with_max_file_size(10);
+        let err = chunker
+            .chunk_semantic(Language::Rust, Path::new("t.rs"), "fn main() { long }")
+            .unwrap_err();
+        assert!(
+            format!("{err:#}").contains("file too large"),
+            "expected a file-too-large error, got: {err:#}"
+        );
+    }
+
+    #[test]
+    fn test_chunk_semantic_accepts_source_under_cap() {
+        let mut chunker = SemanticChunker::new(100, 2000, 10).with_max_file_size(1024);
+        let chunks = chunker
+            .chunk_semantic(Language::Rust, Path::new("t.rs"), "fn main() {}")
+            .unwrap();
+        assert!(!chunks.is_empty());
+    }
+
+    #[test]
     fn test_overlap_exceeds_max_chunk_lines_fallback() {
         let mut chunker = SemanticChunker::new(5, 100, 10);
         let content = (0..20).map(|i| format!("line {}", i)).collect::<Vec<_>>().join("\n");
 
         let chunks = chunker
             .chunk_semantic(Language::Unknown, Path::new("notes.txt"), &content)
-            .expect("overlap > max_chunk_lines must not fail");
-
-        assert!(!chunks.is_empty());
-    }
-
-    #[test]
-    fn test_overlap_exceeds_max_chunk_lines_tree_sitter_chunker() {
-        let chunker = TreeSitterChunker::new(5, 100, 10);
-        let content = (0..20).map(|i| format!("line {}", i)).collect::<Vec<_>>().join("\n");
-
-        let chunks = chunker
-            .chunk_file(Path::new("notes.txt"), &content)
             .expect("overlap > max_chunk_lines must not fail");
 
         assert!(!chunks.is_empty());
