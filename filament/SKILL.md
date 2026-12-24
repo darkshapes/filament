@@ -145,10 +145,11 @@ NVIDIA CUDA support additionally requires [cuDNN 9.x](https://docs.nvidia.com/de
 ```bash
 git clone https://github.com/darkshapes/filament
 cd filament
-cargo build                       # CPU only
-cargo build --features coreml     # Apple
-cargo build --features cuda       # NVIDIA
-cargo build --features rocm       # AMD
+cargo build                                         # CPU only
+cargo build --workspace --release --features coreml # Apple
+cargo build --workspace --release --features cuda   # NVIDIA
+cargo build --workspace --release --features rocm   # AMD
+```
 ```
 
 `fila` standalone is in `/target/release`

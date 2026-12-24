@@ -39,10 +39,10 @@ cd filament
 Opt in to a single hardware acceleration backend at build time
 
 ```bash
-cargo build                       # CPU only
-cargo build --features coreml     # Apple
-cargo build --features cuda       # NVIDIA
-cargo build --features rocm       # AMD
+cargo build                                         # CPU only
+cargo build --workspace --release --features coreml # Apple
+cargo build --workspace --release --features cuda   # NVIDIA
+cargo build --workspace --release --features rocm   # AMD
 ```
 
 `fila` standalone app will be in `/target/release` folder

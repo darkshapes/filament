@@ -60,10 +60,13 @@ fn open_sub_dbs(env: &Env) -> Result<SubDbs> {
     Ok((vectors, chunks, file_metadata, db_metadata))
 }
 
-/// Probe the arroy index; `false` when the database holds no built index.
-fn probe_indexed(env: &Env, vectors: &ArroyDatabase<Cosine>) -> Result<bool> {
+/// Dimensions recorded in the built arroy index, or `None` when there is none.
+fn probe_indexed(env: &Env, vectors: &ArroyDatabase<Cosine>) -> Result<Option<usize>> {
     let rtxn = env.read_txn()?;
-    Ok(Reader::open(&rtxn, 0, *vectors).is_ok())
+    match Reader::open(&rtxn, 0, *vectors) {
+        Ok(reader) => Ok(Some(reader.dimensions())),
+        Err(_) => Ok(None),
+    }
 }
 
 /// LMDB refuses a second open of an environment whose options differ from the
@@ -358,23 +361,15 @@ impl VectorStore {
                 .open(db_path)?
         };
         let (vectors, chunks, file_metadata, db_metadata) = open_sub_dbs(&env)?;
-        if !probe_indexed(&env, &vectors)? {
+        // Dimensions come from the built index, not from `db_metadata`: the
+        // index is what search actually reads, and writers like `sync` rebuild
+        // it without touching that record.
+        let Some(dimensions) = probe_indexed(&env, &vectors)? else {
             return Err(anyhow!(
                 "Vector index not built at {} (run `fila index` first)",
                 db_path.display()
             ));
-        }
-        let rtxn = env.read_txn()?;
-        let dimensions = db_metadata
-            .get(&rtxn, "metadata")?
-            .map(|meta| meta.dimensions)
-            .ok_or_else(|| {
-                anyhow!(
-                    "Database at {} has no stored metadata (run `fila index` first)",
-                    db_path.display()
-                )
-            })?;
-        drop(rtxn);
+        };
 
         Ok(ReadStore {
             inner: StoreInner {
@@ -383,8 +378,8 @@ impl VectorStore {
                 chunks,
                 file_metadata,
                 db_metadata,
-                // Read from the stored DbMetadata: search validates query
-                // embeddings against the database's real dimensions.
+                // Search validates query embeddings against this, so it must be
+                // the index's own dimension count.
                 dimensions,
             },
             indexed: true,
