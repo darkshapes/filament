@@ -7,11 +7,16 @@
 //! are ignored.
 
 /// Files whose production stdout must go through `info_print!`.
-const GUARDED_FILES: [&str; 3] = ["src/index/mod.rs", "src/daemon/mod.rs", "src/database/mod.rs"];
+const GUARDED_FILES: [&str; 3] = [
+    "src/index/mod.rs",
+    "src/daemon/mod.rs",
+    "src/database/mod.rs",
+];
 
 #[test]
 fn no_raw_println_in_production_code() {
-    let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR is set by cargo");
+    let manifest_dir =
+        std::env::var("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR is set by cargo");
     for rel in GUARDED_FILES {
         let path = std::path::Path::new(&manifest_dir).join(rel);
         let Ok(src) = std::fs::read_to_string(&path) else {

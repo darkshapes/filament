@@ -9,9 +9,9 @@ use crate::embed::progress;
 use crate::embed::{EmbeddingService, ModelType};
 use crate::file::FileWalker;
 use crate::fts::FtsStore;
-use crate::{info_print, output::is_verbose};
 use crate::paths::Paths;
 use crate::vectordb::{VectorStore, SCHEMA_VERSION};
+use crate::{info_print, output::is_verbose};
 
 /// Build the error returned when an existing database cannot serve the
 /// requested model. Policy: never erase automatically — name the database,
@@ -434,10 +434,7 @@ pub async fn index(
         info_print!("      Deleted: {}", files_to_delete.len());
 
         if files_to_index.is_empty() && files_to_delete.is_empty() {
-            info_print!(
-                "\n{}",
-                "Database up to date. No changes detected.".green()
-            );
+            info_print!("\n{}", "Database up to date. No changes detected.".green());
             return Ok(());
         }
     } else {
@@ -502,7 +499,8 @@ pub async fn index(
     if skipped_oversized > 0 {
         info_print!(
             "   ⟁  Skipped {} files (exceeds {} byte limit)",
-            skipped_oversized, max_file_size
+            skipped_oversized,
+            max_file_size
         );
     }
 
@@ -636,10 +634,7 @@ pub async fn index(
     fts_store.commit()?;
 
     let fts_stats = fts_store.stats()?;
-    info_print!(
-        "FTS index updated ({} documents)",
-        fts_stats.num_documents
-    );
+    info_print!("FTS index updated ({} documents)", fts_stats.num_documents);
 
     let storage_duration = start.elapsed();
 
@@ -844,13 +839,15 @@ pub async fn stats(paths: &Paths, path: Option<PathBuf>) -> Result<()> {
         if combined.local_chunks > 0 {
             info_print!(
                 "    Local:  {} chunks from {} files",
-                combined.local_chunks, combined.local_files
+                combined.local_chunks,
+                combined.local_files
             );
         }
         if combined.global_chunks > 0 {
             info_print!(
                 "    Global: {} chunks from {} files",
-                combined.global_chunks, combined.global_files
+                combined.global_chunks,
+                combined.global_files
             );
         }
     }
@@ -985,7 +982,8 @@ fn print_repo_stats(_repo_path: &Path, db_path: &Path) -> Result<()> {
             Ok(stats) => {
                 info_print!(
                     "      {} chunks in {} files",
-                    stats.total_chunks, stats.total_files
+                    stats.total_chunks,
+                    stats.total_files
                 );
             }
             Err(_) => {
@@ -1009,26 +1007,53 @@ mod tests {
         let meta = crate::vectordb::DbMetadata::current("old-model", 384);
         let err = model_mismatch_error(Path::new("/repo/.fila.db"), &meta, "new-model", 768);
         let msg = format!("{err:#}");
-        assert!(msg.contains("/repo/.fila.db"), "must name the db path: {msg}");
-        assert!(msg.contains("old-model"), "must name the stored model: {msg}");
+        assert!(
+            msg.contains("/repo/.fila.db"),
+            "must name the db path: {msg}"
+        );
+        assert!(
+            msg.contains("old-model"),
+            "must name the stored model: {msg}"
+        );
         assert!(msg.contains("384"), "must name the stored dims: {msg}");
-        assert!(msg.contains("new-model"), "must name the wanted model: {msg}");
+        assert!(
+            msg.contains("new-model"),
+            "must name the wanted model: {msg}"
+        );
         assert!(msg.contains("768"), "must name the wanted dims: {msg}");
-        assert!(msg.contains("Delete the database directory"), "must give the remediation: {msg}");
-        assert!(msg.contains("fila index"), "must give the re-index command: {msg}");
+        assert!(
+            msg.contains("Delete the database directory"),
+            "must give the remediation: {msg}"
+        );
+        assert!(
+            msg.contains("fila index"),
+            "must give the re-index command: {msg}"
+        );
     }
 
     #[test]
     fn schema_mismatch_error_is_actionable() {
         let err = schema_mismatch_error(Path::new("/repo/.fila.db"), 1);
         let msg = format!("{err:#}");
-        assert!(msg.contains("/repo/.fila.db"), "must name the db path: {msg}");
-        assert!(msg.contains("v1"), "must name the stored schema version: {msg}");
+        assert!(
+            msg.contains("/repo/.fila.db"),
+            "must name the db path: {msg}"
+        );
+        assert!(
+            msg.contains("v1"),
+            "must name the stored schema version: {msg}"
+        );
         assert!(
             msg.contains(&format!("v{SCHEMA_VERSION}")),
             "must name the current schema version: {msg}"
         );
-        assert!(msg.contains("Delete the database directory"), "must give the remediation: {msg}");
-        assert!(msg.contains("fila index"), "must give the re-index command: {msg}");
+        assert!(
+            msg.contains("Delete the database directory"),
+            "must give the remediation: {msg}"
+        );
+        assert!(
+            msg.contains("fila index"),
+            "must give the re-index command: {msg}"
+        );
     }
 }

@@ -14,12 +14,33 @@ description: Kanban issue and todo list
 
 ## High Priority
 
-- ~: fila CLI: restructure `fila index`(and`fila model`) into subcommand groups mirroring `fila config`—`init --force`(confirm wipe+reindex),`show` (stats); bare command shows -help. Explicitly notate the CLI schema; document alongside schema-surfacing
-- +: surface schema versions in relevant locations, then consolidate schemas/contract to config.rs module(s)
+- ~: fila CLI: restructure `fila index`(and`fila model`) into subcommand groups mirroring `fila config`—`init --force`(confirm wipe+reindex),`show` (stats); bare command shows -help. Explicitly notate the CLI schema
+- +: surface schema versions in relevant locations, then consolidate schemas/contract to config.rs module(s), special document file(s)
 - +: add EmbeddingGemma300M via fastembed support /// Quantized (4-bit) onnx-community/embeddinggemma-300m-ONNX
+- ~: Progress bar issues :
+
+  ```
+  Checking cache for 2785 chunks...
+  [00:00:00] ░ 10/2785 checking cache Found 0 in cache, embedding 2785 new chunks
+  Embedding 2785 chunks (batch size: 32)...
+  [00:00:31] ████████████████████████████████████████ 5570/2785 batch 88/88 · chunks 2785-2785
+  Checking cache for 243457 chunks...
+  [00:00:00] █████████████████▒ 106504/243457 checking cache Found 0 in cache, embedding 243457 new chunks
+  Embedding 243457 chunks (batch size: 32)...
+  [00:54:58] ████████████████████████████████████████ 486914/243457 batch 7609/7609 · chunks 243457-243457
+  [00:00:00] ██████████████████████████████████████▒ 8042/8356 checking cache Found 0 in cache, embedding 8356 new chunks
+  Embedding 8356 chunks (batch size: 32)...
+  [00:01:26] ████████████████████████████████████████ 16712/8356 batch 262/262 · chunks 8353-8356
+  [00:00:00] ███████████░ 25411/90366 checking cache Found 0 in cache, embedding 90366 new chunks
+  Embedding 90366 chunks (batch size: 32)...
+  [00:17:28] ████████████████████████████████████████ 180732/90366 batch 2824/2824 · chunks 90337-90366
+
+  ░ never goes away in the first bar, and never shows for the second bar. note the batch HH:MM:SS - this time ealpses with no bar changes.
+  ```
+
+- ~: Apply "Keep the project license information in the header of `fila-...` Rust files" `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
 - +: cache tree-sitter parser
 - +: integrate 'calling' feature into library
-- - Apply "Keep the project license information in the header of `fila-...` Rust files" `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
 
 ## Medium Priority
 
@@ -80,14 +101,29 @@ description: Kanban issue and todo list
 ~~ - collapse the `watch` feature (daemon) and scan options into a command?~~ lazy index++
 ~~- collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search~~ solved by piping commands
 
-<!--
-- https://github.com/rustic-ai/uni-xervo/
-- https://github.com/protortyp/rerank-mini
-- https://github.com/beir-cellar/beir
-- https://github.com/facebookresearch/faiss
-- https://github.com/lightonai/fastkmeans-rs
-- https://github.com/homevision/rs-scout
-- https://github.com/joe32140/fast-plaid/
-- https://github.com/torunf/CodeSearch
-- https://github.com/pykeio/ort
-- https://github.com/EthicalML/awesome-production-machine-learning -->
+## Open Questions
+
+??
+
+- prepare_text clean_docstring diverges: B unwraps whole-string """…"""; A does not, and its own test asserts the non-unwrap (A batch.rs:302-307). Observable embedding difference.
+
+- grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
+  field came from. `fila report` keeps the layers separate within one document. mind the drift
+
+- emits 0-based start / exclusive end, the old 0-based leak made find_impact queries unresolvable. Subtle but correct: in the fallback and gap paths A does start + 1 but leaves end unshifted, since a 0-based exclusive bound equals a 1-based inclusive line number. Consumers were updated in lockstep (A mcp/get_chunk.rs:362 subtracts 1 before slicing).
+  • GapTracker::mark_covered is off-by-one in both. B semantic.rs:334 / A semantic.rs:677 are identical:
+  for i in start_line..=end_line.min(self.covered.len().saturating_sub(1)) {
+  The ..= marks the line at end_position().row as covered, but tree-sitter's end_position().row is exclusive — for a definition ending
+  exactly at EOF that row equals lines.len(), so it marks one line past the definition. In A the covered bitmap is 0-based while chunk
+  lines are 1-based; the bitmap is only ever indexed by tree-sitter rows (A semantic.rs:358, :692) so this stays internally coherent,
+  but the last line of a file-ending definition is spuriously suppressed from gap output. For an empty file, covered.len() == 0,
+  saturating_sub yields 0, start_line..=0 iterates row 0, the if i < self.covered.len() guard rejects it — safe.
+  • split_if_needed / split_oversized line attribution drifts. A semantic.rs:592-594:
+
+  chunk.start_line + i,
+  chunk.start_line + end,
+  With a 1-based start and i a 0-based offset within chunk.content, the first split part is reported at start_line + 0 — correct — but
+  each subsequent part advances by stride, not by the number of lines actually consumed, and end is an exclusive bound added to an
+  inclusive-based start. Identical code in B (B semantic.rs:251-252), so this is a shared latent bug, not a regression. It only fires
+  when split_if_needed actually splits (chunk > 100 lines or > 2000 chars), and test_chunk_splitting (A semantic.rs:1123) never asserts
+  on the line numbers.

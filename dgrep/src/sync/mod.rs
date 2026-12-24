@@ -131,7 +131,10 @@ mod tests {
     #[test]
     fn sync_records_model_metadata() {
         let dir = tempdir().unwrap();
-        let paths = Paths::new(dir.path().join("state"), Paths::from_env().model_cache().to_path_buf());
+        let paths = Paths::new(
+            dir.path().join("state"),
+            Paths::from_env().model_cache().to_path_buf(),
+        );
         let model = ModelType::AllMiniLML6V2Q;
         // Model load failure => the model is not cached; skip (sync would fail too).
         if FastEmbedder::with_model_and_paths(model, &paths).is_err() {
@@ -139,18 +142,28 @@ mod tests {
             return;
         }
 
-        std::fs::write(dir.path().join("sample.rs"), "fn sample() { println!(\"hi\"); }\n").unwrap();
+        std::fs::write(
+            dir.path().join("sample.rs"),
+            "fn sample() { println!(\"hi\"); }\n",
+        )
+        .unwrap();
         let db_path = dir.path().join(".fila.db");
 
-        let Ok(report) = sync(&db_path, model, &paths, 1_000_000).inspect_err(|e| {
-            eprintln!("skipping: LMDB unavailable in this environment: {e}")
-        }) else {
+        let Ok(report) = sync(&db_path, model, &paths, 1_000_000)
+            .inspect_err(|e| eprintln!("skipping: LMDB unavailable in this environment: {e}"))
+        else {
             return;
         };
-        assert!(report.updated >= 1, "expected sample.rs to be indexed: {report:?}");
+        assert!(
+            report.updated >= 1,
+            "expected sample.rs to be indexed: {report:?}"
+        );
 
         let store = VectorStore::open_readonly(&db_path).unwrap();
-        let meta = store.get_db_metadata().unwrap().expect("sync must record model metadata");
+        let meta = store
+            .get_db_metadata()
+            .unwrap()
+            .expect("sync must record model metadata");
         assert!(meta.is_current(model.name(), model.dimensions()));
     }
 
@@ -159,13 +172,14 @@ mod tests {
     // needed.
     #[test]
     fn mismatched_model_metadata_is_detectable() {
-        let Ok(dir) = tempdir().inspect_err(|e| eprintln!("skipping: tempdir unavailable: {e}")) else {
+        let Ok(dir) = tempdir().inspect_err(|e| eprintln!("skipping: tempdir unavailable: {e}"))
+        else {
             return;
         };
         let db_path = dir.path().join("db");
-        let Ok(mut store) = VectorStore::new(&db_path, 384).inspect_err(|e| {
-            eprintln!("skipping: LMDB unavailable in this environment: {e}")
-        }) else {
+        let Ok(mut store) = VectorStore::new(&db_path, 384)
+            .inspect_err(|e| eprintln!("skipping: LMDB unavailable in this environment: {e}"))
+        else {
             return;
         };
         store
@@ -175,20 +189,33 @@ mod tests {
         drop(store);
 
         let store = VectorStore::new(&db_path, 384).unwrap();
-        let meta = store.get_db_metadata().unwrap().expect("metadata must persist");
+        let meta = store
+            .get_db_metadata()
+            .unwrap()
+            .expect("metadata must persist");
         assert!(meta.is_current("model-a", 384));
-        assert!(!meta.is_current("model-b", 384), "model mismatch must be detectable");
-        assert!(!meta.is_current("model-a", 768), "dimension mismatch must be detectable");
+        assert!(
+            !meta.is_current("model-b", 384),
+            "model mismatch must be detectable"
+        );
+        assert!(
+            !meta.is_current("model-a", 768),
+            "dimension mismatch must be detectable"
+        );
     }
 
     // Error + guidance policy: a store recorded for "old-model" plus a sync with
     // a different model must error out and leave the database directory intact.
     #[test]
     fn sync_errors_on_model_mismatch_without_erasing() {
-        let Ok(dir) = tempdir().inspect_err(|e| eprintln!("skipping: tempdir unavailable: {e}")) else {
+        let Ok(dir) = tempdir().inspect_err(|e| eprintln!("skipping: tempdir unavailable: {e}"))
+        else {
             return;
         };
-        let paths = Paths::new(dir.path().join("state"), Paths::from_env().model_cache().to_path_buf());
+        let paths = Paths::new(
+            dir.path().join("state"),
+            Paths::from_env().model_cache().to_path_buf(),
+        );
         // Model load failure => the model is not cached; skip (sync would fail too).
         if FastEmbedder::with_model_and_paths(ModelType::AllMiniLML6V2Q, &paths).is_err() {
             eprintln!("skipping: embedding model not available");
@@ -196,9 +223,9 @@ mod tests {
         }
 
         let db_path = dir.path().join(".fila.db");
-        let Ok(mut store) = VectorStore::new(&db_path, 384).inspect_err(|e| {
-            eprintln!("skipping: LMDB unavailable in this environment: {e}")
-        }) else {
+        let Ok(mut store) = VectorStore::new(&db_path, 384)
+            .inspect_err(|e| eprintln!("skipping: LMDB unavailable in this environment: {e}"))
+        else {
             return;
         };
         store
@@ -210,10 +237,25 @@ mod tests {
         let err = sync(&db_path, ModelType::AllMiniLML6V2Q, &paths, 1_000_000)
             .expect_err("model mismatch must error, not wipe");
         let msg = format!("{err:#}");
-        assert!(msg.contains("old-model"), "error must name the stored model: {msg}");
-        assert!(msg.contains(&db_path.display().to_string()), "error must name the db path: {msg}");
-        assert!(msg.contains("Delete the database directory"), "error must give the remediation: {msg}");
-        assert!(msg.contains("fila index"), "error must give the re-index command: {msg}");
-        assert!(db_path.exists(), "the database directory must survive the mismatch");
+        assert!(
+            msg.contains("old-model"),
+            "error must name the stored model: {msg}"
+        );
+        assert!(
+            msg.contains(&db_path.display().to_string()),
+            "error must name the db path: {msg}"
+        );
+        assert!(
+            msg.contains("Delete the database directory"),
+            "error must give the remediation: {msg}"
+        );
+        assert!(
+            msg.contains("fila index"),
+            "error must give the re-index command: {msg}"
+        );
+        assert!(
+            db_path.exists(),
+            "the database directory must survive the mismatch"
+        );
     }
 }

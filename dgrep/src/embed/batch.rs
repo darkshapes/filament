@@ -173,7 +173,11 @@ impl BatchEmbedder {
                 .collect();
 
             // Generate embeddings
-            let embeddings = self.embedder.lock().expect("embedder mutex poisoned").embed_batch(texts)?;
+            let embeddings = self
+                .embedder
+                .lock()
+                .expect("embedder mutex poisoned")
+                .embed_batch(texts)?;
 
             // Combine chunks with embeddings
             for (chunk, embedding) in chunk_batch.iter().zip(embeddings) {
@@ -188,7 +192,11 @@ impl BatchEmbedder {
     /// Embed a single chunk
     pub fn embed_chunk(&mut self, chunk: Chunk) -> Result<EmbeddedChunk> {
         let text = self.prepare_text(&chunk);
-        let embedding = self.embedder.lock().expect("embedder mutex poisoned").embed_one(&text)?;
+        let embedding = self
+            .embedder
+            .lock()
+            .expect("embedder mutex poisoned")
+            .embed_one(&text)?;
         Ok(EmbeddedChunk::new(chunk, embedding))
     }
 
@@ -233,13 +241,19 @@ impl BatchEmbedder {
         // Add main content
         parts.push(format!("Code:\n{}", chunk.content));
 
-        truncate_to_bytes(&format!("{}{}", prefix, parts.join("\n")), DEFAULT_MAX_INPUT_BYTES)
-            .to_string()
+        truncate_to_bytes(
+            &format!("{}{}", prefix, parts.join("\n")),
+            DEFAULT_MAX_INPUT_BYTES,
+        )
+        .to_string()
     }
 
     /// Get embedding dimensions
     pub fn dimensions(&self) -> usize {
-        self.embedder.lock().expect("embedder mutex poisoned").dimensions()
+        self.embedder
+            .lock()
+            .expect("embedder mutex poisoned")
+            .dimensions()
     }
 
     /// Get embedder (locks mutex and returns copy of embedder for reading)
@@ -348,7 +362,10 @@ mod tests {
         let t = truncate_to_bytes(&s, DEFAULT_MAX_INPUT_BYTES);
         assert!(t.len() <= DEFAULT_MAX_INPUT_BYTES);
         assert!(s.is_char_boundary(t.len()));
-        assert!(!t.contains('世'), "cut must land before the straddling char");
+        assert!(
+            !t.contains('世'),
+            "cut must land before the straddling char"
+        );
         assert_eq!(t, &s[..DEFAULT_MAX_INPUT_BYTES - 2]);
     }
 

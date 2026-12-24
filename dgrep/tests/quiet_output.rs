@@ -110,10 +110,8 @@ fn clear_is_quiet_on_absent_database() {
     let repo = tempfile::tempdir().expect("tempdir for repo");
     let (_state, _cache, paths) = scratch_paths();
 
-    block(async {
-        index::clear(&paths, Some(repo.path().to_path_buf()), false, None).await
-    })
-    .expect("clear on absent db must succeed under quiet");
+    block(async { index::clear(&paths, Some(repo.path().to_path_buf()), false, None).await })
+        .expect("clear on absent db must succeed under quiet");
 }
 
 /// Counter-case: the interactive Cancel prompt in `clear()` is a documented
@@ -141,7 +139,8 @@ fn clear_interactive_prompt_remains_ungated_and_tagged() {
         .lines()
         .filter(|l| {
             let t = l.trim_start();
-            (t.starts_with("println!(") || t.starts_with("print!(")) && !l.contains("quiet-exception")
+            (t.starts_with("println!(") || t.starts_with("print!("))
+                && !l.contains("quiet-exception")
         })
         .collect();
     assert!(
@@ -163,7 +162,9 @@ fn clear_interactive_prompt_remains_ungated_and_tagged() {
 fn daemon_banner_is_gated_under_quiet() {
     let production = production_source("src/daemon/mod.rs");
     assert!(
-        !production.lines().any(|l| l.trim_start().starts_with("println!(")),
+        !production
+            .lines()
+            .any(|l| l.trim_start().starts_with("println!(")),
         "daemon production code must not contain raw println!"
     );
     assert!(

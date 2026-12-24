@@ -145,7 +145,6 @@ impl SemanticChunker {
             // row; +1 converts to the exclusive end used by mark_covered.
             gap_tracker.mark_covered(node.start_position().row, node.end_position().row + 1);
 
-
             // Extract metadata using the language extractor
             let kind = extractor.classify(node);
             let name = extractor.extract_name(node, source);
@@ -468,7 +467,10 @@ mod tests {
     #[test]
     fn test_overlap_exceeds_max_chunk_lines_fallback() {
         let mut chunker = SemanticChunker::new(5, 100, 10);
-        let content = (0..20).map(|i| format!("line {}", i)).collect::<Vec<_>>().join("\n");
+        let content = (0..20)
+            .map(|i| format!("line {}", i))
+            .collect::<Vec<_>>()
+            .join("\n");
 
         let chunks = chunker
             .chunk_semantic(Language::Unknown, Path::new("notes.txt"), &content)
@@ -663,7 +665,9 @@ class Calculator:
 
         // Lines before the definition still produce a gap.
         assert!(
-            chunks.iter().any(|c| c.kind == ChunkKind::Block && c.content.contains("use foo;")),
+            chunks
+                .iter()
+                .any(|c| c.kind == ChunkKind::Block && c.content.contains("use foo;")),
             "leading gap must be preserved"
         );
     }
@@ -731,12 +735,18 @@ impl MyStruct {
 
     #[test]
     fn test_chunk_file_trait_preserves_context_lines() {
-        let mut lines: Vec<String> =
-            ["fn first() {", "    let x = 1;", "}", ""].iter().map(|s| s.to_string()).collect();
+        let mut lines: Vec<String> = ["fn first() {", "    let x = 1;", "}", ""]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
         for i in 0..10 {
             lines.push(format!("let filler_{} = {};", i, i));
         }
-        lines.extend(["fn second() {", "    let y = 2;", "}"].into_iter().map(String::from));
+        lines.extend(
+            ["fn second() {", "    let y = 2;", "}"]
+                .into_iter()
+                .map(String::from),
+        );
         let content = lines.join("\n");
         let path = Path::new("t.rs");
 
@@ -763,7 +773,10 @@ impl MyStruct {
             .iter()
             .find(|c| c.content.contains("fn second"))
             .expect("second function chunk");
-        let default_prev = default_second.context_prev.as_deref().expect("context_prev");
+        let default_prev = default_second
+            .context_prev
+            .as_deref()
+            .expect("context_prev");
         assert_eq!(default_prev.lines().count(), DEFAULT_CONTEXT_LINES);
     }
 
@@ -771,7 +784,10 @@ impl MyStruct {
     fn test_split_zero_overlap_tiles_span_exactly() {
         // 20-line chunk at rows [100, 120), max=5, overlap=0.
         let chunker = SemanticChunker::new(5, usize::MAX, 0);
-        let content = (0..20).map(|i| format!("line {}", i)).collect::<Vec<_>>().join("\n");
+        let content = (0..20)
+            .map(|i| format!("line {}", i))
+            .collect::<Vec<_>>()
+            .join("\n");
         let chunk = Chunk::new(content, 100, 120, ChunkKind::Function, "t.rs".to_string());
 
         let splits = chunker.split_if_needed(chunk);
@@ -794,7 +810,10 @@ impl MyStruct {
         // or past chunk.end_line, with end_line beyond it as well.
         // Span = 10 rows, content = 20 lines, overlap=4 -> stride 1.
         let chunker = SemanticChunker::new(5, usize::MAX, 4);
-        let content = (0..20).map(|i| format!("line {}", i)).collect::<Vec<_>>().join("\n");
+        let content = (0..20)
+            .map(|i| format!("line {}", i))
+            .collect::<Vec<_>>()
+            .join("\n");
         let chunk = Chunk::new(content, 100, 110, ChunkKind::Function, "t.rs".to_string());
 
         let splits = chunker.split_if_needed(chunk);
@@ -802,9 +821,24 @@ impl MyStruct {
         assert_eq!(splits.first().unwrap().start_line, 100);
         assert_eq!(splits.last().unwrap().end_line, 110);
         for split in &splits {
-            assert!(split.end_line <= 110, "part [{}..{}] escapes chunk span", split.start_line, split.end_line);
-            assert!(split.start_line < split.end_line, "degenerate part [{}..{})", split.start_line, split.end_line);
-            assert!(!split.content.trim().is_empty(), "part [{}..{}) has empty content", split.start_line, split.end_line);
+            assert!(
+                split.end_line <= 110,
+                "part [{}..{}] escapes chunk span",
+                split.start_line,
+                split.end_line
+            );
+            assert!(
+                split.start_line < split.end_line,
+                "degenerate part [{}..{})",
+                split.start_line,
+                split.end_line
+            );
+            assert!(
+                !split.content.trim().is_empty(),
+                "part [{}..{}) has empty content",
+                split.start_line,
+                split.end_line
+            );
         }
     }
 
@@ -813,7 +847,10 @@ impl MyStruct {
         // max=5, overlap=1 -> stride 4. Consecutive parts share one line and
         // the final part clamps to the chunk end.
         let chunker = SemanticChunker::new(5, usize::MAX, 1);
-        let content = (0..20).map(|i| format!("line {}", i)).collect::<Vec<_>>().join("\n");
+        let content = (0..20)
+            .map(|i| format!("line {}", i))
+            .collect::<Vec<_>>()
+            .join("\n");
         let chunk = Chunk::new(content, 100, 120, ChunkKind::Function, "t.rs".to_string());
 
         let splits = chunker.split_if_needed(chunk);
@@ -834,4 +871,3 @@ impl MyStruct {
         }
     }
 }
-

@@ -7,8 +7,8 @@ use anyhow::{anyhow, Result};
 use std::path::{Path, PathBuf};
 
 use crate::embed::ModelType;
-use crate::info_print;
 use crate::index::get_search_db_paths;
+use crate::info_print;
 use crate::paths::Paths;
 use crate::vectordb::{SearchResult, VectorStore};
 

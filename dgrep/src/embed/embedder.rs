@@ -286,7 +286,9 @@ impl FastEmbedder {
             );
         }
         let eps = if eps.is_empty() {
-            vec![CPUExecutionProvider::default().with_arena_allocator(true).build()]
+            vec![CPUExecutionProvider::default()
+                .with_arena_allocator(true)
+                .build()]
         } else {
             eps
         };

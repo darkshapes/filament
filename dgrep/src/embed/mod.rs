@@ -1,8 +1,8 @@
 mod batch;
 mod cache;
 mod embedder;
-pub mod providers;
 pub mod progress;
+pub mod providers;
 
 pub use batch::{BatchEmbedder, EmbeddedChunk};
 pub use cache::{CacheStats, CachedBatchEmbedder};
@@ -63,7 +63,10 @@ impl EmbeddingService {
         let embedder_arc = &self.cached_embedder.batch_embedder.embedder;
         let text = format!("{}{}", self.model_type.query_prefix(), query);
         let text = batch::truncate_to_bytes(&text, batch::DEFAULT_MAX_INPUT_BYTES);
-        embedder_arc.lock().expect("embedder mutex poisoned!").embed_one(text)
+        embedder_arc
+            .lock()
+            .expect("embedder mutex poisoned!")
+            .embed_one(text)
     }
 
     /// Get embedding dimensions

@@ -67,7 +67,8 @@ pub async fn run_with_signal(
 
     info_print!(
         "   {} chunks from {} files",
-        stats.total_chunks, stats.total_files
+        stats.total_chunks,
+        stats.total_files
     );
 
     info_print!("\n{}", " Watching for file changes...".dimmed());
@@ -118,7 +119,8 @@ async fn watch_loop(
             Ok(report) if !report.is_empty() => {
                 info_print!(
                     "   Index updated ({} changed, {} deleted)",
-                    report.updated, report.deleted
+                    report.updated,
+                    report.deleted
                 );
             }
             Ok(_) => info_print!("   Already up to date"),

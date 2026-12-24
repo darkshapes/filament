@@ -244,10 +244,7 @@ pub fn index_text(products: &IndexProducts) -> Result<()> {
         };
         out.push_str(&format!("Mode:         {mode}\n"));
         out.push_str(&format!("New/changed:  {}\n", products.files_indexed));
-        out.push_str(&format!(
-            "Existing:     {} \n",
-            products.files_unchanged
-        ));
+        out.push_str(&format!("Existing:     {} \n", products.files_unchanged));
         out.push_str(&format!("Removed:      {}\n", products.files_deleted));
         out.push_str(&format!("Chunks created:   {}\n", products.chunks_created));
         out.push_str(&format!("Chunks in store:  {}\n", products.chunks_in_store));
