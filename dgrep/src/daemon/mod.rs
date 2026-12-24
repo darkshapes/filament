@@ -64,7 +64,7 @@ pub async fn run_with_signal(
     }
 
     println!(
-        "   ✔ {} chunks from {} files",
+        "   {} chunks from {} files",
         stats.total_chunks, stats.total_files
     );
 
@@ -115,12 +115,12 @@ async fn watch_loop(
         match sync::sync(&db_path, model_type, paths) {
             Ok(report) if !report.is_empty() => {
                 println!(
-                    "   ✔ Index updated ({} changed, {} deleted)",
+                    "   Index updated ({} changed, {} deleted)",
                     report.updated, report.deleted
                 );
             }
-            Ok(_) => println!("   ✔ Already up to date"),
-            Err(e) => eprintln!("  ⛌ Sync failed: {e}"),
+            Ok(_) => println!("   Already up to date"),
+            Err(e) => eprintln!("  Sync failed: {e}"),
         }
     }
 }

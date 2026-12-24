@@ -321,7 +321,7 @@ impl VectorStore {
             false
         };
 
-        info_print!("✔ Database opened (next_id: {})", next_id);
+        info_print!("Database opened (next_id: {})", next_id);
 
         Ok(Self {
             inner: StoreInner {
@@ -494,7 +494,7 @@ impl VectorStore {
         self.indexed = false;
 
         println!(
-            "✔ Inserted {} chunks (IDs: {}-{})",
+            "Inserted {} chunks (IDs: {}-{})",
             chunks.len(),
             self.next_id - chunks.len() as u32,
             self.next_id - 1
@@ -519,7 +519,7 @@ impl VectorStore {
 
         self.indexed = true;
 
-        println!("✔ Index built successfully");
+        println!("Index built successfully");
         Ok(())
     }
 
@@ -634,7 +634,7 @@ impl VectorStore {
         self.next_id = 0;
         self.indexed = false;
 
-        println!("✔ Database cleared");
+        println!("Database cleared");
         Ok(())
     }
 

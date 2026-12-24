@@ -318,7 +318,7 @@ pub async fn index(
     let discovery_duration = start.elapsed();
 
     println!(
-        "✔ Found {} indexable files in {:?}",
+        "Found {} indexable files in {:?}",
         files.len(),
         discovery_duration
     );
@@ -415,7 +415,7 @@ pub async fn index(
         if files_to_index.is_empty() && files_to_delete.is_empty() {
             println!(
                 "\n{}",
-                "✔ Database is up to date! No changes detected.".green()
+                "Database up to date. No changes detected.".green()
             );
             return Ok(());
         }
@@ -474,7 +474,7 @@ pub async fn index(
     let chunking_duration = start.elapsed();
 
     println!(
-        "✔ Created {} chunks in {:?}",
+        "Success. Created {} chunks in {:?}",
         all_chunks.len(),
         chunking_duration
     );
@@ -488,7 +488,7 @@ pub async fn index(
 
     let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
     println!(
-        "✔ Model loaded: {} ({} dims)",
+        "Model loaded: {} ({} dims)",
         embedding_service.model_name(),
         embedding_service.dimensions()
     );
@@ -502,7 +502,7 @@ pub async fn index(
         );
         let chunks = embedding_service.embed_chunks(all_chunks)?;
         println!(
-            "✔ Generated {} embeddings in {:?}",
+            "Generated {} embeddings in {:?}",
             chunks.len(),
             start.elapsed()
         );
@@ -527,7 +527,7 @@ pub async fn index(
 
     // Database already opened earlier - just print status
     if !is_incremental {
-        println!("✔ Database ready (newly created)");
+        println!("Database ready (newly created)");
     }
 
     // Delete old chunks from changed/deleted files
@@ -547,7 +547,7 @@ pub async fn index(
         if !chunks_to_delete.is_empty() {
             println!("\n  Deleting {} old chunks...", chunks_to_delete.len());
             store.delete_chunks(&chunks_to_delete)?;
-            println!("✔ Old chunks deleted");
+            println!("Old chunks deleted");
         }
     }
 
@@ -555,7 +555,7 @@ pub async fn index(
     let chunk_ids = if !embedded_chunks.is_empty() {
         println!("\n⧖ Inserting {} chunks...", embedded_chunks.len());
         let ids = store.insert_chunks_with_ids(embedded_chunks.clone())?;
-        println!("✔ Inserted {} chunks into vector store", ids.len());
+        println!("Inserted {} chunks into vector store", ids.len());
         ids
     } else {
         vec![]
@@ -602,13 +602,13 @@ pub async fn index(
 
     let fts_stats = fts_store.stats()?;
     println!(
-        "✔ FTS index updated ({} documents)",
+        "FTS index updated ({} documents)",
         fts_stats.num_documents
     );
 
     let storage_duration = start.elapsed();
 
-    println!("✔ Index updated in {:?}", storage_duration);
+    println!("Index updated in {:?}", storage_duration);
 
     // Update file metadata in VectorStore
     println!("\n⧖ Updating file metadata...");
@@ -640,7 +640,7 @@ pub async fn index(
         !is_incremental, // mark_full_index only on first index
     )?;
 
-    println!("✔ File metadata saved");
+    println!("File metadata saved");
 
     // Save model metadata (for backwards compatibility with tools that read metadata.json)
     // On incremental runs, unchanged chunks keep their old embeddings, so carry the
@@ -665,7 +665,7 @@ pub async fn index(
         db_path.join("metadata.json"),
         serde_json::to_string_pretty(&metadata)?,
     )?;
-    println!("✔ Metadata saved");
+    println!("Metadata saved");
 
     // Show final stats
     let db_stats = store.stats()?;
@@ -918,7 +918,7 @@ pub async fn clear(
         }
 
         std::fs::remove_dir_all(&db_path)?;
-        println!("{}", format!("✔ {} database cleared!", db_type).green());
+        println!("{}", format!("{} database cleared!", db_type).green());
     }
 
     // Clean up projects.json for any deleted global databases
@@ -929,7 +929,7 @@ pub async fn clear(
                 format!("⟁  Warning: Could not clean up projects.json: {}", e).yellow()
             );
         } else {
-            println!("\n✔ Cleaned up global registry");
+            println!("\nCleaned up global registry");
         }
     }
 

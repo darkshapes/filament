@@ -112,7 +112,7 @@ impl BatchEmbedder {
 
         let elapsed = start.elapsed();
         info_print!(
-            "✔ Embedded {} chunks in {:.2}s ({:.1} chunks/sec)",
+            "Embedded {} chunks in {:.2}s ({:.1} chunks/sec)",
             total,
             elapsed.as_secs_f32(),
             total as f32 / elapsed.as_secs_f32()

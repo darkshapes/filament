@@ -285,7 +285,7 @@ impl FastEmbedder {
         )
         .map_err(|e| anyhow!("Failed to initialize embedding model: {}", e))?;
 
-        info_print!("✔ Model loaded successfully!");
+        info_print!("Model loaded successfully!");
 
         Ok(Self { model, model_type })
     }

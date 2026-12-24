@@ -68,7 +68,7 @@ pub fn generate_architecture_markdown(
     md.push_str("## 2. Verification & Epistemological Breakdown\n\n");
     md.push_str("### Verified Static Facts (Deterministic AST & Manifests)\n");
     for fact in &report.confidence_breakdown.detected_facts {
-        md.push_str(&format!("- ✔ {}\n", fact));
+        md.push_str(&format!("- {}\n", fact));
     }
     md.push('\n');
 

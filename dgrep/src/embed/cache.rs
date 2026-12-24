@@ -154,7 +154,7 @@ impl CachedBatchEmbedder {
         let to_embed_count = chunks_to_embed.len();
 
         info_print!(
-            "   ✔ Found {} in cache, embedding {} new chunks",
+            "   Found {} in cache, embedding {} new chunks",
             cached_count,
             to_embed_count
         );
