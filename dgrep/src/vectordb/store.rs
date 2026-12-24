@@ -57,16 +57,22 @@ fn open_sub_dbs(env: &Env) -> Result<SubDbs> {
     let db_metadata: Database<Str, SerdeBincode<DbMetadata>> = env
         .open_database(&rtxn, Some("db_metadata"))?
         .ok_or_else(|| anyhow!("missing 'db_metadata' sub-database"))?;
+    // Mandatory: LMDB only shares these handles with the env once the opening
+    // transaction commits. Dropping it uncommitted makes every later read on
+    // this env fail with EINVAL, which the next `read_txn` would surface.
+    rtxn.commit()?;
     Ok((vectors, chunks, file_metadata, db_metadata))
 }
 
 /// Dimensions recorded in the built arroy index, or `None` when there is none.
+/// Any other probe failure (I/O, decode) is surfaced, never reported as "not built".
 fn probe_indexed(env: &Env, vectors: &ArroyDatabase<Cosine>) -> Result<Option<usize>> {
     let rtxn = env.read_txn()?;
-    match Reader::open(&rtxn, 0, *vectors) {
-        Ok(reader) => Ok(Some(reader.dimensions())),
-        Err(_) => Ok(None),
-    }
+    Ok(match Reader::open(&rtxn, 0, *vectors) {
+        Ok(reader) => Some(reader.dimensions()),
+        Err(arroy::Error::MissingMetadata(_)) | Err(arroy::Error::NeedBuild(_)) => None,
+        Err(e) => return Err(e.into()),
+    })
 }
 
 /// LMDB refuses a second open of an environment whose options differ from the
@@ -316,10 +322,14 @@ impl VectorStore {
 
         wtxn.commit()?;
 
-        // Check if database is already indexed by trying to open a reader
+        // Check if database is already indexed by trying to open a reader.
+        // The transaction must commit: an uncommitted opening leaves the env
+        // unable to serve later reads (see `open_sub_dbs`).
         let indexed = if next_id > 0 {
             let rtxn = env.read_txn()?;
-            Reader::open(&rtxn, 0, vectors).is_ok()
+            let indexed = Reader::open(&rtxn, 0, vectors).is_ok();
+            rtxn.commit()?;
+            indexed
         } else {
             false
         };
