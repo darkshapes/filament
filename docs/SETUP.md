@@ -22,24 +22,27 @@ sudo apt-get install -y build-essential protobuf-compiler libssl-dev pkg-config 
 
 # (Fedora/RHEL)
 sudo dnf install -y gcc protobuf-compiler openssl-devel pkg-config rustup
-# MacOS
+
+# MacOS, requires `homebrew`, .pkg at https://github.com/Homebrew/brew/releases/latest
 brew install protobuf openssl pkgconf rustup
 ```
+
+NVIDIA CUDA support additionally requires [cuDNN 9.x](https://docs.nvidia.com/deeplearning/cudnn/installation/latest/linux.html#installing-the-cudnn-backend-packages-on-linux)
 
 Build from source:
 
 ```sh
 git clone https://github.com/darkshapes/filament
 cd filament
-cargo build --release
 ```
 
-On macOS, CoreML acceleration is enabled automatically. On Linux, opt in to
-a GPU accelerator (pick one, CUDA and ROCm cannot both be enabled):
+Opt in to a single hardware acceleration backend at build time
 
-```sh
-cargo build --release --features cuda  # NVIDIA (requires cuDNN 9.x)
-cargo build --release --features rocm  # AMD
+```bash
+cargo build                       # CPU only
+cargo build --features coreml     # Apple
+cargo build --features cuda       # NVIDIA
+cargo build --features rocm       # AMD
 ```
 
 `fila` standalone app will be in `/target/release` folder

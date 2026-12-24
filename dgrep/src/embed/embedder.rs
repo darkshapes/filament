@@ -4,6 +4,7 @@ use fastembed::{EmbeddingModel as FastEmbedModel, InitOptions, TextEmbedding};
 use ort::ep::CPU as CPUExecutionProvider;
 use std::str::FromStr;
 
+use crate::embed::providers;
 use crate::paths::Paths;
 
 /// Available embedding models
@@ -272,16 +273,29 @@ impl FastEmbedder {
         info_print!("⧖ Loading embedding model: {}", model_type.name());
         info_print!("   Dimensions: {}", model_type.dimensions());
 
-        // Use CPU execution provider with arena allocator for better memory performance
-        let cpu_ep = CPUExecutionProvider::default()
-            .with_arena_allocator(true)
-            .build();
+        // Accelerator EPs from build features; CPU-with-arena only when none are
+        // configured (ort falls back to CPU silently otherwise).
+        let eps = providers::execution_providers();
+        let names = providers::provider_names();
+        if names.is_empty() {
+            info_print!("   Execution provider: CPU (arena allocator)");
+        } else {
+            info_print!(
+                "   Attempting execution providers: {} (falling back to CPU if unavailable)",
+                names.join(", ")
+            );
+        }
+        let eps = if eps.is_empty() {
+            vec![CPUExecutionProvider::default().with_arena_allocator(true).build()]
+        } else {
+            eps
+        };
 
         let model = TextEmbedding::try_new(
             InitOptions::new(model_type.to_fastembed_model())
                 .with_cache_dir(paths.model_cache().to_path_buf())
                 .with_show_download_progress(true)
-                .with_execution_providers(vec![cpu_ep]),
+                .with_execution_providers(eps),
         )
         .map_err(|e| anyhow!("Failed to initialize embedding model: {}", e))?;
 

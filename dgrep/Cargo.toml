@@ -73,6 +73,3 @@ cuda = ["ort/cuda"]         # Enable CUDA GPU acceleration (requires cuDNN)
 rocm = ["ort/rocm"]         # Enable ROCm GPU acceleration (AMD devices)
 tensorrt = ["ort/tensorrt"] # Enable TensorRT acceleration (NVIDIA only)
 
-# CoreML on macOS; Linux accelerators are opt-in features (cuda or rocm).
-[target.'cfg(target_os = "macos")'.dependencies]
-ort = { version = "2.0.0-rc.13", features = ["coreml"] }

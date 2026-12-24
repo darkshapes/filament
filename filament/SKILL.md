@@ -130,24 +130,28 @@ MacOS and Linux only, Windows requires WSL.
 # (Ubuntu/Debian)
 sudo apt-get update
 sudo apt-get install -y build-essential protobuf-compiler libssl-dev pkg-config rustup
+
 # (Fedora/RHEL)
 sudo dnf install -y gcc protobuf-compiler openssl-devel pkg-config rustup
-# MacOS
+
+# MacOS, requires `homebrew`, .pkg at https://github.com/Homebrew/brew/releases/latest
 brew install protobuf openssl pkgconf rustup
 ```
 
-2. Clone and build
-```
+NVIDIA CUDA support additionally requires [cuDNN 9.x](https://docs.nvidia.com/deeplearning/cudnn/installation/latest/linux.html#installing-the-cudnn-backend-packages-on-linux)
+
+2. Clone and build with one hardware acceleration option.
+
+```bash
 git clone https://github.com/darkshapes/filament
 cd filament
-cargo build --release
+cargo build                       # CPU only
+cargo build --features coreml     # Apple
+cargo build --features cuda       # NVIDIA
+cargo build --features rocm       # AMD
 ```
-`fila` is in `/target/release`
 
-macOS gets CoreML automatically. On Linux, add `--features cuda` (NVIDIA,
-needs cuDNN 9.x) or `--features rocm` (AMD) to `cargo build --release` —
-one or the other, never both.
-
+`fila` standalone is in `/target/release`
 
 3. Download models. **Commands fail without cached models**:
 

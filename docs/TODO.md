@@ -14,32 +14,21 @@ description: Kanban issue and todo list
 
 ## High Priority
 
-- chain search commands into each other
-- recursive bench/eval improvement loop
-- switch fastembed out for gpu support library (as above) and modern models (fastembed directml is windows only)
-- collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search
-- collapse the `watch` feature (daemon) and scan options into a command
-- find way to integrate 'calling' into library
-- parallelization or concurrency or async of `dgrep` and `grahm`
-
-- https://github.com/rustic-ai/uni-xervo/
-- https://github.com/protortyp/rerank-mini
-- https://github.com/beir-cellar/beir
-- https://github.com/facebookresearch/faiss
-- https://github.com/lightonai/fastkmeans-rs
-- https://github.com/homevision/rs-scout
-- https://github.com/joe32140/fast-plaid/
-- https://github.com/torunf/CodeSearch
-- https://github.com/pykeio/ort
-- https://github.com/EthicalML/awesome-production-machine-learning
+- enable ort execution providers
+- surface schema versions in relevant locations
+- switch fastembed out for gpu support library (as above) and modern models if fastembed directml is windows only
+- integrate 'calling' feature into library
 
 ## Medium Priority
 
+- recursive bench/eval improvement loop
+- collapse the `watch` feature (daemon) and scan options into a command?
 - line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
 - dgrep: remove the unwired `tensorrt` feature from `dgrep/Cargo.toml` (no EP registration path exists; see `.plans/execution-providers.md`)
 - dgrep's `output::set_quiet` is global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it. review this
 - grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
   field came from. `fila report` keeps the layers separate within one document. mind the drift
+  - parallelization or concurrency or async of `dgrep` and `grahm`?
 - review anvil methodology for optimization ideas
 
 ## Low Priority
@@ -65,3 +54,20 @@ description: Kanban issue and todo list
 - ~~prune `grahm/.dockerignore` and inert fixture manifests/credentials~~
 - ~~Finish renaming`demongrep` to `dgrep` and `brahm` to `grahm`~~
 - ~~agent SKILL.md file instruct `fila` command usage OR consider CLI option~~
+- ~~chain search commands into each other~~
+
+## Skipped
+
+~~- collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search~~ solved by piping commands
+
+<!--
+- https://github.com/rustic-ai/uni-xervo/
+- https://github.com/protortyp/rerank-mini
+- https://github.com/beir-cellar/beir
+- https://github.com/facebookresearch/faiss
+- https://github.com/lightonai/fastkmeans-rs
+- https://github.com/homevision/rs-scout
+- https://github.com/joe32140/fast-plaid/
+- https://github.com/torunf/CodeSearch
+- https://github.com/pykeio/ort
+- https://github.com/EthicalML/awesome-production-machine-learning -->

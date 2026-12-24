@@ -32,14 +32,15 @@ git clone https://github.com/exdysa/dgrep.git
 cd dgrep
 ```
 
-On macOS, CoreML acceleration is enabled automatically. On Linux, opt in to a
-GPU accelerator at build time (pick one, CUDA and ROCm cannot both be
-enabled):
+NVIDIA CUDA support additionally requires [cuDNN 9.x](https://docs.nvidia.com/deeplearning/cudnn/installation/latest/linux.html#installing-the-cudnn-backend-packages-on-linux)
+
+Opt in to a single hardware acceleration backend at build time
 
 ```bash
-cargo build                  # MacOS
-cargo build --features cuda  # NVIDIA (requires cuDNN)
-cargo build --features rocm  # AMD
+cargo build                       # CPU only
+cargo build --features coreml     # Apple
+cargo build --features cuda       # NVIDIA
+cargo build --features rocm       # AMD
 ```
 
 ## Language Chunking Support

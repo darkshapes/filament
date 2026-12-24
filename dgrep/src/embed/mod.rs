@@ -1,6 +1,7 @@
 mod batch;
 mod cache;
 mod embedder;
+pub mod providers;
 pub mod progress;
 
 pub use batch::{BatchEmbedder, EmbeddedChunk};
