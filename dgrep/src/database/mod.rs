@@ -7,6 +7,7 @@ use anyhow::{anyhow, Result};
 use std::path::{Path, PathBuf};
 
 use crate::embed::ModelType;
+use crate::info_print;
 use crate::index::get_search_db_paths;
 use crate::paths::Paths;
 use crate::vectordb::{SearchResult, VectorStore};
@@ -271,9 +272,9 @@ impl DatabaseManager {
     pub fn print_info(&self) {
         use colored::Colorize;
 
-        println!("{}", " Available Databases:".bright_green());
+        info_print!("{}", " Available Databases:".bright_green());
         for database in &self.databases {
-            println!(
+            info_print!(
                 "   {} {}",
                 match database.db_type {
                     DatabaseType::Local => "",

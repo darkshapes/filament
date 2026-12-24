@@ -16,6 +16,7 @@ use colored::Colorize;
 use crate::chunker::DEFAULT_MAX_FILE_SIZE;
 use crate::database::DatabaseManager;
 use crate::embed::ModelType;
+use crate::info_print;
 use crate::paths::Paths;
 use crate::sync;
 use crate::vectordb::VectorStore;
@@ -35,9 +36,9 @@ pub async fn run_with_signal(
         .unwrap_or_else(|| PathBuf::from("."))
         .canonicalize()?;
 
-    println!("{}", " dgrep watch daemon".bright_cyan().bold());
-    println!("{}", "=".repeat(60));
-    println!(" Root: {}", root.display());
+    info_print!("{}", " dgrep watch daemon".bright_cyan().bold());
+    info_print!("{}", "=".repeat(60));
+    info_print!(" Root: {}", root.display());
 
     let manager = DatabaseManager::load(paths, path)?;
     manager.print_info();
@@ -64,12 +65,12 @@ pub async fn run_with_signal(
         ));
     }
 
-    println!(
+    info_print!(
         "   {} chunks from {} files",
         stats.total_chunks, stats.total_files
     );
 
-    println!("\n{}", " Watching for file changes...".dimmed());
+    info_print!("\n{}", " Watching for file changes...".dimmed());
     watch_loop(db_path, root, model_type, paths, watching).await
 }
 
@@ -99,28 +100,28 @@ async fn watch_loop(
             continue;
         }
 
-        println!("\n📁 {} file change(s) detected", events.len());
+        info_print!("\n📁 {} file change(s) detected", events.len());
 
         // Batch semantics: apply event notifications, then let the shared sync
         // routine decide what actually changed (by content hash) and reindex.
         for event in events {
             match event {
-                FileEvent::Modified(path) => println!("  Modified: {}", path.display()),
-                FileEvent::Deleted(path) => println!("  Deleted: {}", path.display()),
+                FileEvent::Modified(path) => info_print!("  Modified: {}", path.display()),
+                FileEvent::Deleted(path) => info_print!("  Deleted: {}", path.display()),
                 FileEvent::Renamed(from, to) => {
-                    println!("  Renamed: {} -> {}", from.display(), to.display())
+                    info_print!("  Renamed: {} -> {}", from.display(), to.display())
                 }
             }
         }
 
         match sync::sync(&db_path, model_type, paths, DEFAULT_MAX_FILE_SIZE) {
             Ok(report) if !report.is_empty() => {
-                println!(
+                info_print!(
                     "   Index updated ({} changed, {} deleted)",
                     report.updated, report.deleted
                 );
             }
-            Ok(_) => println!("   Already up to date"),
+            Ok(_) => info_print!("   Already up to date"),
             Err(e) => eprintln!("  Sync failed: {e}"),
         }
     }

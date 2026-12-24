@@ -14,37 +14,34 @@ description: Kanban issue and todo list
 
 ## High Priority
 
-- `dgrep::index::index` (~120) and `daemon/mod.rs` (~12) println! output is ungated by the quiet contract; gate before any fila-cli wiring of those entry points
-- dgrep's `output::set_quiet` is global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it. review this
-
-- surface schema versions in relevant locations, consolidate schemas to config.rs module(s)
+- fila CLI: restructure `fila index` (and `fila model`) into subcommand groups mirroring `fila config` — `init --force` (confirm wipe+reindex), `show` (stats); bare command shows -help. Explicitly notate the CLI schema; document alongside schema-surfacing
+- surface schema versions in relevant locations, then consolidate schemas/contract to config.rs module(s)
 - add EmbeddingGemma300M via fastembed support /// Quantized (4-bit) onnx-community/embeddinggemma-300m-ONNX
 - cache tree-sitter parser
-- integrate 'calling' feature into library
+- +: integrate 'calling' feature into library
 
 ## Medium Priority
 
-- database self maintenance, vector re-indexing, drop orphan chunks
-- modularize out provider architecture
-- granular model refusal embedding? vs prefix version efuses an index whose provider/model/fingerprint/dimensions disagree with the active config.
-- store project-relative storage_key for portable DBs. instead of canonicalizing paths at walk time
-- tree sitter expansions:`grahm` go, java, c#, php, ruby,swift, kotlin, jupyter, JSON, YAML, md, Dart, Protobuf, `dgrep` jupyter, JSON, YAML, md, Dart, Protobuf (Language::Jupyter)
-- find_identifier helper (resolves Foo::bar, destructors), C++ template_declaration unwrapping, record_declaration support in Java/C#, interface/type-alias splitting in Go.
-- fila CLI: restructure `fila index` (and `fila model`) into subcommand groups mirroring `fila config` — `init --force` (confirm wipe+reindex), `show` (stats); bare command shows -help. Explicitly notate the CLI schema; document alongside the schema-surfacing TODO.
-- regression test for the uncommitted-opening EINVAL (`dgrep/src/vectordb/store.rs:open_sub_dbs`, heed#183): one `ReadStore` serving several reads, plus an assertion that a real index is never reported "not built". heed's own test is a crate-internal `#[test]` covering only its `Env` contract, so it cannot be reused and would not see our call site
+- ~: organize: modularize out provider architecture
+- ~: regression test for the uncommitted-opening EINVAL (`dgrep/src/vectordb/store.rs:open_sub_dbs`, heed#183): one `ReadStore` serving several reads, plus an assertion that a real index is never reported "not built". heed's own test is a crate-internal `#[test]` covering only its `Env` contract, so it cannot be reused and would not see our call site
+- +: database self maintenance, vector re-indexing, drop orphan chunks
+- +: granular model refusal embedding? vs prefix version efuses an index whose provider/model/fingerprint/dimensions disagree with the active config.
+- +: store project-relative storage_key for portable DBs. instead of canonicalizing paths at walk time
+- +: tree sitter expansions:`grahm` go, java, c#, php, ruby,swift, kotlin, jupyter, JSON, YAML, md, Dart, Protobuf, `dgrep` jupyter, JSON, YAML, md, Dart, Protobuf (Language::Jupyter)
+- +: find_identifier helper (resolves Foo::bar, destructors), C++ template_declaration unwrapping, record_declaration support in Java/C#, interface/type-alias splitting in Go.
 
 ## Low Priority
 
-- line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
-- recursive bench/eval improvement loop
-- wire the dgrep `watch` daemon (`daemon::`, `watch::`) into `fila` subcommands; decide feature pass-through vs default, and an idle-shutdown policy (e.g. auto shutdown after 15 min?)
-- color search results, html server highlighting?
-- explore parallelize/concurrency/async embedding for `dgrep` and `grahm`, `rayon`, thread pool, batching `DGREP_BATCH_SIZE,
-
-- review anvil methodology for optimization ideas
+- ~: regression test for the uncommitted-opening EINVAL (`dgrep/src/vectordb/store.rs:open_sub_dbs`, heed#183): one `ReadStore` serving several reads, plus an assertion that a real index is never reported "not built". heed's own test is a crate-internal `#[test]` covering only its `Env` contract, so it cannot be reused and would not see our call site
+- ~: line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
+- ~: explore parallelize/concurrency/async embedding for `dgrep` and `grahm`, `rayon`, thread pool, batching `DGREP_BATCH_SIZE,
+- +: recursive bench/eval improvement loop
+- +: color search results, html server highlighting?
+- +: review anvil methodology for optimization ideas
 
 ## Completed
 
+- ~~align dgrep println to info_print and --quiet: `dgrep::index::index` (~120) and `daemon/mod.rs` (~12) println! output is ungated by the quiet contract; gate before any fila-cli wiring of those entry points~~
 - ~~grahm binary and dgrep binary should not publish alongside `fila`~~
 - ~~consolidate all file fingerprint hash to BLAKE3 standard used in `grahm` through new `fila-hash` crate~~
 - ~~Merge shared deps into fila-core where possible~~
@@ -77,7 +74,9 @@ description: Kanban issue and todo list
 
 ## Skipped
 
-~~ - collapse the `watch` feature (daemon) and scan options into a command?~~ lazy search update
+~~- wire the dgrep `watch` daemon (`daemon::`, `watch::`) into `fila` subcommands; decide feature pass-through vs default~~ piping and lazy index++
+~~ - an idle-shutdown policy (e.g. auto shutdown after 15 min?) ~~ server removed
+~~ - collapse the `watch` feature (daemon) and scan options into a command?~~ lazy index++
 ~~- collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search~~ solved by piping commands
 
 <!--

@@ -9,7 +9,7 @@ use crate::embed::progress;
 use crate::embed::{EmbeddingService, ModelType};
 use crate::file::FileWalker;
 use crate::fts::FtsStore;
-use crate::output::is_verbose;
+use crate::{info_print, output::is_verbose};
 use crate::paths::Paths;
 use crate::vectordb::{VectorStore, SCHEMA_VERSION};
 
@@ -25,8 +25,8 @@ pub fn model_mismatch_error(
     anyhow::anyhow!(
         "database {} built with model '{}' ({} dims). \
          requested model is '{}' ({} dims). Embeddings from different \
-         models are not comparable. Re-index with \
-         `fila index init --force` to fix.",
+         models are not comparable. Delete the database directory and \
+         re-index with `fila index` to fix.",
         db_path.display(),
         stored.model_name,
         stored.dimensions,
@@ -41,8 +41,8 @@ pub fn model_mismatch_error(
 pub fn schema_mismatch_error(db_path: &Path, stored_version: u32) -> anyhow::Error {
     anyhow::anyhow!(
         "database {} uses schema v{} but current schema is v{}; stored \
-         records are incompatible. Re-index with \
-         `fila index init --force` to fix.",
+         records are incompatible. Delete the database directory and \
+         re-index with `fila index` to fix.",
         db_path.display(),
         stored_version,
         SCHEMA_VERSION
@@ -112,7 +112,7 @@ fn migrate_legacy_global_store(paths: &Paths, canonical_repo: &Path, new_path: &
     }
 
     match std::fs::rename(&legacy, new_path) {
-        Ok(()) => println!(
+        Ok(()) => info_print!(
             "{} Migrated global store {} -> {} (store-hash scheme update)",
             "⧖".bright_cyan(),
             legacy.display(),
@@ -269,10 +269,10 @@ pub async fn index(
 
     // Enforce exclusivity: can't have both local AND global
     if local_exists && global_exists {
-        println!("\n{}", "⟁  Both local and global databases exist!".yellow());
-        println!("   Local:  {}", local_db_path.display());
-        println!("   Global: {}", global_db_path.display());
-        println!(
+        info_print!("\n{}", "⟁  Both local and global databases exist!".yellow());
+        info_print!("   Local:  {}", local_db_path.display());
+        info_print!("   Global: {}", global_db_path.display());
+        info_print!(
             "\n{}",
             "Please run 'dgrep clear' first to choose which one to keep".bright_yellow()
         );
@@ -283,13 +283,13 @@ pub async fn index(
 
     // If user requests global but local exists, error
     if global && local_exists {
-        println!("\n{}", "⟁  Local database already exists!".yellow());
-        println!("   Local: {}", local_db_path.display());
-        println!(
+        info_print!("\n{}", "⟁  Local database already exists!".yellow());
+        info_print!("   Local: {}", local_db_path.display());
+        info_print!(
             "\n{}",
             "Cannot create global database when local exists.".yellow()
         );
-        println!(
+        info_print!(
             "   Run {} first to remove local database",
             "dgrep clear".bright_cyan()
         );
@@ -298,17 +298,17 @@ pub async fn index(
 
     // If user requests local but global exists, error
     if !global && global_exists {
-        println!("\n{}", "⟁  Global database already exists!".yellow());
-        println!("   Global: {}", global_db_path.display());
-        println!(
+        info_print!("\n{}", "⟁  Global database already exists!".yellow());
+        info_print!("   Global: {}", global_db_path.display());
+        info_print!(
             "\n{}",
             "Cannot create local database when global exists.".yellow()
         );
-        println!(
+        info_print!(
             "   • Use {} to update the global database, or",
             "fila index --global".bright_cyan()
         );
-        println!(
+        info_print!(
             "   • Run {} first to remove global database",
             "dgrep clear --global".bright_cyan()
         );
@@ -318,58 +318,58 @@ pub async fn index(
     let db_path = get_index_db_path(paths, Some(canonical_path.clone()), global)?;
     let model_type = model.unwrap_or_default();
 
-    println!("{}", " dgrep indexer".bright_cyan().bold());
-    println!(" Project: {}", project_path.display());
-    println!(" Database: {}", db_path.display());
+    info_print!("{}", " dgrep indexer".bright_cyan().bold());
+    info_print!(" Project: {}", project_path.display());
+    info_print!(" Database: {}", db_path.display());
     if global {
-        println!(" Mode: Global (shared across workspaces)");
+        info_print!(" Mode: Global (shared across workspaces)");
     } else {
-        println!(" Mode: Local (project-specific)");
+        info_print!(" Mode: Local (project-specific)");
     }
-    println!(
+    info_print!(
         " Model: {} ({} dims)",
         model_type.name(),
         model_type.dimensions()
     );
 
     if dry_run {
-        println!("\n{}", " DRY RUN MODE".bright_yellow());
+        info_print!("\n{}", " DRY RUN MODE".bright_yellow());
     }
 
     // Check if this is incremental or full index
     let is_incremental = db_path.exists();
 
     if is_incremental {
-        println!("⧖ Mode: Incremental (updating existing database)");
+        info_print!("⧖ Mode: Incremental (updating existing database)");
     } else {
-        println!("🆕 Mode: Full (creating new database)");
+        info_print!("🆕 Mode: Full (creating new database)");
     }
 
     // Phase 1: File Discovery
-    println!("\n{}", "Phase 1: File Discovery".bright_cyan());
-    println!("{}", "-".repeat(60));
+    info_print!("\n{}", "Phase 1: File Discovery".bright_cyan());
+    info_print!("{}", "-".repeat(60));
 
     let start = Instant::now();
     let walker = FileWalker::new(project_path.clone());
     let (files, stats) = walker.walk()?;
     let discovery_duration = start.elapsed();
 
-    println!(
+    info_print!(
         "Found {} indexable files in {:?}",
         files.len(),
         discovery_duration
     );
-    println!("   Total files scanned: {}", stats.total_files);
-    println!("   Binary/skipped: {}", stats.skipped_binary);
-    println!("   Total size: {:.2} MB", stats.total_size_mb());
+    info_print!("   Total files scanned: {}", stats.total_files);
+    info_print!("   Binary/skipped: {}", stats.skipped_binary);
+    info_print!("   Total size: {:.2} MB", stats.total_size_mb());
 
     if files.is_empty() {
-        println!("\n{}", "No files to index!".yellow());
+        info_print!("\n{}", "No files to index!".yellow());
         return Ok(());
     }
 
     if dry_run {
-        println!("\n{}", "Dry run complete!".green());
+        info_print!("\n{}", "Dry run complete!".green());
         return Ok(());
     }
 
@@ -403,7 +403,7 @@ pub async fn index(
     let mut unchanged_count = 0;
 
     if is_incremental {
-        println!("\n{}", " Checking for changes...".bright_cyan());
+        info_print!("\n{}", " Checking for changes...".bright_cyan());
 
         // Check each discovered file
         for file in &files {
@@ -428,13 +428,13 @@ pub async fn index(
             files_to_delete.push((PathBuf::from(path), chunk_ids));
         }
 
-        println!("    Status:");
-        println!("      Unchanged: {}", unchanged_count);
-        println!("      Changed/New: {}", files_to_index.len());
-        println!("      Deleted: {}", files_to_delete.len());
+        info_print!("    Status:");
+        info_print!("      Unchanged: {}", unchanged_count);
+        info_print!("      Changed/New: {}", files_to_index.len());
+        info_print!("      Deleted: {}", files_to_delete.len());
 
         if files_to_index.is_empty() && files_to_delete.is_empty() {
-            println!(
+            info_print!(
                 "\n{}",
                 "Database up to date. No changes detected.".green()
             );
@@ -446,8 +446,8 @@ pub async fn index(
     }
 
     // Phase 2: Semantic Chunking
-    println!("\n{}", "Phase 2: Semantic Chunking".bright_cyan());
-    println!("{}", "-".repeat(60));
+    info_print!("\n{}", "Phase 2: Semantic Chunking".bright_cyan());
+    info_print!("{}", "-".repeat(60));
 
     let start = Instant::now();
     let mut chunker = SemanticChunker::new(100, 2000, 10).with_max_file_size(max_file_size);
@@ -462,7 +462,7 @@ pub async fn index(
     let mut skipped_oversized = 0;
     for (file, _old_chunk_ids) in &files_to_index {
         if is_verbose() {
-            println!("   Chunking {}", file.path.display());
+            info_print!("   Chunking {}", file.path.display());
         } else {
             let name = file.path.file_name().unwrap().to_string_lossy();
             progress::set_message(name.into_owned());
@@ -497,10 +497,10 @@ pub async fn index(
     }
 
     if skipped_utf8 > 0 {
-        println!("   ⟁  Skipped {} files (invalid UTF-8)", skipped_utf8);
+        info_print!("   ⟁  Skipped {} files (invalid UTF-8)", skipped_utf8);
     }
     if skipped_oversized > 0 {
-        println!(
+        info_print!(
             "   ⟁  Skipped {} files (exceeds {} byte limit)",
             skipped_oversized, max_file_size
         );
@@ -508,21 +508,21 @@ pub async fn index(
 
     let chunking_duration = start.elapsed();
 
-    println!(
+    info_print!(
         "Success. Created {} chunks in {:?}",
         all_chunks.len(),
         chunking_duration
     );
 
     // Phase 3: Embedding Generation
-    println!("\n{}", "Phase 3: Embedding Generation".bright_cyan());
-    println!("{}", "-".repeat(60));
+    info_print!("\n{}", "Phase 3: Embedding Generation".bright_cyan());
+    info_print!("{}", "-".repeat(60));
 
     let start = Instant::now();
-    println!("⧖ Initializing embedding model...");
+    info_print!("⧖ Initializing embedding model...");
 
     let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
-    println!(
+    info_print!(
         "Model loaded: {} ({} dims)",
         embedding_service.model_name(),
         embedding_service.dimensions()
@@ -531,38 +531,38 @@ pub async fn index(
     let embedded_chunks = if all_chunks.is_empty() {
         vec![]
     } else {
-        println!(
+        info_print!(
             "\n⧖ Generating embeddings for {} chunks...",
             all_chunks.len()
         );
         let chunks = embedding_service.embed_chunks(all_chunks)?;
-        println!(
+        info_print!(
             "Generated {} embeddings in {:?}",
             chunks.len(),
             start.elapsed()
         );
-        println!(
+        info_print!(
             "   Average: {:?} per chunk",
             start.elapsed() / chunks.len() as u32
         );
 
         // Show cache stats
         let cache_stats = embedding_service.cache_stats();
-        println!("   Cache hit rate: {:.1}%", cache_stats.hit_rate() * 100.0);
+        info_print!("   Cache hit rate: {:.1}%", cache_stats.hit_rate() * 100.0);
 
         chunks
     };
     let embedding_duration = start.elapsed();
 
     // Phase 4: Vector Storage
-    println!("\n{}", "Phase 4: Vector Storage".bright_cyan());
-    println!("{}", "-".repeat(60));
+    info_print!("\n{}", "Phase 4: Vector Storage".bright_cyan());
+    info_print!("{}", "-".repeat(60));
 
     let start = Instant::now();
 
     // Database already opened earlier - just print status
     if !is_incremental {
-        println!("Database ready (newly created)");
+        info_print!("Database ready (newly created)");
     }
 
     // Delete old chunks from changed/deleted files
@@ -580,27 +580,27 @@ pub async fn index(
         }
 
         if !chunks_to_delete.is_empty() {
-            println!("\n  Deleting {} old chunks...", chunks_to_delete.len());
+            info_print!("\n  Deleting {} old chunks...", chunks_to_delete.len());
             store.delete_chunks(&chunks_to_delete)?;
-            println!("Old chunks deleted");
+            info_print!("Old chunks deleted");
         }
     }
 
     // Insert new chunks
     let chunk_ids = if !embedded_chunks.is_empty() {
-        println!("\n⧖ Inserting {} chunks...", embedded_chunks.len());
+        info_print!("\n⧖ Inserting {} chunks...", embedded_chunks.len());
         let ids = store.insert_chunks_with_ids(embedded_chunks.clone())?;
-        println!("Inserted {} chunks into vector store", ids.len());
+        info_print!("Inserted {} chunks into vector store", ids.len());
         ids
     } else {
         vec![]
     };
 
-    println!("\n⧖ Building vector index...");
+    info_print!("\n⧖ Building vector index...");
     store.build_index()?;
 
     // Phase 4b: FTS Index
-    println!("\n⧖ Updating full-text search index...");
+    info_print!("\n⧖ Updating full-text search index...");
     let mut fts_store = FtsStore::new(&db_path)?;
 
     // Delete old FTS entries
@@ -636,17 +636,17 @@ pub async fn index(
     fts_store.commit()?;
 
     let fts_stats = fts_store.stats()?;
-    println!(
+    info_print!(
         "FTS index updated ({} documents)",
         fts_stats.num_documents
     );
 
     let storage_duration = start.elapsed();
 
-    println!("Index updated in {:?}", storage_duration);
+    info_print!("Index updated in {:?}", storage_duration);
 
     // Update file metadata in VectorStore
-    println!("\n⧖ Updating file metadata...");
+    info_print!("\n⧖ Updating file metadata...");
 
     // Group chunks by file
     use std::collections::HashMap;
@@ -675,7 +675,7 @@ pub async fn index(
         !is_incremental, // mark_full_index only on first index
     )?;
 
-    println!("File metadata saved");
+    info_print!("File metadata saved");
 
     // Save model metadata (for backwards compatibility with tools that read metadata.json)
     // On incremental runs, unchanged chunks keep their old embeddings, so carry the
@@ -700,15 +700,15 @@ pub async fn index(
         db_path.join("metadata.json"),
         serde_json::to_string_pretty(&metadata)?,
     )?;
-    println!("Metadata saved");
+    info_print!("Metadata saved");
 
     // Show final stats
     let db_stats = store.stats()?;
-    println!("\n{}", " Final Statistics".bright_green().bold());
-    println!("{}", "=".repeat(60));
-    println!("   Total chunks: {}", db_stats.total_chunks);
-    println!("   Total files: {}", db_stats.total_files);
-    println!(
+    info_print!("\n{}", " Final Statistics".bright_green().bold());
+    info_print!("{}", "=".repeat(60));
+    info_print!("   Total chunks: {}", db_stats.total_chunks);
+    info_print!("   Total files: {}", db_stats.total_files);
+    info_print!(
         "   Indexed: {}",
         if db_stats.indexed {
             "✔ Yes"
@@ -716,7 +716,7 @@ pub async fn index(
             "⛌ No"
         }
     );
-    println!("   Dimensions: {}", db_stats.dimensions);
+    info_print!("   Dimensions: {}", db_stats.dimensions);
 
     // Calculate database size
     let mut total_size = 0u64;
@@ -724,7 +724,7 @@ pub async fn index(
         let entry = entry?;
         total_size += entry.metadata()?.len();
     }
-    println!(
+    info_print!(
         "   Database size: {:.2} MB",
         total_size as f64 / (1024.0 * 1024.0)
     );
@@ -732,19 +732,19 @@ pub async fn index(
     // Total time
     let total_duration =
         discovery_duration + chunking_duration + embedding_duration + storage_duration;
-    println!("\n{}", "  Timing Breakdown".bright_green());
-    println!("{}", "-".repeat(60));
-    println!("   File discovery:      {:?}", discovery_duration);
-    println!("   Semantic chunking:   {:?}", chunking_duration);
-    println!("   Embedding generation:{:?}", embedding_duration);
-    println!("   Vector storage:      {:?}", storage_duration);
-    println!(
+    info_print!("\n{}", "  Timing Breakdown".bright_green());
+    info_print!("{}", "-".repeat(60));
+    info_print!("   File discovery:      {:?}", discovery_duration);
+    info_print!("   Semantic chunking:   {:?}", chunking_duration);
+    info_print!("   Embedding generation:{:?}", embedding_duration);
+    info_print!("   Vector storage:      {:?}", storage_duration);
+    info_print!(
         "   {}",
         format!("Total:               {:?}", total_duration).bold()
     );
 
-    println!("\n{}", " Indexing complete!".bright_green().bold());
-    println!(
+    info_print!("\n{}", " Indexing complete!".bright_green().bold());
+    info_print!(
         "   Run {} to search your codebase",
         "fila search <query>".bright_cyan()
     );
@@ -754,24 +754,24 @@ pub async fn index(
 
 /// List all indexed repositories
 pub async fn list(paths: &Paths) -> Result<()> {
-    println!("{}", " Indexed Repositories".bright_cyan().bold());
-    println!("{}", "=".repeat(60));
+    info_print!("{}", " Indexed Repositories".bright_cyan().bold());
+    info_print!("{}", "=".repeat(60));
 
     // Check current directory
     let current_dir = std::env::current_dir()?;
     let db_paths = get_search_db_paths(paths, Some(current_dir.clone()))?;
 
     if db_paths.is_empty() {
-        println!("\n{}", "No databases found for current directory".yellow());
+        info_print!("\n{}", "No databases found for current directory".yellow());
     } else {
-        println!("\n{}", "Current Directory:".bright_green());
+        info_print!("\n{}", "Current Directory:".bright_green());
         for db_path in &db_paths {
             let db_type = if crate::paths::is_local_db_path(db_path) {
                 "Local"
             } else {
                 "Global"
             };
-            println!("\n   {} Database:", db_type);
+            info_print!("\n   {} Database:", db_type);
             print_repo_stats(&current_dir, db_path)?;
         }
     }
@@ -784,9 +784,9 @@ pub async fn list(paths: &Paths) -> Result<()> {
                 serde_json::from_str::<std::collections::HashMap<String, String>>(&content)
             {
                 if !mappings.is_empty() {
-                    println!("\n{}", "All Global Databases:".bright_green());
+                    info_print!("\n{}", "All Global Databases:".bright_green());
                     for (project, db) in mappings {
-                        println!("\n    {}", project);
+                        info_print!("\n    {}", project);
                         if let Ok(db_path) = PathBuf::from(&db).canonicalize() {
                             print_repo_stats(&PathBuf::from(&project), &db_path)?;
                         }
@@ -805,8 +805,8 @@ pub async fn stats(paths: &Paths, path: Option<PathBuf>) -> Result<()> {
     let db_manager = match DatabaseManager::load(paths, path) {
         Ok(manager) => manager,
         Err(_) => {
-            println!("{}", "⛌ No database found!".red());
-            println!(
+            info_print!("{}", "⛌ No database found!".red());
+            info_print!(
                 "   Run {} or {} first",
                 "fila index".bright_cyan(),
                 "fila index --global".bright_cyan()
@@ -817,18 +817,18 @@ pub async fn stats(paths: &Paths, path: Option<PathBuf>) -> Result<()> {
 
     // Show database info
     db_manager.print_info();
-    println!();
+    info_print!();
 
     // Get combined statistics
     let combined = db_manager.combined_stats()?;
 
     // Print combined statistics
-    println!("{}", " Combined Statistics".bright_cyan().bold());
-    println!("{}", "=".repeat(60));
-    println!("\n{}", "Overall:".bright_green());
-    println!("   Total chunks: {}", combined.total_chunks);
-    println!("   Total files: {}", combined.total_files);
-    println!(
+    info_print!("{}", " Combined Statistics".bright_cyan().bold());
+    info_print!("{}", "=".repeat(60));
+    info_print!("\n{}", "Overall:".bright_green());
+    info_print!("   Total chunks: {}", combined.total_chunks);
+    info_print!("   Total files: {}", combined.total_files);
+    info_print!(
         "   Indexed: {}",
         if combined.indexed {
             "✔ Yes"
@@ -836,19 +836,19 @@ pub async fn stats(paths: &Paths, path: Option<PathBuf>) -> Result<()> {
             "⛌ No"
         }
     );
-    println!("   Dimensions: {}", combined.dimensions);
+    info_print!("   Dimensions: {}", combined.dimensions);
 
     // Show breakdown if both databases exist
     if db_manager.database_count() > 1 {
-        println!("\n{}", "Breakdown:".bright_green());
+        info_print!("\n{}", "Breakdown:".bright_green());
         if combined.local_chunks > 0 {
-            println!(
+            info_print!(
                 "    Local:  {} chunks from {} files",
                 combined.local_chunks, combined.local_files
             );
         }
         if combined.global_chunks > 0 {
-            println!(
+            info_print!(
                 "    Global: {} chunks from {} files",
                 combined.global_chunks, combined.global_files
             );
@@ -864,13 +864,13 @@ pub async fn stats(paths: &Paths, path: Option<PathBuf>) -> Result<()> {
         }
     }
 
-    println!("\n{}", "Storage:".bright_green());
-    println!(
+    info_print!("\n{}", "Storage:".bright_green());
+    info_print!(
         "   Total database size: {:.2} MB",
         total_size as f64 / (1024.0 * 1024.0)
     );
     if combined.total_chunks > 0 {
-        println!(
+        info_print!(
             "   Average per chunk: {:.2} KB",
             (total_size as f64 / combined.total_chunks as f64) / 1024.0
         );
@@ -895,10 +895,10 @@ pub async fn clear(
     };
 
     if db_paths.is_empty() {
-        println!("{}", "⛌ No database found!".red());
+        info_print!("{}", "⛌ No database found!".red());
         if let Some(proj) = &project {
-            println!("   Project '{}' not found in global registry", proj);
-            println!(
+            info_print!("   Project '{}' not found in global registry", proj);
+            info_print!(
                 "   Run {} to see all indexed projects",
                 "dgrep list".bright_cyan()
             );
@@ -906,8 +906,8 @@ pub async fn clear(
         return Ok(());
     }
 
-    println!("{}", "  Clear Database".bright_yellow().bold());
-    println!("{}", "=".repeat(60));
+    info_print!("{}", "  Clear Database".bright_yellow().bold());
+    info_print!("{}", "=".repeat(60));
 
     for db_path in &db_paths {
         let db_type = if crate::paths::is_local_db_path(db_path) {
@@ -915,15 +915,16 @@ pub async fn clear(
         } else {
             "Global"
         };
-        println!(" {} Database: {}", db_type, db_path.display());
+        info_print!(" {} Database: {}", db_type, db_path.display());
     }
 
     if !yes {
-        println!(
+        info_print!(
             "\n{}",
             "⟁  This will delete all indexed data from these databases!".yellow()
         );
-        print!("Are you sure? (y/N): ");
+        // The user must read this prompt to answer; gating it would blind them.
+        print!("Are you sure? (y/N): "); // quiet-exception: interactive prompt
         use std::io::{self, Write};
         io::stdout().flush()?;
 
@@ -931,7 +932,7 @@ pub async fn clear(
         io::stdin().read_line(&mut input)?;
 
         if !input.trim().eq_ignore_ascii_case("y") {
-            println!("{}", "Cancelled.".dimmed());
+            info_print!("{}", "Cancelled.".dimmed());
             return Ok(());
         }
     }
@@ -945,7 +946,7 @@ pub async fn clear(
         } else {
             "Global"
         };
-        println!("\n⧖ Removing {} database...", db_type);
+        info_print!("\n⧖ Removing {} database...", db_type);
 
         // Track global databases for projects.json cleanup
         if !crate::paths::is_local_db_path(&db_path) {
@@ -953,7 +954,7 @@ pub async fn clear(
         }
 
         std::fs::remove_dir_all(&db_path)?;
-        println!("{}", format!("{} database cleared!", db_type).green());
+        info_print!("{}", format!("{} database cleared!", db_type).green());
     }
 
     // Clean up projects.json for any deleted global databases
@@ -964,7 +965,7 @@ pub async fn clear(
                 format!("⟁  Warning: Could not clean up projects.json: {}", e).yellow()
             );
         } else {
-            println!("\nCleaned up global registry");
+            info_print!("\nCleaned up global registry");
         }
     }
 
@@ -982,17 +983,17 @@ fn print_repo_stats(_repo_path: &Path, db_path: &Path) -> Result<()> {
     match VectorStore::new(db_path, 384) {
         Ok(store) => match store.stats() {
             Ok(stats) => {
-                println!(
+                info_print!(
                     "      {} chunks in {} files",
                     stats.total_chunks, stats.total_files
                 );
             }
             Err(_) => {
-                println!("      {}", "Could not load stats".dimmed());
+                info_print!("      {}", "Could not load stats".dimmed());
             }
         },
         Err(_) => {
-            println!("      {}", "Could not open database".dimmed());
+            info_print!("      {}", "Could not open database".dimmed());
         }
     }
 
