@@ -21,6 +21,7 @@ description: Kanban issue and todo list
 - collapse the `watch` feature (daemon) and scan options into a command
 - find way to integrate 'calling' into library
 - parallelization or concurrency or async of `dgrep` and `grahm`
+
 - https://github.com/rustic-ai/uni-xervo/
 - https://github.com/protortyp/rerank-mini
 - https://github.com/beir-cellar/beir
@@ -35,6 +36,7 @@ description: Kanban issue and todo list
 ## Medium Priority
 
 - line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
+- dgrep: remove the unwired `tensorrt` feature from `dgrep/Cargo.toml` (no EP registration path exists; see `.plans/execution-providers.md`)
 - dgrep's `output::set_quiet` is global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it. review this
 - grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
   field came from. `fila report` keeps the layers separate within one document. mind the drift

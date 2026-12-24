@@ -30,7 +30,16 @@ Build from source:
 ```bash
 git clone https://github.com/exdysa/dgrep.git
 cd dgrep
-cargo build
+```
+
+On macOS, CoreML acceleration is enabled automatically. On Linux, opt in to a
+GPU accelerator at build time (pick one, CUDA and ROCm cannot both be
+enabled):
+
+```bash
+cargo build                  # MacOS
+cargo build --features cuda  # NVIDIA (requires cuDNN)
+cargo build --features rocm  # AMD
 ```
 
 ## Language Chunking Support

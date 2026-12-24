@@ -22,7 +22,7 @@ anyhow = { workspace = true }
 
 # ML & Embeddings
 fastembed = "5.0"
-ort = { version = "2.0.0-rc.13", features = ["download-binaries", "copy-dylibs"] }
+ort = { version = "2.0.0-rc.13", default-features = false, features = ["std", "ndarray", "download-binaries", "tls-native", "copy-dylibs", "api-24"] }
 
 # Text processing & Parsing
 fila-syntax = { path = "../fila-syntax", version = "0.1.0" } # single tree-sitter integration point.
@@ -67,6 +67,12 @@ required-features = ["watch"]
 [features]
 default = []
 watch = ["dep:notify", "dep:notify-debouncer-full"]
-coreml = ["ort/coreml"]                                                                         # Enable CoreML acceleration (Apple devices)
-cuda = ["ort/cuda"]                                                                             # Enable CUDA GPU acceleration (requires cuDNN)
-tensorrt = ["ort/tensorrt"]                                                                     # Enable TensorRT acceleration (NVIDIA only)
+
+coreml = ["ort/coreml"]     # Enable CoreML acceleration (Apple devices)
+cuda = ["ort/cuda"]         # Enable CUDA GPU acceleration (requires cuDNN)
+rocm = ["ort/rocm"]         # Enable ROCm GPU acceleration (AMD devices)
+tensorrt = ["ort/tensorrt"] # Enable TensorRT acceleration (NVIDIA only)
+
+# CoreML on macOS; Linux accelerators are opt-in features (cuda or rocm).
+[target.'cfg(target_os = "macos")'.dependencies]
+ort = { version = "2.0.0-rc.13", features = ["coreml"] }

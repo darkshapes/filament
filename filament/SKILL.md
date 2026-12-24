@@ -144,6 +144,10 @@ cargo build --release
 ```
 `fila` is in `/target/release`
 
+macOS gets CoreML automatically. On Linux, add `--features cuda` (NVIDIA,
+needs cuDNN 9.x) or `--features rocm` (AMD) to `cargo build --release` —
+one or the other, never both.
+
 
 3. Download models. **Commands fail without cached models**:
 

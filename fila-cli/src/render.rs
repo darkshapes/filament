@@ -245,7 +245,7 @@ pub fn index_text(products: &IndexProducts) -> Result<()> {
         out.push_str(&format!("Mode:         {mode}\n"));
         out.push_str(&format!("New/changed:  {}\n", products.files_indexed));
         out.push_str(&format!(
-            "Existing:     {} (reused)\n",
+            "Existing:     {} \n",
             products.files_unchanged
         ));
         out.push_str(&format!("Removed:      {}\n", products.files_deleted));

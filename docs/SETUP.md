@@ -34,6 +34,14 @@ cd filament
 cargo build --release
 ```
 
+On macOS, CoreML acceleration is enabled automatically. On Linux, opt in to
+a GPU accelerator (pick one, CUDA and ROCm cannot both be enabled):
+
+```sh
+cargo build --release --features cuda  # NVIDIA (requires cuDNN 9.x)
+cargo build --release --features rocm  # AMD
+```
+
 `fila` standalone app will be in `/target/release` folder
 
 Download the embedding model (~24MB):
