@@ -340,6 +340,8 @@ impl FastEmbedder {
         for chunk in texts.chunks(batch_size) {
             let text_refs: Vec<&str> = chunk.iter().map(|s| s.as_str()).collect();
 
+            // No retry: ONNX inference failures here are deterministic (bad input or
+            // broken model). Retrying cannot help.
             let embeddings = self
                 .model
                 .embed(text_refs, None)

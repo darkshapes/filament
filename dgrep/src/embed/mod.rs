@@ -62,7 +62,8 @@ impl EmbeddingService {
         // Access the batch embedder's embedder via mutex
         let embedder_arc = &self.cached_embedder.batch_embedder.embedder;
         let text = format!("{}{}", self.model_type.query_prefix(), query);
-        embedder_arc.lock().unwrap().embed_one(&text)
+        let text = batch::truncate_to_bytes(&text, batch::DEFAULT_MAX_INPUT_BYTES);
+        embedder_arc.lock().expect("embedder mutex poisoned!").embed_one(text)
     }
 
     /// Get embedding dimensions

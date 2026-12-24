@@ -13,6 +13,42 @@ use crate::output::is_verbose;
 use crate::paths::Paths;
 use crate::vectordb::{VectorStore, SCHEMA_VERSION};
 
+/// Build the error returned when an existing database cannot serve the
+/// requested model. Policy: never erase automatically — name the database,
+/// both models, and the exact remediation.
+pub fn model_mismatch_error(
+    db_path: &Path,
+    stored: &crate::vectordb::DbMetadata,
+    wanted_model: &str,
+    wanted_dims: usize,
+) -> anyhow::Error {
+    anyhow::anyhow!(
+        "database {} built with model '{}' ({} dims). \
+         requested model is '{}' ({} dims). Embeddings from different \
+         models are not comparable. Re-index with \
+         `fila index init --force` to fix.",
+        db_path.display(),
+        stored.model_name,
+        stored.dimensions,
+        wanted_model,
+        wanted_dims
+    )
+}
+
+/// Build the error returned when an existing database predates the current
+/// schema. Policy: never erase automatically — name the database, both schema
+/// versions, and the exact remediation.
+pub fn schema_mismatch_error(db_path: &Path, stored_version: u32) -> anyhow::Error {
+    anyhow::anyhow!(
+        "database {} uses schema v{} but current schema is v{}; stored \
+         records are incompatible. Re-index with \
+         `fila index init --force` to fix.",
+        db_path.display(),
+        stored_version,
+        SCHEMA_VERSION
+    )
+}
+
 /// Get the database path for indexing
 fn get_index_db_path(paths: &Paths, path: Option<PathBuf>, global: bool) -> Result<PathBuf> {
     let project_path = path.unwrap_or_else(|| PathBuf::from("."));
@@ -301,7 +337,7 @@ pub async fn index(
     }
 
     // Check if this is incremental or full index
-    let mut is_incremental = db_path.exists();
+    let is_incremental = db_path.exists();
 
     if is_incremental {
         println!("⧖ Mode: Incremental (updating existing database)");
@@ -340,39 +376,23 @@ pub async fn index(
     // Open or create database
     let mut store = VectorStore::new(&db_path, model_type.dimensions())?;
 
-    // Check database metadata for model changes
+    // Check database metadata for model/schema changes. Policy: error out with
+    // remediation guidance; never erase the database automatically. Nothing has
+    // been written yet at this point, so the early return is clean.
     if is_incremental {
         if let Some(db_meta) = store.get_db_metadata()? {
             if !db_meta.is_current(model_type.name(), model_type.dimensions()) {
-                println!("\n{}", "⟁  Model changed! Full re-index required.".yellow());
-                println!(
-                    "   Old: {} ({} dims)",
-                    db_meta.model_name, db_meta.dimensions
-                );
-                println!(
-                    "   New: {} ({} dims)",
+                return Err(model_mismatch_error(
+                    &db_path,
+                    &db_meta,
                     model_type.name(),
-                    model_type.dimensions()
-                );
-                println!("\n   Run {} first", "dgrep clear".bright_cyan());
-                return Err(anyhow::anyhow!("Model mismatch - clear database first"));
+                    model_type.dimensions(),
+                ));
             }
             if db_meta.version < SCHEMA_VERSION {
                 // Legacy hash scheme (pre-`fila-hash`): stored digests are
-                // incompatible, so discard the whole store and re-index from
-                // scratch rather than guessing which records are stale.
-                println!(
-                    "\n{}",
-                    format!(
-                        "⟁  Database schema v{} -> v{}, full re-index required.",
-                        db_meta.version, SCHEMA_VERSION
-                    )
-                    .yellow()
-                );
-                drop(store);
-                std::fs::remove_dir_all(&db_path)?;
-                store = VectorStore::new(&db_path, model_type.dimensions())?;
-                is_incremental = false;
+                // incompatible, but erasure requires explicit user action.
+                return Err(schema_mismatch_error(&db_path, db_meta.version));
             }
         }
     }
@@ -977,4 +997,37 @@ fn print_repo_stats(_repo_path: &Path, db_path: &Path) -> Result<()> {
     }
 
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn model_mismatch_error_is_actionable() {
+        let meta = crate::vectordb::DbMetadata::current("old-model", 384);
+        let err = model_mismatch_error(Path::new("/repo/.fila.db"), &meta, "new-model", 768);
+        let msg = format!("{err:#}");
+        assert!(msg.contains("/repo/.fila.db"), "must name the db path: {msg}");
+        assert!(msg.contains("old-model"), "must name the stored model: {msg}");
+        assert!(msg.contains("384"), "must name the stored dims: {msg}");
+        assert!(msg.contains("new-model"), "must name the wanted model: {msg}");
+        assert!(msg.contains("768"), "must name the wanted dims: {msg}");
+        assert!(msg.contains("Delete the database directory"), "must give the remediation: {msg}");
+        assert!(msg.contains("fila index"), "must give the re-index command: {msg}");
+    }
+
+    #[test]
+    fn schema_mismatch_error_is_actionable() {
+        let err = schema_mismatch_error(Path::new("/repo/.fila.db"), 1);
+        let msg = format!("{err:#}");
+        assert!(msg.contains("/repo/.fila.db"), "must name the db path: {msg}");
+        assert!(msg.contains("v1"), "must name the stored schema version: {msg}");
+        assert!(
+            msg.contains(&format!("v{SCHEMA_VERSION}")),
+            "must name the current schema version: {msg}"
+        );
+        assert!(msg.contains("Delete the database directory"), "must give the remediation: {msg}");
+        assert!(msg.contains("fila index"), "must give the re-index command: {msg}");
+    }
 }

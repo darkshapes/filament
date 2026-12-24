@@ -71,5 +71,4 @@ watch = ["dep:notify", "dep:notify-debouncer-full"]
 coreml = ["ort/coreml"]     # Enable CoreML acceleration (Apple devices)
 cuda = ["ort/cuda"]         # Enable CUDA GPU acceleration (requires cuDNN)
 rocm = ["ort/rocm"]         # Enable ROCm GPU acceleration (AMD devices)
-tensorrt = ["ort/tensorrt"] # Enable TensorRT acceleration (NVIDIA only)
 

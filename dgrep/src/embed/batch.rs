@@ -6,6 +6,22 @@ use crate::output::is_verbose;
 use anyhow::Result;
 use std::sync::{Arc, Mutex};
 
+/// Maximum number of bytes of text sent to the embedding model (documents and queries).
+pub(crate) const DEFAULT_MAX_INPUT_BYTES: usize = 24_000;
+
+/// Truncate `text` to at most `max_bytes` bytes, flooring the cut point to a
+/// char boundary so UTF-8 sequence doesn't split.
+pub(crate) fn truncate_to_bytes(text: &str, max_bytes: usize) -> &str {
+    if text.len() <= max_bytes {
+        return text;
+    }
+    let mut end = max_bytes;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    &text[..end]
+}
+
 /// Statistics for embedding operations
 #[derive(Debug, Clone, Default)]
 #[allow(dead_code)]
@@ -157,7 +173,7 @@ impl BatchEmbedder {
                 .collect();
 
             // Generate embeddings
-            let embeddings = self.embedder.lock().unwrap().embed_batch(texts)?;
+            let embeddings = self.embedder.lock().expect("embedder mutex poisoned").embed_batch(texts)?;
 
             // Combine chunks with embeddings
             for (chunk, embedding) in chunk_batch.iter().zip(embeddings) {
@@ -172,11 +188,11 @@ impl BatchEmbedder {
     /// Embed a single chunk
     pub fn embed_chunk(&mut self, chunk: Chunk) -> Result<EmbeddedChunk> {
         let text = self.prepare_text(&chunk);
-        let embedding = self.embedder.lock().unwrap().embed_one(&text)?;
+        let embedding = self.embedder.lock().expect("embedder mutex poisoned").embed_one(&text)?;
         Ok(EmbeddedChunk::new(chunk, embedding))
     }
 
-    /// Prepare chunk text for embedding
+    /// Prepare chunk text for embedding (capped at [`DEFAULT_MAX_INPUT_BYTES`])
     ///
     /// Combines different chunk metadata for better embeddings:
     /// - Context breadcrumbs
@@ -187,7 +203,12 @@ impl BatchEmbedder {
         let mut parts = Vec::new();
 
         // Model-specific document prefix (e.g. "search_document: " for Nomic)
-        let prefix = self.embedder.lock().unwrap().model_type().document_prefix();
+        let prefix = self
+            .embedder
+            .lock()
+            .expect("embedder mutex poisoned")
+            .model_type()
+            .document_prefix();
 
         // Add context breadcrumbs (e.g., "File: main.rs > Class: Server")
         if !chunk.context.is_empty() {
@@ -212,17 +233,18 @@ impl BatchEmbedder {
         // Add main content
         parts.push(format!("Code:\n{}", chunk.content));
 
-        format!("{}{}", prefix, parts.join("\n"))
+        truncate_to_bytes(&format!("{}{}", prefix, parts.join("\n")), DEFAULT_MAX_INPUT_BYTES)
+            .to_string()
     }
 
     /// Get embedding dimensions
     pub fn dimensions(&self) -> usize {
-        self.embedder.lock().unwrap().dimensions()
+        self.embedder.lock().expect("embedder mutex poisoned").dimensions()
     }
 
     /// Get embedder (locks mutex and returns copy of embedder for reading)
     pub fn embedder_info(&self) -> (String, usize) {
-        let embedder = self.embedder.lock().unwrap();
+        let embedder = self.embedder.lock().expect("embedder mutex poisoned");
         (embedder.model_name().to_string(), embedder.dimensions())
     }
 }
@@ -297,6 +319,37 @@ mod tests {
         assert_eq!(stats.cache_hit_rate(), 0.2);
         assert_eq!(stats.success_rate(), 0.8);
         assert_eq!(stats.chunks_per_second(), 80.0);
+    }
+
+    #[test]
+    fn test_truncate_short_input_untouched() {
+        let s = "fn short() {}";
+        assert_eq!(truncate_to_bytes(s, DEFAULT_MAX_INPUT_BYTES), s);
+    }
+
+    #[test]
+    fn test_truncate_caps_oversized_input_on_char_boundary() {
+        let s = "a".repeat(30_000);
+        let t = truncate_to_bytes(&s, DEFAULT_MAX_INPUT_BYTES);
+        assert!(t.len() <= DEFAULT_MAX_INPUT_BYTES);
+        assert_eq!(t.len(), DEFAULT_MAX_INPUT_BYTES);
+        assert!(s.is_char_boundary(DEFAULT_MAX_INPUT_BYTES));
+    }
+
+    #[test]
+    fn test_truncate_multibyte_char_straddling_boundary_is_not_split() {
+        // 2-byte chars fill up to the cap exactly, then a 3-byte char straddles it.
+        let mut s = String::new();
+        while s.len() < DEFAULT_MAX_INPUT_BYTES - 2 {
+            s.push('é');
+        }
+        s.push('世'); // 3 bytes; straddles the 24000-byte boundary
+        s.push_str(&"x".repeat(100));
+        let t = truncate_to_bytes(&s, DEFAULT_MAX_INPUT_BYTES);
+        assert!(t.len() <= DEFAULT_MAX_INPUT_BYTES);
+        assert!(s.is_char_boundary(t.len()));
+        assert!(!t.contains('世'), "cut must land before the straddling char");
+        assert_eq!(t, &s[..DEFAULT_MAX_INPUT_BYTES - 2]);
     }
 
     #[test]

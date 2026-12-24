@@ -1,7 +1,9 @@
-//! Output control for quiet mode and JSON output
+//! Output control for quiet mode and verbose mode.
 //!
-//! Provides a global quiet mode flag to suppress non-essential output.
-//! Provides a separate verbose mode flag for detailed progress output.
+//! Two process-wide flags, written once at startup by the embedding CLI
+//! (`fila-cli/src/main.rs`) and read throughout `dgrep` via [`is_quiet`],
+//! [`is_verbose`], and the `info_print!` macro. See [`set_quiet`] for the
+//! contract and its limits.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -11,7 +13,13 @@ static QUIET_MODE: AtomicBool = AtomicBool::new(false);
 /// Global verbose mode flag (kept separate from quiet mode)
 static VERBOSE_MODE: AtomicBool = AtomicBool::new(false);
 
-/// Enable quiet mode (suppresses informational output)
+/// Enable quiet mode (suppresses informational output).
+///
+/// Process-wide state. The embedding CLI must call this exactly once at startup,
+/// before any dgrep work begins; there is no per-call override. An embedder that
+/// needs several output policies at once (concurrent tasks, or a host process with
+/// its own verbosity) cannot use these flags — it needs a policy value threaded
+/// through the entry points instead.
 pub fn set_quiet(quiet: bool) {
     QUIET_MODE.store(quiet, Ordering::SeqCst);
 }
@@ -21,7 +29,11 @@ pub fn is_quiet() -> bool {
     QUIET_MODE.load(Ordering::SeqCst)
 }
 
-/// Enable verbose mode (emits detailed progress output)
+/// Enable verbose mode (emits detailed progress output).
+///
+/// Process-wide state, single startup write — same as
+/// [`set_quiet`]. Independent of quiet: verbose suppresses the progress bar
+/// (`embed::progress`) but does not suppress `info_print!` output.
 pub fn set_verbose(verbose: bool) {
     VERBOSE_MODE.store(verbose, Ordering::SeqCst);
 }
@@ -37,16 +49,6 @@ macro_rules! info_print {
     ($($arg:tt)*) => {
         if !$crate::output::is_quiet() {
             println!($($arg)*);
-        }
-    };
-}
-
-/// Print to stderr only if not in quiet mode (for warnings)
-#[macro_export]
-macro_rules! warn_print {
-    ($($arg:tt)*) => {
-        if !$crate::output::is_quiet() {
-            eprintln!($($arg)*);
         }
     };
 }

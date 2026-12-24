@@ -466,7 +466,7 @@ impl VectorStore {
             return Ok(0);
         }
 
-        println!("Inserting {} chunks...", chunks.len());
+        info_print!("Inserting {} chunks...", chunks.len());
 
         let mut wtxn = self.inner.env.write_txn()?;
         let writer = Writer::new(self.inner.vectors, 0, self.inner.dimensions);
@@ -498,7 +498,7 @@ impl VectorStore {
         // Mark as not indexed (need to rebuild index after inserts)
         self.indexed = false;
 
-        println!(
+        info_print!(
             "Inserted {} chunks (IDs: {}-{})",
             chunks.len(),
             self.next_id - chunks.len() as u32,
@@ -512,7 +512,7 @@ impl VectorStore {
     ///
     /// Must be called after inserting chunks and before searching
     pub fn build_index(&mut self) -> Result<()> {
-        println!(" Building vector index...");
+        info_print!(" Building vector index...");
 
         let mut wtxn = self.inner.env.write_txn()?;
         let writer = Writer::new(self.inner.vectors, 0, self.inner.dimensions);
@@ -524,7 +524,7 @@ impl VectorStore {
 
         self.indexed = true;
 
-        println!("Index built successfully");
+        info_print!("Index built successfully");
         Ok(())
     }
 
@@ -624,7 +624,7 @@ impl VectorStore {
 
     /// Clear all data from the database
     pub fn clear(&mut self) -> Result<()> {
-        println!("  Clearing database...");
+        info_print!("  Clearing database...");
 
         let mut wtxn = self.inner.env.write_txn()?;
 
@@ -639,7 +639,7 @@ impl VectorStore {
         self.next_id = 0;
         self.indexed = false;
 
-        println!("Database cleared");
+        info_print!("Database cleared");
         Ok(())
     }
 
@@ -1198,11 +1198,11 @@ mod tests {
 
     #[test]
     fn legacy_db_metadata_version_is_reported_for_reset() {
-        // LMDB equivalent of the deleted `test_legacy_version_store_is_reset`:
-        // a store written under an old schema keeps its version on disk and
+        // A store written under an old schema keeps its version on disk and
         // `get_db_metadata` reports it verbatim, so the index entry point's
-        // `version < SCHEMA_VERSION` wipe fires. (The reset itself lives in
-        // `index/mod.rs`, which owns the filesystem wipe.)
+        // `version < SCHEMA_VERSION` check fires. (Per the error+guidance
+        // policy that check now errors with remediation guidance instead of
+        // wiping; see `index::schema_mismatch_error`.)
         let dir = tempdir();
         let Ok(dir) = dir else {
             eprintln!("skipping: tempdir unavailable");
@@ -1366,5 +1366,29 @@ mod tests {
             "stored mtime must be refreshed after a touch-only change"
         );
         assert_eq!(stored.size, std::fs::metadata(file).unwrap().len());
+    }
+
+    /// Regression guard: production code in store.rs must use `info_print!`, never raw
+    /// `println!` (which leaks into `--format json` stdout).
+    #[test]
+    fn test_no_raw_println_in_production_code() {
+        let src = std::fs::read_to_string("src/vectordb/store.rs");
+        let Ok(src) = src else {
+            eprintln!("skipping: cannot read src/vectordb/store.rs");
+            return;
+        };
+        let prod = src
+            .find("#[cfg(test)]")
+            .map(|i| &src[..i])
+            .unwrap_or(src.as_str());
+        for (n, line) in prod.lines().enumerate() {
+            let raw = line.replace("eprintln!", "").replace("info_print!", "");
+            assert!(
+                !raw.contains("println!"),
+                "raw println! at line {}: {} (use info_print!)",
+                n + 1,
+                line.trim()
+            );
+        }
     }
 }
