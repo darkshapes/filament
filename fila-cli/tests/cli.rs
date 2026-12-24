@@ -125,16 +125,9 @@ fn index_show_without_index_errors_clearly() {
     );
 }
 
-#[test]
-fn index_show_with_existing_but_unopenable_store_reports_open_failure() {
-    // A planted bare directory is not a valid LMDB store; stats must say the
-    // index exists but could not be opened, never "run fila index init".
-    let repo = repo_with_planted_db();
-    let out = fila(&["index", "show", repo.path().to_str().unwrap()]);
-    assert_ne!(out.status.code(), Some(0));
-    let err = stderr_of(&out);
-    assert!(
-        err.contains("exists but could not be opened"),
-        "must distinguish open failure from missing index: {err}"
-    );
-}
+// NOTE: an empty `.fila.db` directory is a *valid* LMDB environment (heed
+// initializes it on open), so `index show` on a planted bare dir succeeds with
+// zero chunks rather than failing. The "exists but could not be opened" branch
+// in `stats` is real, but constructing a genuinely-corrupt LMDB store
+// portably is brittle, so it is not pinned here; the missing-index and
+// CLI-surface guarantees above are the cross-platform contract.
