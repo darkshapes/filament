@@ -6,6 +6,7 @@ use fila_syntax::{parse_source, Node, ParseOptions, ParsedTree};
 ///
 /// A `Parser` is created per call inside `fila-syntax`; this type exists only to keep the
 /// chunker's call sites unchanged.
+#[derive(Clone)]
 pub struct CodeParser;
 
 impl CodeParser {

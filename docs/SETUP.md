@@ -39,7 +39,7 @@ cd filament
 Opt in to a single hardware acceleration backend at build time
 
 ```bash
-cargo build                                         # CPU only
+cargo build                                         # CPU only. Recommended for sandboxed environments
 cargo build --workspace --release --features coreml # Apple
 cargo build --workspace --release --features cuda   # NVIDIA
 cargo build --workspace --release --features rocm   # AMD

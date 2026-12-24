@@ -179,6 +179,12 @@ pub trait Chunker: Send + Sync {
     fn chunk_file(&self, path: &Path, content: &str) -> Result<Vec<Chunk>>;
 }
 
+/// Sliding-window stride for overlapping chunks; prevent zero and underflows
+/// when overlap_lines >= max_chunk_lines.
+pub(crate) fn window_stride(max_chunk_lines: usize, overlap_lines: usize) -> usize {
+    max_chunk_lines.max(1).saturating_sub(overlap_lines).max(1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -186,6 +192,14 @@ mod tests {
     #[test]
     fn test_chunker() {
         // TODO: Add tests
+    }
+
+    #[test]
+    fn test_window_stride() {
+        assert_eq!(window_stride(10, 3), 7);
+        assert_eq!(window_stride(10, 10), 1);
+        assert_eq!(window_stride(5, 100), 1);
+        assert_eq!(window_stride(0, 0), 1);
     }
 
     #[test]

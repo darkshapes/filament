@@ -1,4 +1,4 @@
-use super::{Chunk, ChunkKind, Chunker};
+use super::{window_stride, Chunk, ChunkKind, Chunker};
 use anyhow::Result;
 use std::path::Path;
 
@@ -41,7 +41,7 @@ fn fallback_chunk(
 ) -> Vec<Chunk> {
     let lines: Vec<&str> = content.lines().collect();
     let mut chunks = Vec::new();
-    let stride = (max_chunk_lines - overlap_lines).max(1);
+    let stride = window_stride(max_chunk_lines, overlap_lines);
 
     let path_str = path.to_string_lossy().to_string();
     let context = vec![format!("File: {}", path_str)];

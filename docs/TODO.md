@@ -26,7 +26,8 @@ description: Kanban issue and todo list
 - line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
 - dgrep: remove the unwired `tensorrt` feature from `dgrep/Cargo.toml` (no EP registration path exists; see `.plans/execution-providers.md`)
 - dgrep's `output::set_quiet` is global (`dgrep/src/output.rs:11`); `fila-cli` must not depend on it. review this
-- `sync` never writes `db_metadata` (`dgrep/src/sync/mod.rs`), so sync-built stores have no model record and `sync`'s own "model changed → wipe and re-index" check silently no-ops on them; a model switch would reuse incompatible embeddings. `open_readonly` no longer depends on this record (it reads dimensions from the arroy index), so only the staleness check is affected
+- `sync` never writes `db_metadata` (`dgrep/src/sync/mod.rs`), so sync-built stores carry no model record and `sync`'s "model changed → wipe and re-index" check silently no-ops on them; switching models would reuse incompatible embeddings
+- regression test for the uncommitted-opening EINVAL (`dgrep/src/vectordb/store.rs:open_sub_dbs`, heed#183): one `ReadStore` serving several reads, plus an assertion that a real index is never reported "not built". heed's own test is a crate-internal `#[test]` covering only its `Env` contract, so it cannot be reused and would not see our call site
 - grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
   field came from. `fila report` keeps the layers separate within one document. mind the drift
   - parallelization or concurrency or async of `dgrep` and `grahm`?

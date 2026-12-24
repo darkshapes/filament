@@ -145,8 +145,8 @@ NVIDIA CUDA support additionally requires [cuDNN 9.x](https://docs.nvidia.com/de
 ```bash
 git clone https://github.com/darkshapes/filament
 cd filament
-cargo build                                         # CPU only
-cargo build --workspace --release --features coreml # Apple
+cargo build                                         # CPU only. Recommended for sandboxed environments
+cargo build --workspace --release --features coreml # Apple devices
 cargo build --workspace --release --features cuda   # NVIDIA
 cargo build --workspace --release --features rocm   # AMD
 ```
@@ -160,6 +160,11 @@ cargo build --workspace --release --features rocm   # AMD
 fila model download minilm-l6-q   # embedding model (~24MB), required
 fila model download reranker-jina-turbo # reranker, recommended, but not necessary
 fila model list                   # shows cache status for every model
-```
+````
+
+If sandboxed access blocks downloading, set **pre-existing** HF_HOME env var, otherwise
+*add** FILAMENT_MODEL_CACHE env var for userspace access
+or use `fila config init` and change `model_cache` in `fila.toml` to cwd
+
 
 Done. Ready to use [Commands](SKILL.md#commands)

@@ -40,7 +40,8 @@ struct LoggingArgs {
 
 #[derive(Subcommand, Debug)]
 enum Command {
-    /// Search an indexed codebase using natural language
+    /// Search an indexed codebase using natural language.
+    /// Methodology: Query embedding → Vector search → BM25 search → RRF fusion → (Optional) Reranking
     Search(SearchArgs),
 
     /// Build or update the semantic index for a repository

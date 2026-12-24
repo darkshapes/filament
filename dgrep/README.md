@@ -37,7 +37,7 @@ NVIDIA CUDA support additionally requires [cuDNN 9.x](https://docs.nvidia.com/de
 Opt in to a single hardware acceleration backend at build time
 
 ```bash
-cargo build                       # CPU only
+cargo build                       # CPU only. Recommended for sandboxed environments
 cargo build --features coreml     # Apple
 cargo build --features cuda       # NVIDIA
 cargo build --features rocm       # AMD
@@ -81,10 +81,9 @@ Line-based
 - `tree-sitter`
 - `fila-hash` (domain-separated BLAKE3 fingerprinting)
 - `ort` ONNX Runtime (CPU-optimized)
+- `fastembed` Embedding library
 - `arroy` for approximate nearest neighbor search
 - `LMDB` for ACID transactions and persistence
-
-- Query embedding → Vector search → BM25 search → RRF fusion → (Optional) Graph → (Optional) Reranking
 
 ## File Structure
 
