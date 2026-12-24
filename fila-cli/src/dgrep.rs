@@ -438,7 +438,7 @@ pub struct SearchProducts {
 
 fn no_database(path: &Path) -> anyhow::Error {
     anyhow!(
-        "no dgrep database found for '{}'; run `fila index` first",
+        "no dgrep database found for '{}'; run `fila index init` first",
         path.display()
     )
 }
@@ -714,7 +714,9 @@ pub struct StatsProducts {
     pub bytes: u64,
 }
 
-/// Report store statistics for the database backing `path`.
+/// Report store statistics for the database backing `path`. Distinguishes "no
+/// index here" from "index exists but could not be opened" so callers never
+/// tell a user to re-index when the real problem is access or corruption.
 pub async fn stats(path: Option<PathBuf>, paths: &Paths) -> Result<StatsProducts> {
     let search_root = path.unwrap_or_else(|| PathBuf::from("."));
     let db_paths = get_search_db_paths(paths, Some(search_root.clone()))?;
@@ -724,7 +726,12 @@ pub async fn stats(path: Option<PathBuf>, paths: &Paths) -> Result<StatsProducts
         .clone();
 
     let (_, dimensions) = resolve_index_model(&db_path, None)?;
-    let store = VectorStore::new(&db_path, dimensions)?;
+    let store = VectorStore::new(&db_path, dimensions).map_err(|err| {
+        anyhow!(
+            "index at '{}' exists but could not be opened: {err:#}",
+            db_path.display()
+        )
+    })?;
     let s = store.stats()?;
     let bytes = dir_size(&db_path)?;
 

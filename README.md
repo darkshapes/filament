@@ -32,6 +32,8 @@ Detailed manual installation: [SETUP.md](docs/SETUP.md)
 
 [USAGE.md](docs/USAGE.md)
 
+Explicit CLI schema (command tree, flags, JSON shapes): [CLI.md](docs/CLI.md)
+
 ## Components
 
 File structure:

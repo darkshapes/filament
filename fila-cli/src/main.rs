@@ -30,11 +30,11 @@ struct Cli {
 #[derive(Args, Debug)]
 struct LoggingArgs {
     /// Verbose diagnostic logging on stderr
-    #[arg(short, long)]
+    #[arg(short, long, global = true)]
     verbose: bool,
 
     /// Suppress non-essential output (always on if `--format json`)
-    #[arg(short, long)]
+    #[arg(short, long, global = true)]
     quiet: bool,
 }
 
@@ -44,7 +44,7 @@ enum Command {
     /// Methodology: Query embedding → Vector search → BM25 search → RRF fusion → (Optional) Reranking
     Search(SearchArgs),
 
-    /// Build or update the semantic index for a repository
+    /// Build, inspect, or reset the semantic index for a repository
     Index(IndexArgs),
 
     /// Repository report: structure, architecture graph, and index statistics
@@ -155,7 +155,34 @@ struct SearchArgs {
 }
 
 #[derive(Args, Debug)]
+#[command(arg_required_else_help = true)]
 struct IndexArgs {
+    #[command(subcommand)]
+    action: IndexAction,
+
+    #[command(flatten)]
+    logging: LoggingArgs,
+}
+
+#[derive(Subcommand, Debug)]
+enum IndexAction {
+    /// Index a repository: incremental by default; with an existing index,
+    /// --force confirms a wipe and full re-index
+    Init(IndexInitArgs),
+
+    /// Print index statistics for a repository
+    Show(IndexShowArgs),
+}
+
+#[derive(Args, Debug)]
+struct IndexInitArgs {
+    /// Repository to index (defaults to the current directory)
+    path: Option<PathBuf>,
+
+    /// Wipe an existing index (after confirmation) and re-index from scratch
+    #[arg(long)]
+    force: bool,
+
     /// Report what would be indexed without writing anything
     #[arg(long)]
     dry_run: bool,
@@ -169,8 +196,18 @@ struct IndexArgs {
     #[arg(short = 'e', long)]
     embedder: Option<String>,
 
-    /// Repository to index (defaults to the current directory)
-    #[arg(short = 'p', long)]
+    /// Path to a specific fila.toml configuration
+    #[arg(long)]
+    config: Option<PathBuf>,
+
+    /// Output document format
+    #[arg(short, long, value_enum, default_value = "text")]
+    format: OutputFormat,
+}
+
+#[derive(Args, Debug)]
+struct IndexShowArgs {
+    /// Repository to show statistics for (defaults to the current directory)
     path: Option<PathBuf>,
 
     /// Path to a specific fila.toml configuration
@@ -180,9 +217,16 @@ struct IndexArgs {
     /// Output document format
     #[arg(short, long, value_enum, default_value = "text")]
     format: OutputFormat,
+}
 
-    #[command(flatten)]
-    logging: LoggingArgs,
+impl IndexArgs {
+    /// The `--format` of whichever subcommand was given.
+    fn format(&self) -> OutputFormat {
+        match &self.action {
+            IndexAction::Init(a) => a.format,
+            IndexAction::Show(a) => a.format,
+        }
+    }
 }
 
 #[derive(Args, Debug)]
@@ -307,7 +351,7 @@ struct ConfigShowArgs {
 #[derive(Args, Debug)]
 struct ModelArgs {
     #[command(subcommand)]
-    action: Option<ModelAction>,
+    action: ModelAction,
 
     /// Output document format
     #[arg(short, long, value_enum, default_value = "text", global = true)]
@@ -317,17 +361,18 @@ struct ModelArgs {
     logging: LoggingArgs,
 }
 
-impl ModelArgs {
-    /// Bare `fila model` behaves like `fila model list`.
-    fn action(&self) -> ModelAction {
-        self.action.clone().unwrap_or(ModelAction::List)
-    }
-}
-
-#[derive(Subcommand, Clone, Debug)]
+#[derive(Subcommand, Debug)]
+#[command(arg_required_else_help = true)]
 enum ModelAction {
-    /// Table of every model with its cache status (the default action)
-    List,
+    /// Download the default embedding model into the filament cache
+    Init {
+        /// Replace the cached default model with a fresh download
+        #[arg(long)]
+        force: bool,
+    },
+
+    /// Table of every model with its cache status
+    Show,
 
     /// Download a model into the filament cache (default: the default embedding model)
     Download {
@@ -384,7 +429,7 @@ async fn main() -> ExitCode {
 async fn run(cli: Cli) -> Result<()> {
     let format = match &cli.command {
         Command::Search(a) => a.format,
-        Command::Index(a) => a.format,
+        Command::Index(a) => a.format(),
         Command::Report(a) => a.format,
         Command::Trace(a) => a.format,
         Command::Config(a) => a.format(),
@@ -407,7 +452,7 @@ async fn run(cli: Cli) -> Result<()> {
     let paths = Paths::from_env();
     match cli.command {
         Command::Search(args) => run_search(&args, &paths).await,
-        Command::Index(args) => run_index(&args, &paths).await,
+        Command::Index(args) => run_index(args, &paths).await,
         Command::Report(args) => run_report(&args, &paths).await,
         Command::Trace(args) => run_trace(&args, &paths).await,
         Command::Config(args) => run_config(args, &paths),
@@ -480,7 +525,14 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     }
 }
 
-async fn run_index(args: &IndexArgs, paths: &Paths) -> Result<()> {
+async fn run_index(args: IndexArgs, paths: &Paths) -> Result<()> {
+    match args.action {
+        IndexAction::Init(args) => run_index_init(args, paths).await,
+        IndexAction::Show(args) => run_index_show(args, paths).await,
+    }
+}
+
+async fn run_index_init(args: IndexInitArgs, paths: &Paths) -> Result<()> {
     let repo = args
         .path
         .clone()
@@ -488,6 +540,15 @@ async fn run_index(args: &IndexArgs, paths: &Paths) -> Result<()> {
     let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
     let effective = resolution::resolve_index(args.embedder.as_deref(), &cfg)?;
     set_offline_flag();
+    if args.force {
+        wipe_existing_index(&repo, args.global, paths)?;
+    } else if existing_index(&repo, args.global, paths)? {
+        anyhow::bail!(
+            "an index already exists for '{}'; run `fila index init --force` to wipe \
+             and re-index from scratch",
+            repo.display()
+        );
+    }
     let req = IndexRequest {
         path: args.path.clone(),
         dry_run: args.dry_run,
@@ -501,6 +562,70 @@ async fn run_index(args: &IndexArgs, paths: &Paths) -> Result<()> {
     match args.format {
         OutputFormat::Json => render::index_json(&products),
         OutputFormat::Text => render::index_text(&products),
+    }
+}
+
+/// The store `index init` would read or write: the global store when `--global`,
+/// else `<repo>/.fila.db`.
+fn target_db_path(repo: &Path, global: bool, paths: &Paths) -> Result<PathBuf> {
+    let canonical = repo
+        .canonicalize()
+        .with_context(|| format!("path '{}' does not exist", repo.display()))?;
+    Ok(if global {
+        paths.global_db_path(&canonical)
+    } else {
+        ::dgrep::paths::local_db_path(&canonical)
+    })
+}
+
+fn existing_index(repo: &Path, global: bool, paths: &Paths) -> Result<bool> {
+    Ok(target_db_path(repo, global, paths)?.exists())
+}
+
+/// Wipe the target store after a y/N confirmation, then clean the global
+/// registry mapping. The prompt only appears on a TTY; non-interactive runs
+/// (piped stdin or non-TTY stdout) hard-error instead of blocking or polluting
+/// a machine-readable stdout.
+fn wipe_existing_index(repo: &Path, global: bool, paths: &Paths) -> Result<()> {
+    use std::io::{self, IsTerminal, Write};
+    let db_path = target_db_path(repo, global, paths)?;
+    if !db_path.exists() {
+        return Ok(());
+    }
+    if io::stdin().is_terminal() && io::stdout().is_terminal() {
+        print!(
+            "Wipe the index at '{}' and re-index from scratch? (y/N): ",
+            db_path.display()
+        ); // quiet-exception: interactive prompt
+        io::stdout().flush()?;
+        let mut input = String::new();
+        io::stdin().read_line(&mut input)?;
+        if !input.trim().eq_ignore_ascii_case("y") {
+            anyhow::bail!("wipe cancelled; the existing index was left untouched");
+        }
+    } else {
+        anyhow::bail!(
+            "refusing to wipe '{}' without a terminal; re-run interactively to confirm",
+            db_path.display()
+        );
+    }
+    std::fs::remove_dir_all(&db_path)
+        .with_context(|| format!("could not remove the index at '{}'", db_path.display()))?;
+    if global {
+        ::dgrep::index::cleanup_project_mappings(paths, &[db_path])?;
+    }
+    Ok(())
+}
+
+async fn run_index_show(args: IndexShowArgs, paths: &Paths) -> Result<()> {
+    let repo = args
+        .path
+        .clone()
+        .unwrap_or_else(|| std::path::PathBuf::from("."));
+    let products = dgrep::stats(Some(repo), paths).await?;
+    match args.format {
+        OutputFormat::Json => render::stats_json(&products),
+        OutputFormat::Text => render::index_stats_text(&products),
     }
 }
 
@@ -583,8 +708,20 @@ fn run_config(args: ConfigArgs, paths: &Paths) -> Result<()> {
 
 fn run_model(args: &ModelArgs, paths: &Paths) -> Result<()> {
     let format = args.format;
-    match args.action() {
-        ModelAction::List => {
+    match &args.action {
+        ModelAction::Init { force } => {
+            let kind = resolve_model_kind(None)?;
+            if *force {
+                model::remove_cached(&kind, paths)?;
+            }
+            let model_name = kind.name();
+            let (cache_dir, bytes) = model::download(kind, paths)?;
+            match format {
+                OutputFormat::Json => render::model_download_json(model_name, &cache_dir, bytes),
+                OutputFormat::Text => render::model_download_text(model_name, &cache_dir, bytes),
+            }
+        }
+        ModelAction::Show => {
             let entries = model::list(paths)?;
             match format {
                 OutputFormat::Json => render::model_list_json(

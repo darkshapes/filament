@@ -21,6 +21,9 @@ Use care when changing these settings.
 | `fila config show`         | Prints current config and location of each setting     |
 | `fila config <any >--help` | notes which keys are environment flags                 |
 
+Index and model commands follow the same group shape (`fila index init/show`,
+`fila model init/show/download/path`); full tree: [CLI.md](CLI.md)
+
 ## `fila search` Per-Run Override Flags
 
 These settings live in `[search]` in `fila.toml`. The matching CLI flags override

@@ -173,6 +173,17 @@ pub fn list(paths: &Paths) -> Result<Vec<ModelEntry>> {
         .collect())
 }
 
+/// Delete the cached repo directory for `kind` (`fila model init --force`).
+/// A missing cache entry is not an error.
+pub fn remove_cached(kind: &ModelKind, paths: &Paths) -> Result<()> {
+    let dir = repo_cache_dir(&effective_cache_dir(paths), kind.repo());
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir)
+            .with_context(|| format!("could not remove the cache for '{}'", kind.name()))?;
+    }
+    Ok(())
+}
+
 /// Download `kind` into the filament cache, then verify the cache entry.
 /// Returns the cache root and total size on disk afterwards.
 ///

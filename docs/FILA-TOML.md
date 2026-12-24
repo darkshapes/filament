@@ -38,7 +38,7 @@ A mismatched version loads with a warning pointing at
 
 | Key               | Type   | Default                        | Meaning                                                                                                            |
 | ----------------- | ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `model`           | string | unset (built-in default model) | Selected embedding model. This must be identical for index and search. `fila model list` shows supported names.    |
+| `model`           | string | unset (built-in default model) | Selected embedding model. This must be identical for index and search. `fila model show` shows supported names.    |
 | `enrich`          | bool   | `false`                        | Feed grahm symbol context into chunks before embedding. Toggling requires a re-index, hence no per-invocation flag |
 | `max_file_size_mb`| int    | `2`                            | Files larger than this many MB are skipped during index/sync instead of read and parsed.                           |
 

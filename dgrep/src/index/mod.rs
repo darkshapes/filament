@@ -221,7 +221,8 @@ fn find_project_databases(paths: &Paths, project_name: &str) -> Result<Vec<PathB
 
 /// Remove a project from the projects.json mapping
 /// Remove entries from projects.json for deleted database paths
-fn cleanup_project_mappings(paths: &Paths, deleted_db_paths: &[PathBuf]) -> Result<()> {
+/// Drop `projects.json` entries pointing at deleted database paths.
+pub fn cleanup_project_mappings(paths: &Paths, deleted_db_paths: &[PathBuf]) -> Result<()> {
     let mapping_file = paths.mapping_file();
 
     if !mapping_file.exists() {

@@ -3,6 +3,15 @@ name: filament
 description: Use the `fila` command to search, index, and trace a codebase
 ---
 
+# When To Use
+
+- When a `.fila.db` folder exists in the cwd
+- For code questions about meaning
+- For code questions about repository structure
+- If `filament` or `fila` is mentioned
+- If a dependency needs to be investigated
+- For quick or in-depth studies of repositories of any size
+
 # filament
 
 `filament` makes code easier to search. Use `fila` instead of `grep`/`read` loops when a
@@ -23,11 +32,11 @@ See [Installation](SKILL.md#installation)
 | Command  | Action                                                                |
 | -------- | --------------------------------------------------------------------- |
 | `search` | Natural-language search over the indexed codebase                      |
-| `index`  | Build or update the semantic index for a repository                    |
+| `index`  | Build, inspect, or reset the semantic index (`init`/`show`)            |
 | `report` | Repository report: structure, architecture graph, index statistics     |
 | `trace`  | Blast radius / dependents of a natural-language search                 |
 | `config` | Manage `fila.toml` configuration                                       |
-| `model`  | List, download, and inspect embedding/reranker models                  |
+| `model`  | Download and inspect embedding/reranker models (`init`/`show`)         |
 
 Run every subcommand with `-h` for the full flag list.
 
@@ -36,7 +45,7 @@ Run every subcommand with `-h` for the full flag list.
 Index once per repository, generating `<repo>/.fila.db`, then search.
 
 ```sh
-fila index                   # build semantic index for the current repository
+fila index init              # build semantic index for the current repository
 fila search "auth middleware" # natural-language query, human-readable output
 ```
 
@@ -105,11 +114,11 @@ re-run the producer with the same `fila` build.
 | Symptom                              | Cause and fix                                                        |
 | ------------------------------------ | --------------------------------------------------------------------- |
 | Command fails mentioning a model     | Download the embedding model: `fila model download minilm-l6-q`        |
-| No results, no index present         | Run `fila index .` first; `search` requires `<repo>/.fila.db`          |
+| No results, no index present         | Run `fila index init` first; `search` requires `<repo>/.fila.db`       |
 | `schema_version` mismatch error      | Producer and consumer are different `fila` builds; re-run both         |
 | `-n` document gives no overlap       | The search runs unfiltered and says so (`candidates_applied: false`)   |
 | `-b` or `-j` errors in text format   | Both flags require `--format json`                                     |
-| Empty or wrong search results        | `index.model` changed after indexing; re-index with `fila index .`     |
+| Empty or wrong search results        | `index.model` changed after indexing; re-index with `fila index init --force` |
 
 ## Limits
 
@@ -160,9 +169,9 @@ cargo build --workspace --release --features rocm   # AMD
 3. Download models. **Commands fail without cached models**:
 
 ```sh
-fila model download minilm-l6-q   # embedding model (~24MB), required
+fila model init                # embedding model (~24MB), required
 fila model download reranker-jina-turbo # reranker, recommended, but not necessary
-fila model list                   # shows cache status for every model
+fila model show                # shows cache status for every model
 ````
 
 If sandboxed access blocks downloading, set **pre-existing** HF_HOME env var, otherwise

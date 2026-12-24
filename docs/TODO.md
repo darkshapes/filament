@@ -14,7 +14,6 @@ description: Kanban issue and todo list
 
 ## High Priority
 
-- ~: fila CLI: restructure `fila index`(and`fila model`) into subcommand groups mirroring `fila config`—`init --force`(confirm wipe+reindex),`show` (stats); bare command shows -help. Explicitly notate the CLI schema
 - +: surface schema versions in relevant locations, then consolidate schemas/contract to config.rs module(s), special document file(s)
 - +: add EmbeddingGemma300M via fastembed support /// Quantized (4-bit) onnx-community/embeddinggemma-300m-ONNX
 - ~: Progress bar issues :
@@ -63,6 +62,7 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~~fila CLI: restructure `fila index`(and`fila model`) into subcommand groups mirroring `fila config`—`init --force`(confirm wipe+reindex),`show` (stats); bare command shows -help. Explicitly notate the CLI schema~~ (plan: `.plans/cli-index-subcommands.md`; `fila index init/show`, `fila model init/show/download/path`, bare groups exit 2; docs/CLI.md; tests `fila-cli/tests/cli.rs`; manual recipes `just verify-cli`/`verify-model`)
 - ~~align dgrep println to info_print and --quiet: `dgrep::index::index` (~120) and `daemon/mod.rs` (~12) println! output is ungated by the quiet contract; gate before any fila-cli wiring of those entry points~~
   ~~- do not silently erase databases~~
   ~~- dgrep embedding: Local ONNX has no retry in either; B .unwrap()s mutex poison~~
