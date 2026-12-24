@@ -1,5 +1,8 @@
 use super::embedder::FastEmbedder;
+use super::progress;
 use crate::chunker::Chunk;
+use crate::info_print;
+use crate::output::is_verbose;
 use anyhow::Result;
 use std::sync::{Arc, Mutex};
 
@@ -87,33 +90,65 @@ impl BatchEmbedder {
         }
     }
 
-    /// Embed a batch of chunks
+    /// Embed a batch of chunks, advancing the shared progress bar per batch
+    /// (or printing batch lines in verbose mode). The bar itself is owned by
+    /// the caller; `progress::inc` is a no-op when none is installed.
     pub fn embed_chunks(&mut self, chunks: Vec<Chunk>) -> Result<Vec<EmbeddedChunk>> {
         if chunks.is_empty() {
             return Ok(Vec::new());
         }
 
         let total = chunks.len();
-        println!(
+        info_print!(
             "Embedding {} chunks (batch size: {})...",
-            total, self.batch_size
+            total,
+            self.batch_size
         );
 
         let start = std::time::Instant::now();
-        let mut embedded_chunks = Vec::with_capacity(total);
+        let batch_count = total.div_ceil(self.batch_size);
 
-        // Process in batches
+        let embedded_chunks = self.embed_in_batches(&chunks, batch_count)?;
+
+        let elapsed = start.elapsed();
+        info_print!(
+            "✔ Embedded {} chunks in {:.2}s ({:.1} chunks/sec)",
+            total,
+            elapsed.as_secs_f32(),
+            total as f32 / elapsed.as_secs_f32()
+        );
+
+        Ok(embedded_chunks)
+    }
+
+    /// Embed `chunks` in batches of `self.batch_size`, in input order.
+    fn embed_in_batches(
+        &mut self,
+        chunks: &[Chunk],
+        batch_count: usize,
+    ) -> Result<Vec<EmbeddedChunk>> {
+        let mut embedded_chunks = Vec::with_capacity(chunks.len());
         for (batch_idx, chunk_batch) in chunks.chunks(self.batch_size).enumerate() {
             let batch_start = batch_idx * self.batch_size;
-            let batch_end = (batch_start + chunk_batch.len()).min(total);
+            let batch_end = batch_start + chunk_batch.len();
 
-            println!(
-                "   Batch {}/{}: chunks {}-{}",
-                batch_idx + 1,
-                total.div_ceil(self.batch_size),
-                batch_start + 1,
-                batch_end
-            );
+            if is_verbose() {
+                println!(
+                    "   Batch {}/{}: chunks {}-{}",
+                    batch_idx + 1,
+                    batch_count,
+                    batch_start + 1,
+                    batch_end
+                );
+            } else {
+                progress::set_message(format!(
+                    "batch {}/{} · chunks {}-{}",
+                    batch_idx + 1,
+                    batch_count,
+                    batch_start + 1,
+                    batch_end
+                ));
+            }
 
             // Prepare texts for embedding
             let texts: Vec<String> = chunk_batch
@@ -128,16 +163,9 @@ impl BatchEmbedder {
             for (chunk, embedding) in chunk_batch.iter().zip(embeddings) {
                 embedded_chunks.push(EmbeddedChunk::new(chunk.clone(), embedding));
             }
+
+            progress::inc(chunk_batch.len() as u64);
         }
-
-        let elapsed = start.elapsed();
-        println!(
-            "✔ Embedded {} chunks in {:.2}s ({:.1} chunks/sec)",
-            total,
-            elapsed.as_secs_f32(),
-            total as f32 / elapsed.as_secs_f32()
-        );
-
         Ok(embedded_chunks)
     }
 
@@ -328,6 +356,39 @@ mod tests {
         let f = vec![1.0, 0.0, 0.0];
         let sim = cosine_similarity(&e, &f);
         assert!(sim > 0.7 && sim < 0.72); // Should be ~1/sqrt(2)
+    }
+
+    #[test]
+    // Uses the real (cached) default model; skipped when the model is absent.
+    fn test_embed_chunks_preserves_order_without_bar() {
+        progress::stop(); // no bar installed; progress calls must be no-ops
+        let Ok(embedder) = FastEmbedder::new() else {
+            eprintln!("skipping: embedding model not available");
+            return;
+        };
+        let mut batch = BatchEmbedder::with_batch_size(Arc::new(Mutex::new(embedder)), 2);
+
+        let chunks: Vec<Chunk> = (0..5)
+            .map(|i| {
+                Chunk::new(
+                    format!("fn marker_{i}() {{ {i} }}"),
+                    i,
+                    i + 1,
+                    ChunkKind::Function,
+                    "order.rs".to_string(),
+                )
+            })
+            .collect();
+
+        let embedded = batch.embed_chunks(chunks).unwrap();
+        assert_eq!(embedded.len(), 5);
+        for (i, ec) in embedded.iter().enumerate() {
+            assert!(
+                ec.chunk.content.contains(&format!("marker_{i}")),
+                "chunk {i} out of order: {}",
+                ec.chunk.content
+            );
+        }
     }
 
     #[test]

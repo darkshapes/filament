@@ -11,9 +11,9 @@
 pub mod attached;
 pub mod budget;
 pub mod candidates;
-pub mod grahm;
 pub mod config;
 pub mod dgrep;
+pub mod grahm;
 pub mod model;
 pub mod render;
 pub mod resolution;

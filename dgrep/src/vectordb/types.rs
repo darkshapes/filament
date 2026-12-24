@@ -5,8 +5,8 @@ use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::time::SystemTime;
 
-use arroy::ItemId;
 use crate::embed::EmbeddedChunk;
+use arroy::ItemId;
 
 /// Outcome of comparing a file's on-disk state against its stored metadata.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,7 +48,11 @@ pub struct FileStat {
 
 /// Pure re-index decision; hashing the file is the caller's job and only
 /// happens when this comparison cannot settle the question.
-pub fn reindex_decision(stored: Option<&FileMeta>, cur: FileStat, cur_hash: &str) -> ReindexDecision {
+pub fn reindex_decision(
+    stored: Option<&FileMeta>,
+    cur: FileStat,
+    cur_hash: &str,
+) -> ReindexDecision {
     match stored {
         None => ReindexDecision::New,
         Some(meta) if meta.mtime == cur.mtime && meta.size == cur.size => {

@@ -54,9 +54,18 @@ fn rejects_a_schema_version_mismatch_naming_both_versions() {
     doc["schema_version"] = serde_json::json!(2);
     let raw = serde_json::to_vec(&doc).unwrap();
     let err = attached::parse(&raw).unwrap_err().to_string();
-    assert!(err.contains("producer"), "error must name the producer: {err}");
-    assert!(err.contains("v2"), "error must name producer version: {err}");
-    assert!(err.contains("consumes v1"), "error must name consumer version: {err}");
+    assert!(
+        err.contains("producer"),
+        "error must name the producer: {err}"
+    );
+    assert!(
+        err.contains("v2"),
+        "error must name producer version: {err}"
+    );
+    assert!(
+        err.contains("consumes v1"),
+        "error must name consumer version: {err}"
+    );
 }
 
 #[test]
@@ -103,9 +112,10 @@ async fn attached_document_seeds_the_traversal_on_the_fixture() {
     // dgrep 0-based, end-exclusive lines.
     let raw = serde_json::to_vec(&search_doc()).unwrap();
     let attached = attached::parse(&raw).unwrap();
-    let products = unify::trace_from_results(&repo, &attached.query, &attached.to_results(), None, false)
-        .await
-        .unwrap();
+    let products =
+        unify::trace_from_results(&repo, &attached.query, &attached.to_results(), None, false)
+            .await
+            .unwrap();
 
     let names: Vec<&str> = products.seeds.iter().map(|s| s.name.as_str()).collect();
     assert!(
@@ -124,11 +134,16 @@ async fn a_nonmatching_hit_yields_no_seeds_instead_of_failing() {
     doc["results"][0]["path"] = serde_json::json!("does/not/exist.rs");
     let raw = serde_json::to_vec(&doc).unwrap();
     let attached: AttachedSearch = attached::parse(&raw).unwrap();
-    let products = unify::trace_from_results(&repo, &attached.query, &attached.to_results(), None, false)
-        .await
-        .unwrap();
+    let products =
+        unify::trace_from_results(&repo, &attached.query, &attached.to_results(), None, false)
+            .await
+            .unwrap();
 
-    assert!(products.seeds.is_empty(), "no seeds expected: {:?}", products.seeds);
+    assert!(
+        products.seeds.is_empty(),
+        "no seeds expected: {:?}",
+        products.seeds
+    );
     assert!(products.impacted.is_empty());
 }
 

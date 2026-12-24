@@ -175,12 +175,27 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
     // Phase 2: chunking
     let mut chunker = SemanticChunker::new(100, 2000, 10);
     let mut all_chunks = Vec::new();
+    if !dgrep::output::is_verbose() {
+        dgrep::embed::progress::start(files_to_index.len() as u64);
+    }
     for (file, _) in &files_to_index {
+        if dgrep::output::is_verbose() {
+            println!("   Chunking {}", file.path.display());
+        } else {
+            let name = file.path.file_name().unwrap().to_string_lossy();
+            dgrep::embed::progress::set_message(name.into_owned());
+        }
         let Ok(source) = fs::read_to_string(&file.path) else {
+            dgrep::embed::progress::inc(1);
             continue; // non-UTF-8 files are skipped, mirroring dgrep
         };
         let chunks = chunker.chunk_semantic(file.language, &file.path, &source)?;
         all_chunks.extend(chunks);
+        dgrep::embed::progress::inc(1);
+    }
+    if !dgrep::output::is_verbose() {
+        dgrep::embed::progress::finish("chunked");
+        dgrep::embed::progress::stop();
     }
     products.chunks_created = all_chunks.len();
 
@@ -450,7 +465,10 @@ pub async fn search(
         None => (None, None),
         Some(set) => {
             let indexed = indexed_paths(&db_paths[0])?;
-            if indexed.as_ref().is_some_and(|p| set.overlaps_rooted(p, &search_root)) {
+            if indexed
+                .as_ref()
+                .is_some_and(|p| set.overlaps_rooted(p, &search_root))
+            {
                 (Some(set.clone()), Some(true))
             } else {
                 tracing::warn!(
@@ -574,10 +592,7 @@ fn indexed_paths(db_path: &Path) -> Result<Option<Vec<String>>> {
     match VectorStore::open_readonly(db_path) {
         Ok(store) => Ok(Some(store.tracked_files()?)),
         Err(e) => {
-            tracing::debug!(
-                "cannot list index files at {}: {e}",
-                db_path.display(),
-            );
+            tracing::debug!("cannot list index files at {}: {e}", db_path.display(),);
             Ok(None)
         }
     }

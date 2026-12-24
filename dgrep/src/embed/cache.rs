@@ -1,5 +1,7 @@
 use super::batch::EmbeddedChunk;
+use super::progress;
 use crate::chunker::Chunk;
+use crate::info_print;
 use anyhow::Result;
 use dashmap::DashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -128,12 +130,16 @@ impl CachedBatchEmbedder {
         }
 
         let total = chunks.len();
+        // This method owns the bar for the whole embedding phase; the batch
+        // embedder only advances it.
+        progress::start(total as u64);
         let mut embedded_chunks = Vec::with_capacity(total);
         let mut chunks_to_embed = Vec::new();
         let mut cache_indices = Vec::new();
 
         // Check cache first
-        println!(" Checking cache for {} chunks...", total);
+        info_print!(" Checking cache for {} chunks...", total);
+        progress::set_message("checking cache");
         for (idx, chunk) in chunks.iter().enumerate() {
             if let Some(embedding) = self.cache.get(chunk) {
                 embedded_chunks.push(EmbeddedChunk::new(chunk.clone(), embedding));
@@ -141,14 +147,16 @@ impl CachedBatchEmbedder {
                 chunks_to_embed.push(chunk.clone());
                 cache_indices.push(idx);
             }
+            progress::inc(1);
         }
 
         let cached_count = embedded_chunks.len();
         let to_embed_count = chunks_to_embed.len();
 
-        println!(
+        info_print!(
             "   ✔ Found {} in cache, embedding {} new chunks",
-            cached_count, to_embed_count
+            cached_count,
+            to_embed_count
         );
 
         // Embed remaining chunks
@@ -163,11 +171,14 @@ impl CachedBatchEmbedder {
             embedded_chunks.extend(newly_embedded);
         }
 
+        progress::finish("embedded");
+        progress::stop();
+
         // Sort by original order if needed
         // (Note: Current implementation maintains order naturally due to how we build the vec)
 
         let stats = self.cache.stats();
-        println!(
+        info_print!(
             "Cache stats: {} entries, {:.1}% hit rate",
             stats.size,
             stats.hit_rate() * 100.0
@@ -211,8 +222,11 @@ impl CachedBatchEmbedder {
 
 #[cfg(test)]
 mod tests {
+    use super::super::batch::BatchEmbedder;
+    use super::super::embedder::FastEmbedder;
     use super::*;
     use crate::chunker::ChunkKind;
+    use std::sync::{Arc, Mutex};
 
     #[test]
     fn test_cache_creation() {
@@ -359,5 +373,37 @@ mod tests {
         assert!(cache.contains(&chunk2));
         let retrieved = cache.get(&chunk2).unwrap();
         assert_eq!(retrieved, vec![1.0, 2.0, 3.0]);
+    }
+
+    #[test]
+    // All-cached input must finish the bar without touching the model.
+    fn test_all_cached_finishes_bar_without_model() {
+        super::super::progress::stop();
+
+        let chunk = Chunk::new(
+            "fn cached_fn() {}".to_string(),
+            0,
+            1,
+            ChunkKind::Function,
+            "test.rs".to_string(),
+        );
+        let chunks = vec![chunk.clone(), chunk.clone()];
+
+        // A BatchEmbedder needs a FastEmbedder; the model is cached locally,
+        // and even if it were absent the cache path below never embeds.
+        let embedder = match FastEmbedder::new() {
+            Ok(e) => Arc::new(Mutex::new(e)),
+            Err(e) => {
+                eprintln!("skipping: embedding model not available: {e}");
+                return;
+            }
+        };
+        let mut cached = CachedBatchEmbedder::new(BatchEmbedder::new(embedder));
+        cached.cache.put(&chunk, vec![0.0; 4]);
+
+        let embedded = cached.embed_chunks(chunks).unwrap();
+        assert_eq!(embedded.len(), 2);
+        // Bar slot must be clear after embed_chunks returns.
+        assert!(super::super::progress::slot_is_empty_for_test());
     }
 }

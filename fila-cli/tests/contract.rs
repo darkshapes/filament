@@ -10,8 +10,8 @@ mod hermetic;
 
 use std::path::PathBuf;
 
-use fila_cli::grahm::{AnalysisSummary, LanguageSummary};
 use fila_cli::dgrep::{IndexProducts, SearchProducts, SearchTimings, StatsProducts};
+use fila_cli::grahm::{AnalysisSummary, LanguageSummary};
 use fila_cli::render;
 use fila_cli::unify::{
     ExpandedHit, HitContext, HitResultJson, ImpactedNode, Neighbor, SymbolRef, TraceProducts,

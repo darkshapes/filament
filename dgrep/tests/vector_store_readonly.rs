@@ -68,7 +68,10 @@ fn read_only_open_does_not_create_missing_database() {
         Ok(_) => panic!("missing database must not open read-only"),
         Err(e) => e,
     };
-    assert!(err.to_string().contains("not found"), "unexpected error: {err}");
+    assert!(
+        err.to_string().contains("not found"),
+        "unexpected error: {err}"
+    );
     assert!(
         !missing.exists(),
         "read-only open must not create the database directory"
@@ -99,7 +102,10 @@ fn read_only_open_of_unindexed_database_errors() {
         Ok(_) => panic!("unindexed database must not open read-only"),
         Err(e) => e,
     };
-    assert!(err.to_string().contains("not built"), "unexpected error: {err}");
+    assert!(
+        err.to_string().contains("not built"),
+        "unexpected error: {err}"
+    );
 }
 
 #[test]

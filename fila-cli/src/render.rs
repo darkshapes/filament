@@ -234,15 +234,9 @@ pub fn index_text(products: &IndexProducts) -> Result<()> {
     ));
     if products.dry_run {
         out.push_str("Mode:     dry run (nothing written)\n");
-        out.push_str(&format!(
-            "Would index:  {}\n",
-            products.files_discovered
-        ));
+        out.push_str(&format!("Would index:  {}\n", products.files_discovered));
     } else {
-        out.push_str(&format!(
-            "Discovered:   {}\n",
-            products.files_discovered
-        ));
+        out.push_str(&format!("Discovered:   {}\n", products.files_discovered));
         let mode = if products.incremental {
             "incremental (existing database updated)"
         } else {

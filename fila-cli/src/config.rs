@@ -21,7 +21,7 @@ use dgrep::paths::Paths;
 use serde::{Deserialize, Serialize};
 use toml_edit::{DocumentMut, Item, Table};
 
-pub use grahm::config::{GrahmConfig, ExclusionConfig, ScannerConfig};
+pub use grahm::config::{ExclusionConfig, GrahmConfig, ScannerConfig};
 
 /// The environment's influence on the effective configuration, for
 /// `config show`. Precedence: environment > `fila.toml` > built-in default.

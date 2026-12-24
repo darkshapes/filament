@@ -1,14 +1,15 @@
 use anyhow::Result;
 use colored::Colorize;
-use indicatif::{ProgressBar, ProgressStyle};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
 use crate::chunker::SemanticChunker;
 use crate::database::DatabaseManager;
+use crate::embed::progress;
 use crate::embed::{EmbeddingService, ModelType};
 use crate::file::FileWalker;
 use crate::fts::FtsStore;
+use crate::output::is_verbose;
 use crate::paths::Paths;
 use crate::vectordb::{VectorStore, SCHEMA_VERSION};
 
@@ -431,27 +432,26 @@ pub async fn index(
     let mut chunker = SemanticChunker::new(100, 2000, 10);
     let mut all_chunks = Vec::new();
 
-    let pb = ProgressBar::new(files_to_index.len() as u64);
-    pb.set_style(
-        ProgressStyle::default_bar()
-            .template("[{elapsed_precise}] {bar:40.cyan/blue} {pos}/{len} {msg}")
-            .unwrap()
-            .progress_chars("█▓▒░ "),
-    );
+    // Verbose runs keep plain per-file output; otherwise one shared bar.
+    if !is_verbose() {
+        progress::start(files_to_index.len() as u64);
+    }
 
     let mut skipped_files = 0;
     for (file, _old_chunk_ids) in &files_to_index {
-        pb.set_message(format!(
-            "{}",
-            file.path.file_name().unwrap().to_string_lossy()
-        ));
+        if is_verbose() {
+            println!("   Chunking {}", file.path.display());
+        } else {
+            let name = file.path.file_name().unwrap().to_string_lossy();
+            progress::set_message(name.into_owned());
+        }
 
         // Skip files that aren't valid UTF-8
         let source_code = match std::fs::read_to_string(&file.path) {
             Ok(content) => content,
             Err(_) => {
                 skipped_files += 1;
-                pb.inc(1);
+                progress::inc(1);
                 continue;
             }
         };
@@ -459,14 +459,18 @@ pub async fn index(
         let chunks = chunker.chunk_semantic(file.language, &file.path, &source_code)?;
         all_chunks.extend(chunks);
 
-        pb.inc(1);
+        progress::inc(1);
+    }
+
+    if !is_verbose() {
+        progress::finish("Done!");
+        progress::stop();
     }
 
     if skipped_files > 0 {
         println!("   ⟁  Skipped {} files (invalid UTF-8)", skipped_files);
     }
 
-    pb.finish_with_message("Done!");
     let chunking_duration = start.elapsed();
 
     println!(

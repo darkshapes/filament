@@ -8,8 +8,8 @@
 //!   cargo run -p dgrep --features watch --example sync_stats_diff
 
 use std::path::Path;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
@@ -22,11 +22,22 @@ fn assert_expected_state(db_path: &Path) -> Result<()> {
     // A read-only open fails when the arroy index is missing or unbuilt.
     let store = VectorStore::open_readonly(db_path)?;
     let stats = store.stats()?;
-    anyhow::ensure!(stats.total_files == 1, "expected 1 file, got {}", stats.total_files);
+    anyhow::ensure!(
+        stats.total_files == 1,
+        "expected 1 file, got {}",
+        stats.total_files
+    );
     anyhow::ensure!(stats.indexed, "store reports itself unindexed");
-    anyhow::ensure!(stats.dimensions == 384, "unexpected dims {}", stats.dimensions);
+    anyhow::ensure!(
+        stats.dimensions == 384,
+        "unexpected dims {}",
+        stats.dimensions
+    );
     let tracked = store.tracked_files()?;
-    anyhow::ensure!(tracked.len() == 1, "expected 1 tracked file, got {tracked:?}");
+    anyhow::ensure!(
+        tracked.len() == 1,
+        "expected 1 tracked file, got {tracked:?}"
+    );
     anyhow::ensure!(
         tracked[0].ends_with("alpha.rs"),
         "tracked file should be alpha.rs, got {}",
@@ -48,7 +59,9 @@ fn main() -> Result<()> {
     // max). A tokio runtime migrates tasks across threads, orphaning slots and
     // producing MDB_BAD_RSLOT. All LMDB work here is short and synchronous, so
     // a plain single-threaded runtime keeps every transaction on one thread.
-    let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?;
     rt.block_on(run())
 }
 
@@ -63,7 +76,15 @@ async fn run() -> Result<()> {
     let db_path = root.join(".fila.db");
 
     // Full index via the `fila index` path.
-    index::index(&paths_for(&tmp), Some(root.clone()), false, false, false, None).await?;
+    index::index(
+        &paths_for(&tmp),
+        Some(root.clone()),
+        false,
+        false,
+        false,
+        None,
+    )
+    .await?;
 
     // Start the watch daemon and wait for its watcher to be active.
     let watching = Arc::new(AtomicBool::new(false));
@@ -77,7 +98,10 @@ async fn run() -> Result<()> {
     while !watching.load(Ordering::SeqCst) && Instant::now() < deadline {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
-    anyhow::ensure!(watching.load(Ordering::SeqCst), "daemon did not start watching");
+    anyhow::ensure!(
+        watching.load(Ordering::SeqCst),
+        "daemon did not start watching"
+    );
     // Let the debouncer settle so both edits land in one batch.
     tokio::time::sleep(Duration::from_millis(500)).await;
 

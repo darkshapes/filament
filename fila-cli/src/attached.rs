@@ -51,8 +51,8 @@ pub fn from_stdin() -> Result<AttachedSearch> {
 
 /// Parse a serialized search document, enforcing the schema contract.
 pub fn parse(raw: &[u8]) -> Result<AttachedSearch> {
-    let doc: serde_json::Value = serde_json::from_slice(raw)
-        .map_err(|e| anyhow!("stdin is not valid JSON: {e}"))?;
+    let doc: serde_json::Value =
+        serde_json::from_slice(raw).map_err(|e| anyhow!("stdin is not valid JSON: {e}"))?;
     let version = doc
         .get("schema_version")
         .and_then(|v| v.as_u64())

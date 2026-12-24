@@ -49,7 +49,10 @@ fn unbounded_document_has_no_truncated_key() {
     let mut doc = doc;
     let record = budget::apply(&mut doc, usize::MAX);
     assert!(record.is_none());
-    assert!(doc.get("truncated").is_none(), "nothing was cut; do not claim it");
+    assert!(
+        doc.get("truncated").is_none(),
+        "nothing was cut; do not claim it"
+    );
 }
 
 #[test]
@@ -145,8 +148,14 @@ fn truncated_key_reports_what_was_cut() {
     ]));
     budget::apply(&mut doc, 300);
 
-    let truncated = doc["truncated"].as_object().expect("truncated must be present");
-    assert_eq!(truncated.len(), 2, "truncated is exactly {{content, results}}");
+    let truncated = doc["truncated"]
+        .as_object()
+        .expect("truncated must be present");
+    assert_eq!(
+        truncated.len(),
+        2,
+        "truncated is exactly {{content, results}}"
+    );
     assert_eq!(truncated["content"], true);
     assert!(truncated["results"].as_u64().unwrap() >= 1);
 }
@@ -179,7 +188,11 @@ fn already_fitting_document_is_untouched() {
     let bound = before.len() + 1; // exactly the emitted size
     let record = budget::apply(&mut doc, bound);
     assert!(record.is_none());
-    assert_eq!(doc.to_string(), before, "an exactly-fitting document is untouched");
+    assert_eq!(
+        doc.to_string(),
+        before,
+        "an exactly-fitting document is untouched"
+    );
 }
 
 #[test]

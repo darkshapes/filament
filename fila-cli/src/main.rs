@@ -10,6 +10,7 @@ use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 use fila_cli::grahm::{self, ScanRequest};
 // `dgrep` below is shadowed by `fila_cli::dgrep`; the crate path is explicit.
 use ::dgrep::embed::ModelType;
+use ::dgrep::output as dgrep_output;
 use ::dgrep::paths::Paths;
 use fila_cli::config::{self as fila_config, EnvSources, FilaConfig};
 use fila_cli::dgrep::{self, IndexRequest, SearchRequest, StatsProducts};
@@ -17,7 +18,6 @@ use fila_cli::model::{self, ModelKind};
 use fila_cli::render;
 use fila_cli::resolution;
 use fila_cli::unify;
-use ::dgrep::output as dgrep_output;
 
 #[derive(Parser, Debug)]
 #[command(name = "fila", version, about = "filament ultralight code analysis")]
@@ -401,6 +401,7 @@ async fn run(cli: Cli) -> Result<()> {
     // dgrep's `info_print!` writes progress to stdout; only the JSON document may
     // occupy stdout in machine-readable runs.
     dgrep_output::set_quiet(logging.quiet || format == OutputFormat::Json);
+    dgrep_output::set_verbose(logging.verbose);
 
     let paths = Paths::from_env();
     match cli.command {

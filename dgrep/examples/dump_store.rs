@@ -11,10 +11,17 @@ const MAP_SIZE: usize = 10 * 1024 * 1024 * 1024;
 const EXPECTED: [&str; 4] = ["vectors", "chunks", "file_metadata", "db_metadata"];
 
 fn main() -> anyhow::Result<()> {
-    let db_path = std::env::args().nth(1).expect("usage: dump_store <db_path>");
+    let db_path = std::env::args()
+        .nth(1)
+        .expect("usage: dump_store <db_path>");
     let path = std::path::Path::new(&db_path);
 
-    let env = unsafe { EnvOpenOptions::new().map_size(MAP_SIZE).max_dbs(10).open(path)? };
+    let env = unsafe {
+        EnvOpenOptions::new()
+            .map_size(MAP_SIZE)
+            .max_dbs(10)
+            .open(path)?
+    };
     // heed ties reader slots to threads; one txn per probe keeps slot use at 1.
     let mut present = 0;
     for name in EXPECTED {
@@ -38,10 +45,15 @@ fn main() -> anyhow::Result<()> {
     // Read chunks and file metadata raw: `open_readonly` refuses an unbuilt
     // index, which is exactly the state worth dumping.
     let rtxn = env.read_txn()?;
-    let chunks: heed::Database<heed::types::U32<heed::byteorder::BigEndian>, heed::types::SerdeBincode<dgrep::vectordb::ChunkMetadata>> =
-        env.open_database(&rtxn, Some("chunks"))?.expect("just probed");
+    let chunks: heed::Database<
+        heed::types::U32<heed::byteorder::BigEndian>,
+        heed::types::SerdeBincode<dgrep::vectordb::ChunkMetadata>,
+    > = env
+        .open_database(&rtxn, Some("chunks"))?
+        .expect("just probed");
     let file_metadata: heed::Database<Str, heed::types::SerdeBincode<dgrep::vectordb::FileMeta>> =
-        env.open_database(&rtxn, Some("file_metadata"))?.expect("just probed");
+        env.open_database(&rtxn, Some("file_metadata"))?
+            .expect("just probed");
 
     let mut chunk_ids: Vec<u32> = Vec::new();
     for item in chunks.iter(&rtxn)? {

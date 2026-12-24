@@ -37,8 +37,8 @@ fn read_stdin() -> Result<Vec<u8>> {
 
 /// Parse a candidate document and build the allowlist.
 pub fn parse(raw: &[u8]) -> Result<Vec<String>> {
-    let doc: Value =
-        serde_json::from_slice(raw).map_err(|e| anyhow!("candidate document is not valid JSON: {e}"))?;
+    let doc: Value = serde_json::from_slice(raw)
+        .map_err(|e| anyhow!("candidate document is not valid JSON: {e}"))?;
     // A bare list is `{"paths": [...]}` or a top-level array; anything else is an
     // architecture document.
     if doc.get("paths").is_some() {
@@ -150,7 +150,9 @@ fn clean(raw: &str, root: Option<&Path>) -> String {
 impl CandidateSet {
     /// An allowlist from raw document bytes.
     pub fn parse(raw: &[u8]) -> Result<CandidateSet> {
-        Ok(CandidateSet { entries: parse(raw)? })
+        Ok(CandidateSet {
+            entries: parse(raw)?,
+        })
     }
 
     /// An allowlist from a file, or from stdin when `path` is `-`.
@@ -168,7 +170,9 @@ impl CandidateSet {
     /// True when `path` is the entry itself or sits under it as a directory.
     pub fn contains(&self, path: &str) -> bool {
         let path = clean(path, None);
-        self.entries.iter().any(|e| path == *e || path.starts_with(&format!("{e}/")))
+        self.entries
+            .iter()
+            .any(|e| path == *e || path.starts_with(&format!("{e}/")))
     }
 
     /// True when any entry names a file `indexed_paths` contains.

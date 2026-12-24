@@ -68,7 +68,10 @@ fn a_hotspot_without_a_file_is_skipped_not_fatal() {
             { "file_path": "native/fast_hash.cpp", "name": "hash" }
         ],
     });
-    assert_eq!(parse(&doc).entries, vec!["native/fast_hash.cpp".to_string()]);
+    assert_eq!(
+        parse(&doc).entries,
+        vec!["native/fast_hash.cpp".to_string()]
+    );
 }
 
 #[test]
@@ -78,7 +81,10 @@ fn duplicate_and_unnormalized_paths_collapse() {
         "hotspots": [{ "file_path": "./worker/src/processor.rs" }],
         "entry_points": [{ "file_path": "worker/src/processor.rs" }],
     });
-    assert_eq!(parse(&doc).entries, vec!["worker/src/processor.rs".to_string()]);
+    assert_eq!(
+        parse(&doc).entries,
+        vec!["worker/src/processor.rs".to_string()]
+    );
 }
 
 #[test]
@@ -88,7 +94,10 @@ fn a_trailing_separator_does_not_create_a_duplicate() {
         "hotspots": [{ "file_path": "worker/src/main.rs" }],
         "layers": [{ "directory_paths": ["worker/src/", "worker/src"] }],
     });
-    assert_eq!(parse(&doc).entries, vec!["worker/src/main.rs".to_string(), "worker/src".to_string()]);
+    assert_eq!(
+        parse(&doc).entries,
+        vec!["worker/src/main.rs".to_string(), "worker/src".to_string()]
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -98,7 +107,10 @@ fn a_trailing_separator_does_not_create_a_duplicate() {
 #[test]
 fn accepts_a_bare_paths_document() {
     let doc = serde_json::json!({ "paths": ["src/a.rs", "src/b.rs"] });
-    assert_eq!(parse(&doc).entries, vec!["src/a.rs".to_string(), "src/b.rs".to_string()]);
+    assert_eq!(
+        parse(&doc).entries,
+        vec!["src/a.rs".to_string(), "src/b.rs".to_string()]
+    );
 }
 
 #[test]
@@ -127,7 +139,10 @@ fn a_schema_mismatch_names_both_versions() {
     let err = CandidateSet::parse(&serde_json::to_vec(&doc).unwrap())
         .unwrap_err()
         .to_string();
-    assert!(err.contains("v9.9"), "error must name the document version: {err}");
+    assert!(
+        err.contains("v9.9"),
+        "error must name the document version: {err}"
+    );
     assert!(
         err.contains(ARCHITECTURE_SCHEMA_VERSION),
         "error must name the consumed version: {err}"
@@ -164,8 +179,13 @@ fn invalid_json_is_an_error() {
 
 #[test]
 fn a_missing_file_is_an_error() {
-    let err = CandidateSet::load("does/not/exist.json").unwrap_err().to_string();
-    assert!(err.contains("cannot read candidate document"), "clear error: {err}");
+    let err = CandidateSet::load("does/not/exist.json")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("cannot read candidate document"),
+        "clear error: {err}"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -220,7 +240,10 @@ fn an_absolute_index_path_matches_a_relative_entry() {
     let set = parse(&doc);
     let root = Path::new("/repo");
     let indexed = vec!["/repo/worker/src/processor.rs".to_string()];
-    assert!(set.overlaps_rooted(&indexed, root), "index path must match its entry");
+    assert!(
+        set.overlaps_rooted(&indexed, root),
+        "index path must match its entry"
+    );
     assert!(!set.overlaps_rooted(&["/repo/docs/README.md".into()], root));
 }
 

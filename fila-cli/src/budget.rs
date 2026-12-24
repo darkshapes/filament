@@ -113,12 +113,10 @@ pub fn apply(doc: &mut Value, max_bytes: usize) -> Truncation {
     let mut record = truncate_content(doc, max_bytes);
     record.results = drop_results(doc, max_bytes);
     if !record.is_none() {
-        doc.as_object_mut()
-            .expect("documents are objects")
-            .insert(
-                "truncated".into(),
-                serde_json::json!({ "content": record.content, "results": record.results }),
-            );
+        doc.as_object_mut().expect("documents are objects").insert(
+            "truncated".into(),
+            serde_json::json!({ "content": record.content, "results": record.results }),
+        );
     }
     record
 }
@@ -128,17 +126,20 @@ pub fn apply(doc: &mut Value, max_bytes: usize) -> Truncation {
 /// Content, signature, and context fields are removed; the result count is
 /// untouched. Applied before the byte bound.
 pub fn keep_metadata_only(doc: &mut Value) {
-    let Some(results) = doc
-        .get_mut("results")
-        .and_then(|r| r.as_array_mut())
-    else {
+    let Some(results) = doc.get_mut("results").and_then(|r| r.as_array_mut()) else {
         return;
     };
     for result in results.iter_mut() {
         let Some(map) = result.as_object_mut() else {
             continue;
         };
-        for key in ["content", "signature", "context_prev", "context_next", "context"] {
+        for key in [
+            "content",
+            "signature",
+            "context_prev",
+            "context_next",
+            "context",
+        ] {
             map.remove(key);
         }
     }

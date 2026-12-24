@@ -20,14 +20,14 @@ use serde::Serialize;
 
 // Leading `::` disambiguates the extern crates from the `crate::grahm` /
 // `crate::dgrep` wrapper modules imported below (same names).
+use ::dgrep::chunker::Chunk;
+use ::dgrep::paths::Paths;
 use ::grahm::architecture::ArchitectureAnalysisBundle;
 use ::grahm::graph::{normalize_file_id, ArchitectureGraph, EdgeKind, GraphNode};
 use ::grahm::symbols::{Symbol, SymbolIndex};
-use ::dgrep::chunker::Chunk;
-use ::dgrep::paths::Paths;
 
-use crate::grahm::{self, ScanRequest};
 use crate::dgrep::{self, SearchRequest, SearchResult};
+use crate::grahm::{self, ScanRequest};
 
 /// A source location on a 1-based, end-inclusive line range.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

@@ -74,6 +74,16 @@ Structural options use the spelled out form of arguments.
 |       | `<repository>`      | Positional repository path (defaults to the current directory)                   | `report`                             |
 |       | `<query>`           | Positional natural-language query (required for `search`)                        | `search`, `trace`                    |
 
+### Index Progress Bar
+
+`fila index` reports progress in three modes:
+
+| Mode              | Behavior                                           |
+| ----------------- | -------------------------------------------------- |
+| default           | embeddings progress bar (terminal output only)     |
+| `-v`              | Per-file and per-batch text lines, no progress bar |
+| `-q` or `-f json` | JSON documents only on stdout, no progress bar     |
+
 ## Advanced Chaining
 
 - `search` output can feed `trace --attached`

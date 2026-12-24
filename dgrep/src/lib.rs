@@ -1,4 +1,6 @@
 pub mod chunker;
+#[cfg(feature = "watch")]
+pub mod daemon;
 pub mod database; // NEW: Add database module
 pub mod embed;
 pub mod file;
@@ -7,8 +9,6 @@ pub mod index;
 pub mod output;
 pub mod paths;
 pub mod rerank;
-#[cfg(feature = "watch")]
-pub mod daemon;
 pub mod sync;
 pub mod vectordb;
 #[cfg(feature = "watch")]

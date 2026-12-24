@@ -16,7 +16,7 @@ use grahm::reporting::{
     generate_markdown_report, print_terminal_report,
 };
 
-use crate::config::{GrahmConfig, FilaConfig};
+use crate::config::{FilaConfig, GrahmConfig};
 
 /// Inputs for [`analyze`]; mirrors `grahm`'s scan flags minus rendering concerns.
 pub struct ScanRequest {
