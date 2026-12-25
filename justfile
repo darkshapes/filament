@@ -34,16 +34,23 @@ install: clean build docs
 
 # Run all workspace tests with backtracing.
 [group('test')]
+test-auto:
+    RUST_BACKTRACE=full cargo test --workspace
+
+# Regenerate facts and docs, then run all workspace tests with backtracing.
+[group('test')]
 test: clean
+    cargo run -p docs-gen --bin gen-docs -- --facts --root {{justfile_directory()}}
+    just docs
     RUST_BACKTRACE=full cargo test --workspace
 
 # Full CI check with interactive tests: fmt, clippy, test, verify
 [group('test')]
-ci: clean docs fmt clippy test verify-docs verify-cli verify-model
+ci: clean docs fmt clippy test verify-cli verify-docs verify-model
 
 # Automated CI check, skip interactive tests: fmt, clippy, test, verify-docs
 [group('test')]
-ci-auto: clean docs fmt clippy test verify-docs
+ci-auto: docs fmt clippy test-auto verify-docs
 
 # Verify LMDB index build/erase/recreate and confirmation.
 [group('test')]

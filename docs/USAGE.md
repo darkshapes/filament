@@ -204,7 +204,7 @@ automated runs can generate compact documents with no diagnostics
 - `-b N` to bound document size
 
 <!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
-The full chain narrows retrieval to graph-relevant files, then reports blast radius:
+An example chain to narrow retrieval to graph-relevant files, then report blast radius:
 
 ```sh
 fila report -o .fila -f json
