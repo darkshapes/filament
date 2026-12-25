@@ -22,7 +22,6 @@ description: Kanban issue and todo list
 
 ## High Priority
 
-- ~: adjust generated docs headers and markers, change language from `fragment` to `snippet`
 - ~: integrate library crate readmes (dgrep, grahm, fila-cli, fila-hash, fila-syntax) and filament/SKILL.md into the fragment pipeline: crate READMEs carry stale upstream clone URLs and a self-contradictory dgrep description; decide per crate whether prose belongs in `docs-gen/ref/` fragments or stays hand-written, and compose via `docs-gen/index.toml` markers
 - ~: Progress bar issues :
 
@@ -71,6 +70,7 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~~- +: adjust generated docs headers and markers: `fragment` to `snippet`, > CAUTION header replacement for hand-written and gen comment warnings~~
 - ~~- +: deduplicate documentation: machine-derived facts (clap flags, env vars, schema versions) generated from source via `gen-docs --facts`; prose fragments in `docs-gen/ref/*.md` composed into README/SKILL/PIPES/USAGE/CONFIG/SCHEMA/FILA-TOML via `just docs`; `verify-docs` (in `ci`) fails on drift. SETUP.md absorbed into `ref:install`; SKILL.md `model_cache` advice removed~~
 - ~~- +: add EmbeddingGemma300M via fastembed support /// Quantized (4-bit) onnx-community/embeddinggemma-300m-ONNX~~
 - ~~- +: surface schema versions in relevant locations, then consolidate schemas/contract to config.rs module(s), special document file(s)~~
