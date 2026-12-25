@@ -614,8 +614,8 @@ fn model_list_document_pins_key_sets() {
     let doc = render::model_list_json_value(std::path::Path::new("/cache"), false, &entries);
     assert_doc_keys(&doc, &["cache_dir", "offline", "models"]);
 
-    // All 17 managed models (16 embedding + the reranker), per-object key set pinned.
-    assert_eq!(doc["models"].as_array().unwrap().len(), 17);
+    // All 19 managed models (18 embedding + the reranker), per-object key set pinned.
+    assert_eq!(doc["models"].as_array().unwrap().len(), 19);
     let model_keys = &[
         "name",
         "repo",

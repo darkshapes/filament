@@ -83,13 +83,18 @@ Keep the project license information in the header of `fila-...` Rust files
 
 Use simple and concise language - Explain Like I'm 5 (ELI5) - as much as possible.
 
-### Documentation Style
+### Generated Documentation System
 
-Prose is single-sourced: edit fragments in `docs-gen/ref/*.md` (first line
-`# ref:<id>`), then run `just docs`. Outputs are composed per `docs-gen/index.toml`
-(full `include`, `generate` fact sections, or `fragment` marker regions);
-hand-written files are never edited between generated markers, and
-`just docs-check` fails on drift.
+`filament` documentation is generated from source code, code comments, and fragmented writing.
+When docs drift from source, `just docs-check` and CI will fail.
+
+Documentation fragments are located in `docs-gen/ref/*.md` (first line
+`# ref:<id>`). Running `just docs` regenerates from source. Outputs are composed
+per `docs-gen/index.toml` (full `include`, `generate` fact sections, or `fragment`
+marker regions). hand-written files are never edited between generated markers, and
+AGENTS, CODE_OF_CONDUCT, TODO, WHY, and this file contain no source-generated content.
+
+## Docs Format
 
 - YAML Frontmatter `language`, `library_name`, `license_name`, `description`.
 - Second person
@@ -103,3 +108,18 @@ hand-written files are never edited between generated markers, and
 - Relative links between documents.
 - No emoji, marketing adjectives
 - Claims must not be inflated and supported by hard evidence
+
+## Docs Risk Assessment
+
+```
+> [!NOTE]
+> Background information folks should see, even when skimming.
+> [!TIP]
+> Cool shortcut, suggestion, a better way to do something.
+> [!IMPORTANT]
+> Task won't succeed without this knowledge.
+> [!WARNING]
+> Pay attention to avoid problems or silent failures.
+> [!CAUTION]
+> Risky or destructive.
+```

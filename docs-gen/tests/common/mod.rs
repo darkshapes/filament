@@ -22,7 +22,7 @@ pub fn setup() -> TempDir {
     let tmp = tempfile::tempdir().unwrap();
     write(
         tmp.path(),
-        docs_gen::FACTS,
+        docs_gen::GENERATED_FACTS,
         "[facts.project-name]\nbody = \"filament\"\n",
     );
     tmp

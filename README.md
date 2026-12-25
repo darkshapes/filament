@@ -30,12 +30,17 @@ Detailed manual installation:
 
 <!-- BEGIN FRAGMENT: install-short -->
 <!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
-`filament` builds on MacOS and Linux (Windows via WSL): install prerequisites
-(protobuf, OpenSSL, rustup), then `cargo build --workspace --release` (add
-`--features coreml|cuda|rocm` for one hardware acceleration backend), then
-`fila model init` to download the default embedding model. Full instructions
-live in the `ref:install` fragment (`docs-gen/ref/install.md`), composed into
-[filament/SKILL.md](../filament/SKILL.md#installation).
+`filament` builds on MacOS and Linux (Windows via WSL)
+
+Use package manager of choice to install `protobuf`, `rustup`, OpenSSL
+
+```
+git clone https://github.com/darkshapes/filament
+cd filament
+cargo build --workspace --release    # optionally add`--features coreml|cuda|rocm` for hardware acceleration
+fila model init                      # download the default embedding model
+
+```
 <!-- END FRAGMENT: install-short -->
 
 ## Usage

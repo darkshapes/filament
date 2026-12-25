@@ -2,7 +2,7 @@
 
 `filament` supports MacOS and Linux. Windows users should use Windows Subsystem for Linux.
 
-1. Check the existence of these prerequisites; their installation may require permission.
+1. Check the existence of these prerequisites. Note their installation may require permission.
 
 ```sh
 # (Ubuntu/Debian)
@@ -12,7 +12,7 @@ sudo apt-get install -y build-essential protobuf-compiler libssl-dev pkg-config 
 # (Fedora/RHEL)
 sudo dnf install -y gcc protobuf-compiler openssl-devel pkg-config rustup
 
-# MacOS, requires `homebrew`, .pkg at https://github.com/Homebrew/brew/releases/latest
+# MacOS, requires `xcode-select --install` and `homebrew`, .pkg at https://github.com/Homebrew/brew/releases/latest or https://brew.sh
 brew install protobuf openssl pkgconf rustup
 ```
 
@@ -51,7 +51,7 @@ Though its faster and more reliable to use `fila model`, the model repositories 
 - [Xenova/all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2)
 - [jinaai/jina-reranker-v1-turbo-en](https://huggingface.co/jinaai/jina-reranker-v1-turbo-en)
 
-If sandboxed access blocks downloading, point the cache at a pre-existing directory with `HF_HOME`, or at a writable cache with `FILAMENT_MODEL_CACHE`; see [CONFIG.md](../docs/CONFIG.md) for the environment variables.
+Default download location is `~/.cache/huggingface/hub`. See [CONFIG.md](../docs/CONFIG.md) for the necessary environment variables.
 
 > [!NOTE]
 > Repositories scanned by `filament` should gitignore `.fila.db` files and, optionally, commit a `.filaignore` with extra exclusion patterns.

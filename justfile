@@ -45,11 +45,6 @@ ci: fmt clippy test verify-docs verify-cli verify-model
 [group('test')]
 ci-auto: fmt clippy test verify-docs
 
-# Verify committed documentation outputs match generated output.
-[group('test')]
-verify-docs:
-    cargo run -p docs-gen --bin gen-docs -- --check --root {{justfile_directory()}}
-
 # Verify LMDB index build/erase/recreate and confirmation.
 [group('test')]
 verify-cli:
@@ -70,6 +65,11 @@ verify-cli:
     (! "$BIN" index init --force) && \
     test -d .fila.db && echo "PASS: cancel left the db intact" && \
     echo "PASS: interactive wipe verified"
+
+# Verify committed documentation outputs match generated output.
+[group('test')]
+verify-docs:
+    cargo run -p docs-gen --bin gen-docs -- --check --root {{justfile_directory()}}
 
 # Verify model build/erase/recreate and confirmation.
 [group('test')]

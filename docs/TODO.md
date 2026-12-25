@@ -8,12 +8,21 @@ description: Kanban issue and todo list
 
 # TODO
 
+## Issue Priority
+
+| --                            | _Impact_         | --            |                |
+| ----------------------------- | ---------------- | ------------- | -------------- |
+| _Urgency_                     | High - Universal | Medium - Many | Low - 1 Person |
+| High - Blocking               | Critical         | High          | Moderate       |
+| Medium - Impaired, Workaround | High             | Moderate      | Low            |
+| Low - Inconvenient            | Moderate         | Low           | Low            |
+
 > [!IMPORTANT]
->
 > Through 2026 it is safe to assume current usage of this software is zero. Resultingly, breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
 
 ## High Priority
 
+- ~: adjust generated docs headers and markers, change language from `fragment` to `snippet`
 - ~: integrate library crate readmes (dgrep, grahm, fila-cli, fila-hash, fila-syntax) and filament/SKILL.md into the fragment pipeline: crate READMEs carry stale upstream clone URLs and a self-contradictory dgrep description; decide per crate whether prose belongs in `docs-gen/ref/` fragments or stays hand-written, and compose via `docs-gen/index.toml` markers
 - ~: Progress bar issues :
 

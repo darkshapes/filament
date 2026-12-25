@@ -14,7 +14,6 @@ pub use facts::{load_facts, render_generated};
 pub use manifest::load_manifest;
 
 pub const INDEX: &str = "docs-gen/index.toml";
-pub const FACTS: &str = "docs-gen/gen/facts.toml";
 /// Machine-derived facts, rewritten by `gen-docs --facts`.
 pub const GENERATED_FACTS: &str = "docs-gen/gen/generated.toml";
 pub const REF_DIR: &str = "docs-gen/ref";

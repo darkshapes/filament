@@ -28,6 +28,7 @@ Index and model commands follow the same group shape (`fila index init/show`,
 
 <!-- BEGIN FRAGMENT: search-config -->
 <!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+
 These settings live in `[search]` in `fila.toml`. The matching CLI flags override
 them for one run only; nothing a flag sets is written back to the file.
 
@@ -38,26 +39,29 @@ them for one run only; nothing a flag sets is written back to the file.
 | `rerank_top`  | int   | `-t`      | Number of top results to rerank          |
 | `rrf_k`       | float | `--rrf-k` | RRF k parameter for score fusion         |
 | `vector_only` | bool  | `-o`      | Vector-only search (disable hybrid FTS)  |
+
 <!-- END FRAGMENT: search-config -->
 
 ## Environment Settings
 
-Generated from source via `gen-docs --facts` then `just docs`. Do not edit between
+Generated from source. Do not edit between
 markers.
 
 <!-- BEGIN GENERATED: env-vars -->
-| Variable | Crate | Purpose |
-| -------- | ----- | ------- |
-| `DGREP_BATCH_SIZE` | dgrep | Can be overridden with DGREP_BATCH_SIZE environment variable |
-| `DGREP_BATCH_SIZE` | fila-cli | Tracked environment variables, in the order `config show` lists them. |
-| `FASTEMBED_CACHE_DIR` | fila-cli | Tracked environment variables, in the order `config show` lists them. |
-| `FILAMENT_HOME` | dgrep | The only place env and `dirs` are touched. |
-| `FILAMENT_HOME` | fila-cli | Tracked environment variables, in the order `config show` lists them. |
-| `FILAMENT_MODEL_CACHE` | dgrep | The only place env and `dirs` are touched. |
+
+| Variable               | Crate    | Purpose                                                               |
+| ---------------------- | -------- | --------------------------------------------------------------------- |
+| `DGREP_BATCH_SIZE`     | dgrep    | Can be overridden with DGREP_BATCH_SIZE environment variable          |
+| `DGREP_BATCH_SIZE`     | fila-cli | Tracked environment variables, in the order `config show` lists them. |
+| `FASTEMBED_CACHE_DIR`  | fila-cli | Tracked environment variables, in the order `config show` lists them. |
+| `FILAMENT_HOME`        | dgrep    | The only place env and `dirs` are touched.                            |
+| `FILAMENT_HOME`        | fila-cli | Tracked environment variables, in the order `config show` lists them. |
+| `FILAMENT_MODEL_CACHE` | dgrep    | The only place env and `dirs` are touched.                            |
 | `FILAMENT_MODEL_CACHE` | fila-cli | Tracked environment variables, in the order `config show` lists them. |
-| `HF_HOME` | fila-cli | (`$FILAMENT_MODEL_CACHE`, else `~/.cache/huggingface/hub`). |
-| `HF_HUB_OFFLINE` | fila-cli | Tracked environment variables, in the order `config show` lists them. |
-| `RUST_LOG` | fila-cli | Tracked environment variables, in the order `config show` lists them. |
+| `HF_HOME`              | fila-cli | (`$FILAMENT_MODEL_CACHE`, else `~/.cache/huggingface/hub`).           |
+| `HF_HUB_OFFLINE`       | fila-cli | Tracked environment variables, in the order `config show` lists them. |
+| `RUST_LOG`             | fila-cli | Tracked environment variables, in the order `config show` lists them. |
+
 <!-- END GENERATED: env-vars -->
 
 ## Storage Defaults
