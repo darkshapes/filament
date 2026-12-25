@@ -5,6 +5,9 @@ library_name: filament
 license_name: MPL-2.0 + Commons Clause 1.0
 description: Piping filament commands together: chains, JSON shapes, agent contract
 ---
+> [!CAUTION]
+> Document includes source-code generated content. Edit snippets in
+> `docs-gen/ref/`. Regenerate with `just docs`.
 
 # Piping `fila` Commands
 
@@ -15,8 +18,7 @@ seam, the agent contract, and `jq` recipes.
 
 ## Canonical Chains
 
-<!-- BEGIN FRAGMENT: chains -->
-<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+<!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
 The full chain narrows retrieval to graph-relevant files, then reports blast radius:
 
 ```sh
@@ -59,12 +61,11 @@ fila report -o .fila -f json -q
 jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
   | fila search "auth" -n - -f json -q
 ```
-<!-- END FRAGMENT: chains -->
+<!-- END GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
 
 ## JSON Shapes and Schema Versions
 
-<!-- BEGIN FRAGMENT: json-contract -->
-<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+<!-- BEGIN GENERATED: json-contract | Auto-generated snippet. Do not edit between markers. -->
 Every JSON document carries `schema_version` as its first key. Consumers hard-fail
 on a mismatch, naming both versions; re-run the producer with the same `fila`
 build.
@@ -145,7 +146,7 @@ Flag convention: single-letter shorts are hot-path tuning (`-m`, `-q`, `-b`,
 `-j`, `-n`, `-a`); structural options stay spelled out (`--narrow`,
 `--attached`, `--max-bytes`). Model overrides use `-e` / `--embedder`
 (`-c` means `--content` on `search`).
-<!-- END FRAGMENT: json-contract -->
+<!-- END GENERATED: json-contract | Auto-generated snippet. Do not edit between markers. -->
 
 ## Schema Compatibility
 

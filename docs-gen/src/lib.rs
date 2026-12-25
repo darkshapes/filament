@@ -1,4 +1,4 @@
-//! Compose docs outputs from fragments and generated facts. See .plans/docs-dedup.md.
+//! Compose docs outputs from snippets and generated facts. See .plans/docs-dedup.md.
 
 use std::path::{Path, PathBuf};
 
@@ -9,7 +9,7 @@ pub mod facts_gen;
 mod manifest;
 mod markers;
 
-pub use compose::{render, render_all};
+pub use compose::{render, render_all, CAUTION};
 pub use facts::{load_facts, render_generated};
 pub use manifest::load_manifest;
 
@@ -17,11 +17,9 @@ pub const INDEX: &str = "docs-gen/index.toml";
 /// Machine-derived facts, rewritten by `gen-docs --facts`.
 pub const GENERATED_FACTS: &str = "docs-gen/gen/generated.toml";
 pub const REF_DIR: &str = "docs-gen/ref";
-pub const HEADER: &str =
-    "<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->";
-pub const FRAGMENT_BEGIN: &str = "<!-- BEGIN FRAGMENT: ";
-pub const FRAGMENT_END_MARK: &str = "<!-- END FRAGMENT: ";
 pub const MARK_CLOSE: &str = " -->";
+/// Canonical note appended to GENERATED marker names.
+pub const MARKER_NOTE: &str = " | Auto-generated snippet. Do not edit between markers.";
 pub const JOIN: &str = "\n\n";
 
 /// User-facing configuration error.

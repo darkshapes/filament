@@ -5,15 +5,15 @@ library_name: filament
 license_name: MPL-2.0 + Commons Clause 1.0
 description: Command line help instructions
 ---
+> [!CAUTION]
+> Document includes source-code generated content. Edit snippets in
+> `docs-gen/ref/`. Regenerate with `just docs`.
 
 # Usage
 
 ## Command Tree
 
-Generated from clap definitions via `gen-docs --facts` then `just docs`. Do not edit
-between markers.
-
-<!-- BEGIN GENERATED: cli-flags -->
+<!-- BEGIN GENERATED: cli-flags | Auto-generated snippet. Do not edit between markers. -->
 ## `fila`
 
 filament ultralight code analysis
@@ -176,7 +176,7 @@ Download a model into the filament cache (default: the default embedding model)
 #### `fila model path`
 
 Print the model cache directory (for scripts and CI)
-<!-- END GENERATED: cli-flags -->
+<!-- END GENERATED: cli-flags | Auto-generated snippet. Do not edit between markers. -->
 
 Single-letter short arguments are tuned for 'hot-path' piping; structural
 options use the spelled-out form. `index`, `config`, and `model` are command
@@ -203,8 +203,7 @@ automated runs can generate compact documents with no diagnostics
 - `-f json -q` or `-j` for metadata-only hits
 - `-b N` to bound document size
 
-<!-- BEGIN FRAGMENT: chains -->
-<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+<!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
 The full chain narrows retrieval to graph-relevant files, then reports blast radius:
 
 ```sh
@@ -247,4 +246,4 @@ fila report -o .fila -f json -q
 jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
   | fila search "auth" -n - -f json -q
 ```
-<!-- END FRAGMENT: chains -->
+<!-- END GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->

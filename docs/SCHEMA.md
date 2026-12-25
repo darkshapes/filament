@@ -5,6 +5,9 @@ library_name: filament
 license_name: MPL-2.0 + Commons Clause 1.0
 description: Consolidated schema versions and contracts across all filament artifacts
 ---
+> [!CAUTION]
+> Document includes source-code generated content. Edit snippets in
+> `docs-gen/ref/`. Regenerate with `just docs`.
 
 # Schema
 
@@ -31,11 +34,9 @@ artifacts relying on the schema constant must be regenerated.
 
 ## Details
 
-Version checks are performed on read by the consuming process. Constants are
-generated from `fila-hash/src/schema.rs` via `gen-docs --facts` then `just docs`. Do not
-edit between markers.
+Version checks are performed on read by the consuming process.
 
-<!-- BEGIN GENERATED: schema-versions -->
+<!-- BEGIN GENERATED: schema-versions | Auto-generated snippet. Do not edit between markers. -->
 | Constant | Value | Description |
 | -------- | ----- | ----------- |
 | `CONFIG_SCHEMA_VERSION` | `"3.0"` | `fila.toml` schema version written by `FilaConfig::default`. |
@@ -44,4 +45,4 @@ edit between markers.
 | `ARCHITECTURE_SCHEMA_VERSION` | `"3.0"` | `ARCHITECTURE.json` document schema version. |
 | `REPOSITORY_REPORT_SCHEMA_VERSION` | `"1.0"` | `RepositoryReport` document schema version. |
 | `GRAPH_EXPORT_SCHEMA_VERSION` | `"1.0"` | `GraphExport` (`GRAHM_DEPENDENCY_GRAPH.json`) schema format version. |
-<!-- END GENERATED: schema-versions -->
+<!-- END GENERATED: schema-versions | Auto-generated snippet. Do not edit between markers. -->

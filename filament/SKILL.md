@@ -2,6 +2,9 @@
 name: filament
 description: Use the `fila` command to search, index, and trace a codebase
 ---
+> [!CAUTION]
+> Document includes source-code generated content. Edit snippets in
+> `docs-gen/ref/`. Regenerate with `just docs`.
 
 # When To Use
 
@@ -26,8 +29,7 @@ telemetry, no MCP server, harness agnostic.
 
 ## Installation
 
-<!-- BEGIN FRAGMENT: install -->
-<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+<!-- BEGIN GENERATED: install | Auto-generated snippet. Do not edit between markers. -->
 `filament` supports MacOS and Linux. Windows users should use Windows Subsystem for Linux.
 
 1. Check the existence of these prerequisites. Note their installation may require permission.
@@ -87,7 +89,7 @@ Default download location is `~/.cache/huggingface/hub`. See [CONFIG.md](../docs
 See [CONFIG.md#Storage Defaults](../docs/CONFIG.md#Storage%20Defaults) for expected model location
 
 More information at [CONFIG.md](../docs/CONFIG.md) and [FILA-TOML.md](../docs/FILA-TOML.md)
-<!-- END FRAGMENT: install -->
+<!-- END GENERATED: install | Auto-generated snippet. Do not edit between markers. -->
 
 ## Commands
 
@@ -125,8 +127,7 @@ Command output can feed the next's input. Every JSON-emitting command takes
 `-f json -q`, emitting a single-line document on stdout stripped of
 diagnostics and timing breakdowns.
 
-<!-- BEGIN FRAGMENT: chains -->
-<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+<!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
 The full chain narrows retrieval to graph-relevant files, then reports blast radius:
 
 ```sh
@@ -169,7 +170,7 @@ fila report -o .fila -f json -q
 jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
   | fila search "auth" -n - -f json -q
 ```
-<!-- END FRAGMENT: chains -->
+<!-- END GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
 
 ## Flags That Matter
 
@@ -188,8 +189,7 @@ jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
 
 ## JSON Contract
 
-<!-- BEGIN FRAGMENT: json-contract -->
-<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+<!-- BEGIN GENERATED: json-contract | Auto-generated snippet. Do not edit between markers. -->
 Every JSON document carries `schema_version` as its first key. Consumers hard-fail
 on a mismatch, naming both versions; re-run the producer with the same `fila`
 build.
@@ -270,7 +270,7 @@ Flag convention: single-letter shorts are hot-path tuning (`-m`, `-q`, `-b`,
 `-j`, `-n`, `-a`); structural options stay spelled out (`--narrow`,
 `--attached`, `--max-bytes`). Model overrides use `-e` / `--embedder`
 (`-c` means `--content` on `search`).
-<!-- END FRAGMENT: json-contract -->
+<!-- END GENERATED: json-contract | Auto-generated snippet. Do not edit between markers. -->
 
 ## Failure Modes
 

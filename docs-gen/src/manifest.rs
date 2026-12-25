@@ -11,7 +11,7 @@ pub struct Output {
     pub path: String,
     pub include: Vec<String>,
     pub generate: Vec<String>,
-    pub fragment: Vec<String>,
+    pub snippet: Vec<String>,
 }
 
 /// Load and validate all manifest outputs, keyed by name.
@@ -34,6 +34,7 @@ fn read_output(entry: &toml::Value) -> Result<Output, Error> {
     let table = entry
         .as_table()
         .ok_or_else(|| anyhow::anyhow!("{INDEX}: [outputs.*] must be a table"))?;
+    reject_renamed_keys(table)?;
     let path = table
         .get("path")
         .and_then(toml::Value::as_str)
@@ -42,13 +43,21 @@ fn read_output(entry: &toml::Value) -> Result<Output, Error> {
         .to_string();
     let include = string_list(table, "include")?;
     let generate = string_list(table, "generate")?;
-    let fragment = string_list(table, "fragment")?;
+    let snippet = string_list(table, "snippet")?;
     Ok(Output {
         path,
         include,
         generate,
-        fragment,
+        snippet,
     })
+}
+
+/// Reject manifest keys renamed in an earlier revision.
+fn reject_renamed_keys(table: &toml::map::Map<String, toml::Value>) -> Result<(), Error> {
+    if table.contains_key("fragment") {
+        anyhow::bail!("{INDEX}: manifest key 'fragment' was renamed to 'snippet'; rename it");
+    }
+    Ok(())
 }
 
 /// Read an optional list-of-strings field; defaults to empty.

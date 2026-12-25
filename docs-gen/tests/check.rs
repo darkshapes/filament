@@ -2,12 +2,17 @@
 
 mod common;
 
-use common::{args, fragment, index, read, rendered, setup, write};
+use common::{args, index, read, rendered, setup, snippet, write};
 use docs_gen::cli;
 use tempfile::TempDir;
 
 fn check_workspace(tmp: &TempDir) {
-    fragment(tmp, "install", "Install steps.");
+    snippet(tmp, "install", "Install steps.");
+    snippet(
+        tmp,
+        "caution",
+        "> [!CAUTION]\n> Regenerate with `just docs`.",
+    );
     index(
         tmp,
         "[outputs.readme]\npath = \"README.md\"\ninclude = [\"install\"]\n",

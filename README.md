@@ -1,3 +1,7 @@
+> [!CAUTION]
+> Document includes source-code generated content. Edit snippets in
+> `docs-gen/ref/`. Regenerate with `just docs`.
+
 <div align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila_red_dark_clear.png">
   <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/darkshapes/entity-statement/refs/heads/main/png/filament/fila_red_light_clear.png">
@@ -28,8 +32,7 @@ cp filament/SKILL.md ~/.agents/skills/filament/SKILL.md
 
 Detailed manual installation:
 
-<!-- BEGIN FRAGMENT: install-short -->
-<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+<!-- BEGIN GENERATED: install-short | Auto-generated snippet. Do not edit between markers. -->
 `filament` builds on MacOS and Linux (Windows via WSL)
 
 Use package manager of choice to install `protobuf`, `rustup`, OpenSSL
@@ -41,7 +44,7 @@ cargo build --workspace --release    # optionally add`--features coreml|cuda|roc
 fila model init                      # download the default embedding model
 
 ```
-<!-- END FRAGMENT: install-short -->
+<!-- END GENERATED: install-short | Auto-generated snippet. Do not edit between markers. -->
 
 ## Usage
 

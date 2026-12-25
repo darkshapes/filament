@@ -1,14 +1,17 @@
-//! Output composition: fragment loading, include rendering, generated sections.
+//! Output composition: snippet loading, include rendering, generated sections.
 
 use std::collections::BTreeMap;
 use std::path::Path;
 
 use crate::manifest::{load_manifest, Output};
 use crate::markers::{compose_markers, section};
-use crate::{load_facts, md_files, read_existing, HEADER, JOIN, REF_DIR};
+use crate::{load_facts, md_files, read_existing, JOIN, REF_DIR};
 
-/// Load `docs-gen/ref/*.md` fragments: ID -> body (header line stripped, trimmed).
-pub fn load_fragments(root: &Path) -> anyhow::Result<BTreeMap<String, String>> {
+/// Snippet id carrying the top-of-document caution blurb.
+pub const CAUTION: &str = "caution";
+
+/// Load `docs-gen/ref/*.md` snippets: ID -> body (header line stripped, trimmed).
+pub fn load_snippets(root: &Path) -> anyhow::Result<BTreeMap<String, String>> {
     let mut out = BTreeMap::new();
     for path in md_files(root, REF_DIR) {
         let fid = path
@@ -35,18 +38,32 @@ pub fn load_fragments(root: &Path) -> anyhow::Result<BTreeMap<String, String>> {
 /// Render all manifest outputs to target path (relative) -> content.
 pub fn render_all(root: &Path) -> anyhow::Result<BTreeMap<String, String>> {
     let outputs = load_manifest(root)?;
-    let frags = load_fragments(root)?;
+    let snippets = load_snippets(root)?;
     let bodies = load_facts(root)?;
     let mut rendered = BTreeMap::new();
     for out in outputs.values() {
-        let content = render(root, out, &frags, &bodies)?;
+        let content = render(root, out, &snippets, &bodies)?;
         rendered.insert(out.path.clone(), content);
     }
     Ok(rendered)
 }
 
-/// Render one output entry.
+/// Render one output entry, with the caution blurb at the top.
 pub fn render(
+    root: &Path,
+    out: &Output,
+    frags: &BTreeMap<String, String>,
+    bodies: &BTreeMap<String, String>,
+) -> anyhow::Result<String> {
+    let content = render_content(root, out, frags, bodies)?;
+    let blurb = frags.get(CAUTION).ok_or_else(|| {
+        anyhow::anyhow!("missing '{CAUTION}' snippet in {REF_DIR}/; expected '# ref:{CAUTION}'")
+    })?;
+    Ok(insert_blurb(&content, blurb))
+}
+
+/// Render one output entry without the caution blurb.
+fn render_content(
     root: &Path,
     out: &Output,
     frags: &BTreeMap<String, String>,
@@ -62,21 +79,52 @@ pub fn render(
         return Ok(content);
     }
     let existing = read_existing(root, rel);
-    if out.generate.is_empty() && out.fragment.is_empty() {
+    if out.generate.is_empty() && out.snippet.is_empty() {
         return existing.ok_or_else(|| {
-            anyhow::anyhow!("{rel}: output has neither 'include', 'generate', nor 'fragment'")
+            anyhow::anyhow!("{rel}: output has neither 'include', 'generate', nor 'snippet'")
         });
     }
     compose_markers(rel, out, frags, bodies, existing.as_deref())
 }
 
-/// Full regeneration from fragments with provenance markers.
+/// Ensure `blurb` appears exactly once right after frontmatter (or at line 1),
+/// followed by a blank line. Idempotent: an existing blurb stays in place.
+fn insert_blurb(text: &str, blurb: &str) -> String {
+    let lines: Vec<&str> = text.split('\n').collect();
+    // Insertion point: past the frontmatter block, else line 1.
+    let mut at = 0;
+    if lines.first().copied() == Some("---") {
+        if let Some(end) = lines[1..].iter().position(|l| *l == "---") {
+            at = end + 2;
+        }
+    }
+    let at = at.min(lines.len());
+    let head = &lines[..at];
+    let mut tail = &lines[at..];
+    // Snippet bodies may start with blank lines; the blurb sits at the top.
+    let bl: Vec<&str> = blurb.split('\n').skip_while(|l| l.is_empty()).collect();
+    if tail.len() >= bl.len() && tail[..bl.len()] == bl[..] {
+        tail = &tail[bl.len()..];
+        if tail.first().copied() == Some("") {
+            tail = &tail[1..];
+        }
+    }
+    let mut out = head.to_vec();
+    out.extend(bl);
+    if !tail.is_empty() && !tail[0].is_empty() {
+        out.push("");
+    }
+    out.extend_from_slice(tail);
+    format!("{}\n", out.join("\n").trim_matches('\n'))
+}
+
+/// Full regeneration from snippets with provenance markers.
 fn compose_includes(
     rel: &str,
     includes: &[String],
     frags: &BTreeMap<String, String>,
 ) -> anyhow::Result<String> {
-    let mut parts = vec![HEADER.to_string()];
+    let mut parts = Vec::new();
     for inc in includes {
         parts.push(format!("<!-- ref:{inc} -->"));
         let body = frags.get(inc).cloned().ok_or_else(|| {
@@ -86,7 +134,7 @@ fn compose_includes(
             } else {
                 avail.join(", ")
             };
-            anyhow::anyhow!("{rel}: unknown fragment '{inc}'; available: {avail}")
+            anyhow::anyhow!("{rel}: unknown snippet '{inc}'; available: {avail}")
         })?;
         parts.push(body);
     }

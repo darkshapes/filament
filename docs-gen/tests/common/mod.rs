@@ -25,6 +25,11 @@ pub fn setup() -> TempDir {
         docs_gen::GENERATED_FACTS,
         "[facts.project-name]\nbody = \"filament\"\n",
     );
+    snippet(
+        &tmp,
+        "caution",
+        "> [!CAUTION]\n> Regenerate with `just docs`.",
+    );
     tmp
 }
 
@@ -32,11 +37,11 @@ pub fn index(tmp: &TempDir, body: &str) {
     write(tmp.path(), docs_gen::INDEX, body);
 }
 
-pub fn fragment(tmp: &TempDir, fid: &str, body: &str) {
+pub fn snippet(tmp: &TempDir, sid: &str, body: &str) {
     write(
         tmp.path(),
-        &format!("{}/{fid}.md", docs_gen::REF_DIR),
-        &format!("# ref:{fid}\n\n{body}\n"),
+        &format!("{}/{sid}.md", docs_gen::REF_DIR),
+        &format!("# ref:{sid}\n\n{body}\n"),
     );
 }
 

@@ -1,28 +1,28 @@
 //! Marker-region composition: `<!-- BEGIN/END GENERATED -->` fact sections and
-//! `<!-- BEGIN/END FRAGMENT -->` prose regions spliced into hand-written files.
+//! `<!-- BEGIN/END GENERATED -->` snippet regions spliced into hand-written files.
 
 use std::collections::BTreeMap;
 
 use crate::manifest::Output;
-use crate::{FRAGMENT_BEGIN, FRAGMENT_END_MARK, HEADER, JOIN, MARK_CLOSE};
+use crate::{JOIN, MARKER_NOTE, MARK_CLOSE};
 
-/// Replace generated sections and fragment regions in place, or create the
+/// Replace generated sections and snippet regions in place, or create the
 /// file when missing (created files carry the generated sections only).
 pub fn compose_markers(
     rel: &str,
     out: &Output,
-    frags: &BTreeMap<String, String>,
+    snippets: &BTreeMap<String, String>,
     bodies: &BTreeMap<String, String>,
     existing: Option<&str>,
 ) -> anyhow::Result<String> {
     let Some(existing) = existing else {
         if out.generate.is_empty() {
             anyhow::bail!(
-                "{rel}: fragment regions require hand-written content; \
-                 'fragment' cannot create a missing target"
+                "{rel}: snippet regions require hand-written content; \
+                 'snippet' cannot create a missing target"
             );
         }
-        let mut parts = vec![HEADER.to_string()];
+        let mut parts = Vec::new();
         for key in &out.generate {
             parts.push(section(key, bodies)?);
         }
@@ -31,23 +31,11 @@ pub fn compose_markers(
     let mut text = existing.to_string();
     for key in &out.generate {
         let body = section(key, bodies)?;
-        text = replace_region(
-            &text,
-            rel,
-            &format!("<!-- BEGIN GENERATED: {key}{MARK_CLOSE}"),
-            &format!("<!-- END GENERATED: {key}{MARK_CLOSE}"),
-            body,
-        )?;
+        text = replace_region(&text, rel, key, body)?;
     }
-    for fid in &out.fragment {
-        let region = fragment_region(fid, frags, rel)?;
-        text = replace_region(
-            &text,
-            rel,
-            &format!("{FRAGMENT_BEGIN}{fid}{MARK_CLOSE}"),
-            &format!("{FRAGMENT_END_MARK}{fid}{MARK_CLOSE}"),
-            region,
-        )?;
+    for sid in &out.snippet {
+        let region = snippet_region(sid, snippets, rel)?;
+        text = replace_region(&text, rel, sid, region)?;
     }
     Ok(text)
 }
@@ -62,57 +50,65 @@ pub fn section(key: &str, bodies: &BTreeMap<String, String>) -> anyhow::Result<S
         };
         anyhow::anyhow!("unknown generated section '{key}'; available: {avail}")
     })?;
-    Ok(format!(
-        "<!-- BEGIN GENERATED: {key} -->\n{body}\n<!-- END GENERATED: {key} -->"
-    ))
+    Ok(generated_region(key, &body))
 }
 
-/// One `<!-- BEGIN/END FRAGMENT -->` region: provenance marker plus body.
-fn fragment_region(
-    fid: &str,
-    frags: &BTreeMap<String, String>,
+/// One `<!-- BEGIN/END GENERATED -->` snippet region: provenance marker plus body.
+fn snippet_region(
+    sid: &str,
+    snippets: &BTreeMap<String, String>,
     rel: &str,
 ) -> anyhow::Result<String> {
-    let body = lookup_fragment(rel, fid, frags)?;
-    Ok(format!(
-        "{FRAGMENT_BEGIN}{fid}{MARK_CLOSE}\n{HEADER}\n{body}\n{FRAGMENT_END_MARK}{fid}{MARK_CLOSE}"
-    ))
+    let body = lookup_snippet(rel, sid, snippets)?;
+    Ok(generated_region(sid, &body))
 }
 
-/// Resolve a fragment id, with an actionable error listing available ids.
-fn lookup_fragment(
+/// Resolve a snippet id, with an actionable error listing available ids.
+fn lookup_snippet(
     rel: &str,
-    fid: &str,
-    frags: &BTreeMap<String, String>,
+    sid: &str,
+    snippets: &BTreeMap<String, String>,
 ) -> anyhow::Result<String> {
-    if let Some(body) = frags.get(fid) {
+    if let Some(body) = snippets.get(sid) {
         return Ok(body.clone());
     }
-    let avail = if frags.is_empty() {
+    let avail = if snippets.is_empty() {
         "none".to_string()
     } else {
-        frags
+        snippets
             .keys()
             .map(|i| format!("ref:{i}"))
             .collect::<Vec<_>>()
             .join(", ")
     };
-    anyhow::bail!("{rel}: unknown fragment '{fid}'; available: {avail}")
+    anyhow::bail!("{rel}: unknown snippet '{sid}'; available: {avail}")
 }
 
-/// Splice `body` between `begin`/`end` markers (markers included), erroring
-/// when either marker is absent.
-fn replace_region(
-    text: &str,
-    rel: &str,
-    begin: &str,
-    end: &str,
-    body: String,
-) -> anyhow::Result<String> {
-    if !text.contains(begin) || !text.contains(end) {
-        anyhow::bail!("{rel}: missing '{begin}' / '{end}' markers");
-    }
-    let (head, rest) = text.split_once(begin).unwrap();
-    let (_, tail) = rest.split_once(end).unwrap();
+/// Canonical marker pair around `body`, with the caution note on both markers.
+fn generated_region(name: &str, body: &str) -> String {
+    format!(
+        "<!-- BEGIN GENERATED: {name}{MARKER_NOTE}{MARK_CLOSE}\n{body}\n\
+         <!-- END GENERATED: {name}{MARKER_NOTE}{MARK_CLOSE}"
+    )
+}
+
+/// Splice `body` between `<!-- BEGIN GENERATED: <name> -->` and `<!-- END
+/// GENERATED: <name> -->` markers, matched by name prefix so hand-edited
+/// marker notes are normalized on regeneration. Errors when a marker is
+/// absent.
+fn replace_region(text: &str, rel: &str, name: &str, body: String) -> anyhow::Result<String> {
+    let begin = format!("<!-- BEGIN GENERATED: {name}");
+    let end = format!("<!-- END GENERATED: {name}");
+    let Some((head, rest)) = text.split_once(&begin) else {
+        anyhow::bail!("{rel}: missing '{begin}' marker");
+    };
+    let Some((_, after_name)) = rest.split_once(&end) else {
+        anyhow::bail!("{rel}: missing '{end}' marker");
+    };
+    // The END marker closes at the first ` -->`, whatever the note suffix.
+    let Some(offset) = after_name.find(MARK_CLOSE) else {
+        anyhow::bail!("{rel}: unterminated END marker '{end}'");
+    };
+    let tail = &after_name[offset + MARK_CLOSE.len()..];
     Ok(format!("{head}{body}{tail}"))
 }

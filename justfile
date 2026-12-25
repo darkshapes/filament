@@ -39,11 +39,11 @@ test: clean
 
 # Full CI check with interactive tests: fmt, clippy, test, verify
 [group('test')]
-ci: fmt clippy test verify-docs verify-cli verify-model
+ci: clean docs fmt clippy test verify-docs verify-cli verify-model
 
 # Automated CI check, skip interactive tests: fmt, clippy, test, verify-docs
 [group('test')]
-ci-auto: fmt clippy test verify-docs
+ci-auto: clean docs fmt clippy test verify-docs
 
 # Verify LMDB index build/erase/recreate and confirmation.
 [group('test')]
