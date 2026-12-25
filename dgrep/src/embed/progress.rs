@@ -1,12 +1,12 @@
 //! Single stationary progress bar shared by index phases.
 //!
-//! The bar is installed by the phase owner (chunking or embedding cache) and
+//! The bar is installed by the phase owner (chunking or embedding) and
 //! suppressed entirely in quiet, verbose, or non-TTY runs.
 
 use std::io::IsTerminal;
 use std::sync::{Mutex, OnceLock};
 
-use indicatif::{ProgressBar, ProgressStyle};
+use indicatif::{ProgressBar, ProgressDrawTarget, ProgressStyle};
 
 use crate::output::{is_quiet, is_verbose};
 
@@ -34,7 +34,11 @@ fn start_with(quiet: bool, verbose: bool, stdout_is_tty: bool, total: u64) -> Op
     if quiet || verbose || !stdout_is_tty {
         return None;
     }
-    let pb = ProgressBar::new(total);
+    // Clear any leftover bar from a previous phase so bars never overlap.
+    stop();
+    // Draw to stdout explicitly: the TTY gate above checks stdout, and stray
+    // draws elsewhere would desync the rendered line from the bar's position.
+    let pb = ProgressBar::with_draw_target(Some(total), ProgressDrawTarget::stdout());
     pb.set_style(
         ProgressStyle::default_bar()
             .template(TEMPLATE)
@@ -45,10 +49,11 @@ fn start_with(quiet: bool, verbose: bool, stdout_is_tty: bool, total: u64) -> Op
     Some(())
 }
 
-/// Advance the installed bar; no-op when no bar is installed.
-pub fn inc(n: u64) {
+/// Set the installed bar to an absolute position; no-op when no bar is installed.
+/// Callers pass their own work counter, so the bar cannot drift from progress.
+pub fn set_position(pos: u64) {
     if let Some(pb) = bar() {
-        pb.inc(n);
+        pb.set_position(pos);
     }
 }
 
@@ -97,7 +102,7 @@ mod tests {
         assert!(slot().lock().unwrap().is_none());
 
         assert!(start_with(false, false, true, 10).is_some());
-        inc(1);
+        set_position(1);
         set_message("working");
         finish("done");
         stop();
@@ -107,7 +112,7 @@ mod tests {
     #[test]
     fn operations_are_safe_without_a_bar() {
         stop();
-        inc(1);
+        set_position(1);
         set_message("ignored");
         finish("ignored");
         stop();

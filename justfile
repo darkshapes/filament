@@ -19,7 +19,8 @@ clean:
 
 # Build the `fila` standalone release.
 [group('build')]
-build:
+build: clean
+    cargo run -p docs-gen --bin gen-docs -- --root {{justfile_directory()}}
     cargo build --workspace --release
 
 # Regenerate all documentation files.

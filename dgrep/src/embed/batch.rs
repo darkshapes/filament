@@ -108,7 +108,7 @@ impl BatchEmbedder {
 
     /// Embed a batch of chunks, advancing the shared progress bar per batch
     /// (or printing batch lines in verbose mode). The bar itself is owned by
-    /// the caller; `progress::inc` is a no-op when none is installed.
+    /// the caller; `progress::set_position` is a no-op when none is installed.
     pub fn embed_chunks(&mut self, chunks: Vec<Chunk>) -> Result<Vec<EmbeddedChunk>> {
         if chunks.is_empty() {
             return Ok(Vec::new());
@@ -184,7 +184,7 @@ impl BatchEmbedder {
                 embedded_chunks.push(EmbeddedChunk::new(chunk.clone(), embedding));
             }
 
-            progress::inc(chunk_batch.len() as u64);
+            progress::set_position(batch_end as u64);
         }
         Ok(embedded_chunks)
     }

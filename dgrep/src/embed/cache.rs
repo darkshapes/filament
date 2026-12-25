@@ -130,38 +130,37 @@ impl CachedBatchEmbedder {
         }
 
         let total = chunks.len();
-        // This method owns the bar for the whole embedding phase; the batch
-        // embedder only advances it.
-        progress::start(total as u64);
         let mut embedded_chunks = Vec::with_capacity(total);
         let mut chunks_to_embed = Vec::new();
-        let mut cache_indices = Vec::new();
 
-        // Check cache first
-        info_print!(" Checking cache for {} chunks...", total);
+        // Phase A: cache check gets its own bar; the embedding phase installs a
+        // fresh bar sized to the chunks actually embedded.
+        progress::start(total as u64);
         progress::set_message("checking cache");
         for (idx, chunk) in chunks.iter().enumerate() {
             if let Some(embedding) = self.cache.get(chunk) {
                 embedded_chunks.push(EmbeddedChunk::new(chunk.clone(), embedding));
             } else {
                 chunks_to_embed.push(chunk.clone());
-                cache_indices.push(idx);
             }
-            progress::inc(1);
+            progress::set_position(idx as u64 + 1);
         }
-
         let cached_count = embedded_chunks.len();
         let to_embed_count = chunks_to_embed.len();
+        progress::finish(format!("checked cache: {cached_count} cached, {to_embed_count} to embed"));
+        progress::stop();
 
-        info_print!(
-            "   Found {} in cache, embedding {} new chunks",
-            cached_count,
-            to_embed_count
-        );
-
-        // Embed remaining chunks
         if !chunks_to_embed.is_empty() {
-            let newly_embedded = self.batch_embedder.embed_chunks(chunks_to_embed)?;
+            info_print!(
+                "   Found {} in cache, embedding {} new chunks",
+                cached_count,
+                to_embed_count
+            );
+            progress::start(to_embed_count as u64);
+            progress::set_message("embedding");
+            let result = self.batch_embedder.embed_chunks(chunks_to_embed);
+            progress::stop();
+            let newly_embedded = result?;
 
             // Store in cache
             for embedded in &newly_embedded {
@@ -170,12 +169,6 @@ impl CachedBatchEmbedder {
 
             embedded_chunks.extend(newly_embedded);
         }
-
-        progress::finish("embedded");
-        progress::stop();
-
-        // Sort by original order if needed
-        // (Note: Current implementation maintains order naturally due to how we build the vec)
 
         let stats = self.cache.stats();
         info_print!(

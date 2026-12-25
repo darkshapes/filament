@@ -5,6 +5,11 @@ library_name: filament
 license_name: MPL-2.0 + Commons Clause 1.0
 description: Persistent configuration details for `filament`
 ---
+ <!-- CAUTION
+> Document includes source-code generated content. Edit snippets in
+> `docs-gen/ref/`. Regenerate with `just docs`.
+-->
+
 > [!CAUTION]
 > Document includes source-code generated content. Edit snippets in
 > `docs-gen/ref/`. Regenerate with `just docs`.

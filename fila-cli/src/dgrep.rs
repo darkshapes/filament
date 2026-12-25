@@ -180,7 +180,7 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
     if !dgrep::output::is_verbose() {
         dgrep::embed::progress::start(files_to_index.len() as u64);
     }
-    for (file, _) in &files_to_index {
+    for (file_idx, (file, _)) in files_to_index.iter().enumerate() {
         if dgrep::output::is_verbose() {
             println!("   Chunking {}", file.path.display());
         } else {
@@ -194,16 +194,16 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
                 file.size,
                 req.max_file_size
             );
-            dgrep::embed::progress::inc(1);
+            dgrep::embed::progress::set_position(file_idx as u64 + 1);
             continue;
         }
         let Ok(source) = fs::read_to_string(&file.path) else {
-            dgrep::embed::progress::inc(1);
+            dgrep::embed::progress::set_position(file_idx as u64 + 1);
             continue; // non-UTF-8 files are skipped, mirroring dgrep
         };
         let chunks = chunker.chunk_semantic(file.language, &file.path, &source)?;
         all_chunks.extend(chunks);
-        dgrep::embed::progress::inc(1);
+        dgrep::embed::progress::set_position(file_idx as u64 + 1);
     }
     if !dgrep::output::is_verbose() {
         dgrep::embed::progress::finish("chunked");

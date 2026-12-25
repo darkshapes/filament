@@ -458,7 +458,7 @@ pub async fn index(
 
     let mut skipped_utf8 = 0;
     let mut skipped_oversized = 0;
-    for (file, _old_chunk_ids) in &files_to_index {
+    for (file_idx, (file, _old_chunk_ids)) in files_to_index.iter().enumerate() {
         if is_verbose() {
             info_print!("   Chunking {}", file.path.display());
         } else {
@@ -469,7 +469,7 @@ pub async fn index(
         // Skip oversized files before reading them into memory.
         if file.size as usize > max_file_size {
             skipped_oversized += 1;
-            progress::inc(1);
+            progress::set_position(file_idx as u64 + 1);
             continue;
         }
 
@@ -478,7 +478,7 @@ pub async fn index(
             Ok(content) => content,
             Err(_) => {
                 skipped_utf8 += 1;
-                progress::inc(1);
+                progress::set_position(file_idx as u64 + 1);
                 continue;
             }
         };
@@ -486,7 +486,7 @@ pub async fn index(
         let chunks = chunker.chunk_semantic(file.language, &file.path, &source_code)?;
         all_chunks.extend(chunks);
 
-        progress::inc(1);
+        progress::set_position(file_idx as u64 + 1);
     }
 
     if !is_verbose() {
