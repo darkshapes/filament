@@ -133,20 +133,23 @@ impl CachedBatchEmbedder {
         let mut embedded_chunks = Vec::with_capacity(total);
         let mut chunks_to_embed = Vec::new();
 
-        // The cache check is nearly instant, so it gets no bar; only the
-        // embedding phase draws one (installed by the batch embedder's caller).
-        for chunk in &chunks {
+        // Phase A: cache check gets its own bar; the embedding phase installs a
+        // fresh bar sized to the chunks actually embedded.
+        progress::start(total as u64);
+        progress::set_message("checking cache");
+        for (idx, chunk) in chunks.iter().enumerate() {
             if let Some(embedding) = self.cache.get(chunk) {
                 embedded_chunks.push(EmbeddedChunk::new(chunk.clone(), embedding));
             } else {
                 chunks_to_embed.push(chunk.clone());
             }
+            progress::set_position(idx as u64 + 1);
         }
         let cached_count = embedded_chunks.len();
         let to_embed_count = chunks_to_embed.len();
+        progress::finish(format!("checked cache: {cached_count} cached, {to_embed_count} to embed"));
+        progress::stop();
 
-        // Embed remaining chunks under a fresh bar sized to the embed count, so
-        // the bar's pos/len and elapsed time only span this phase.
         if !chunks_to_embed.is_empty() {
             info_print!(
                 "   Found {} in cache, embedding {} new chunks",

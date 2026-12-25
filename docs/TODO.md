@@ -22,27 +22,6 @@ description: Kanban issue and todo list
 
 ## High Priority
 
-- ~: Progress bar issues, example below :
-
-  ```
-  Checking cache for 2785 chunks...
-  [00:00:00] ░ 10/2785 checking cache Found 0 in cache, embedding 2785 new chunks
-  Embedding 2785 chunks (batch size: 32)...
-  [00:00:31] ████████████████████████████████████████ 5570/2785 batch 88/88 · chunks 2785-2785
-  Checking cache for 243457 chunks...
-  [00:00:00] █████████████████▒ 106504/243457 checking cache Found 0 in cache, embedding 243457 new chunks
-  Embedding 243457 chunks (batch size: 32)...
-  [00:54:58] ████████████████████████████████████████ 486914/243457 batch 7609/7609 · chunks 243457-243457
-  [00:00:00] ██████████████████████████████████████▒ 8042/8356 checking cache Found 0 in cache, embedding 8356 new chunks
-  Embedding 8356 chunks (batch size: 32)...
-  [00:01:26] ████████████████████████████████████████ 16712/8356 batch 262/262 · chunks 8353-8356
-  [00:00:00] ███████████░ 25411/90366 checking cache Found 0 in cache, embedding 90366 new chunks
-  Embedding 90366 chunks (batch size: 32)...
-  [00:17:28] ████████████████████████████████████████ 180732/90366 batch 2824/2824 · chunks 90337-90366
-
-  ░ never goes away in the first bar, and never shows for the second bar. note the batch HH:MM:SS - this time ealpses with no bar changes.
-  ```
-
 - ~: Apply "Keep the project license information in the header of `fila-...` Rust files" `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
 
 - ~: integrate library crate readmes (dgrep, grahm, fila-cli, fila-hash, fila-syntax) and filament/SKILL.md into the fragment pipeline: crate READMEs carry stale upstream clone URLs and a self-contradictory dgrep description; decide per crate whether prose belongs in `docs-gen/ref/` fragments or stays hand-written, and compose via `docs-gen/index.toml` markers
@@ -72,6 +51,7 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~~- +: Progress bar issues: one bar per phase (cache-check bar, then embedding bar sized to embed count), absolute `set_position` replaces `inc`, summary prints only after bar stop, `start()` clears any leftover bar~~
 - ~~- +: adjust generated docs headers and markers: `fragment` to `snippet`, > CAUTION header replacement for hand-written and gen comment warnings~~
 - ~~- +: deduplicate documentation: machine-derived facts (clap flags, env vars, schema versions) generated from source via `gen-docs --facts`; prose fragments in `docs-gen/ref/*.md` composed into README/SKILL/PIPES/USAGE/CONFIG/SCHEMA/FILA-TOML via `just docs`; `verify-docs` (in `ci`) fails on drift. SETUP.md absorbed into `ref:install`; SKILL.md `model_cache` advice removed~~
 - ~~- +: add EmbeddingGemma300M via fastembed support /// Quantized (4-bit) onnx-community/embeddinggemma-300m-ONNX~~
