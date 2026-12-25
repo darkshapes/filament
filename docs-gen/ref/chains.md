@@ -1,6 +1,6 @@
 # ref:chains
 
-The full chain narrows retrieval to graph-relevant files, then reports blast radius:
+An example chain to narrow retrieval to graph-relevant files, then report blast radius:
 
 ```sh
 fila report -o .fila -f json

@@ -104,12 +104,14 @@ More information at [CONFIG.md](../docs/CONFIG.md) and [FILA-TOML.md](../docs/FI
 
 Run every subcommand with `-h` for the full flag list.
 
+See [CLI.md](../docs/CLI.md) for more information.
+
 ## Workflow
 
 Index once per repository, generating `<repo>/.fila.db`, then search.
 
 ```sh
-fila index init              # build semantic index for the current repository
+fila index init               # build semantic index for the current repository
 fila search "auth middleware" # natural-language query, human-readable output
 ```
 
@@ -128,7 +130,7 @@ Command output can feed the next's input. Every JSON-emitting command takes
 diagnostics and timing breakdowns.
 
 <!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
-The full chain narrows retrieval to graph-relevant files, then reports blast radius:
+An example chain to narrow retrieval to graph-relevant files, then report blast radius:
 
 ```sh
 fila report -o .fila -f json
@@ -177,8 +179,8 @@ jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
 | Short | Long            | Meaning                                                        |
 | ----- | --------------- | -------------------------------------------------------------- |
 | `-f`  | `--format`      | `text` or `json`; use `json` for scripting, always              |
-| `-q`  | `--quiet`       | Suppress non-essential output (implied by `--format json`)       |
-| `-j`  | `--json-metadata` | Keep only path, line range, kind, score per hit: triage view  |
+| `-q`  | `--quiet`        |  Suppress non-essential output (implied by `--format json`)       |
+| `-j`  | `--json-metadata`| Keep only path, line range, kind, score per hit: triage view  |
 | `-b`  | `--max-bytes`   | Bound the whole document to N bytes (JSON only; hard error in text) |
 | `-m`  | `--max-results` | Maximum total hits (`search`) or seed count (`trace`)            |
 | `-n`  | `--narrow`      | Restrict results to files named by a candidate document (`FILE` or `-`) |

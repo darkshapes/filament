@@ -9,5 +9,4 @@ git clone https://github.com/darkshapes/filament
 cd filament
 cargo build --workspace --release    # optionally add`--features coreml|cuda|rocm` for hardware acceleration
 fila model init                      # download the default embedding model
-
 ```

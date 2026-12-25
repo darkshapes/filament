@@ -3,8 +3,12 @@ language:
   - en
 library_name: filament
 license_name: MPL-2.0 + Commons Clause 1.0
-description: Piping filament commands together: chains, JSON shapes, agent contract
+description: Piping filament commands together with chains, JSON shapes, agent contract
 ---
+> [!CAUTION]
+> Document includes source-code generated content. Edit snippets in
+> `docs-gen/ref/`. Regenerate with `just docs`.
+
 > [!CAUTION]
 > Document includes source-code generated content. Edit snippets in
 > `docs-gen/ref/`. Regenerate with `just docs`.
@@ -19,7 +23,7 @@ seam, the agent contract, and `jq` recipes.
 ## Canonical Chains
 
 <!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
-The full chain narrows retrieval to graph-relevant files, then reports blast radius:
+An example chain to narrow retrieval to graph-relevant files, then report blast radius:
 
 ```sh
 fila report -o .fila -f json
@@ -152,10 +156,10 @@ Flag convention: single-letter shorts are hot-path tuning (`-m`, `-q`, `-b`,
 
 `schema_version` is checked at every seam:
 
-| Producer                  | Consumer                 | Version      |
-| ------------------------- | ------------------------ | ------------ |
-| `search -f json`          | `trace --attached`       | `1` (int)    |
-| `report -o DIR`           | `search --narrow` | `"3.0"` (str) |
+| Producer         | Consumer           | Version       |
+| ---------------- | ------------------ | ------------- |
+| `search -f json` | `trace --attached` | `1` (int)     |
+| `report -o DIR`  | `search --narrow`  | `"3.0"` (str) |
 
 A mismatch is a clear error naming the producer version and the consumer version;
 the fix is to re-run the producer with the same `fila` build.
