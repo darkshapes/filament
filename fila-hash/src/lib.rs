@@ -55,6 +55,8 @@ pub fn path_id(domain: &str, path: &Path) -> String {
     hash_bytes(domain, text.as_bytes())
 }
 
+pub mod schema;
+
 #[cfg(test)]
 mod tests {
     use super::*;

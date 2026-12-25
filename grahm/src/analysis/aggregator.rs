@@ -81,7 +81,7 @@ pub fn run_repository_analysis(repo_root: &Path, config: GrahmConfig) -> Result<
     let languages = statistics.language_distribution.clone();
 
     Ok(RepositoryReport {
-        schema_version: "1.0".to_string(),
+        schema_version: fila_hash::schema::REPOSITORY_REPORT_SCHEMA_VERSION.to_string(),
         grahm_version: env!("CARGO_PKG_VERSION").to_string(),
         repository,
         scan_metadata,

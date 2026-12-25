@@ -1039,6 +1039,7 @@ dependencies = [
  "dgrep",
  "dirs 5.0.1",
  "fastembed",
+ "fila-hash",
  "grahm",
  "hf-hub",
  "serde",

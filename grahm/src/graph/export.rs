@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use super::engine::ArchitectureGraph;
 use super::types::{EdgeKind, NodeKind};
 
+use fila_hash::schema::GRAPH_EXPORT_SCHEMA_VERSION;
 /// Top-level export schema for GRAHM_DEPENDENCY_GRAPH.json.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GraphExport {
@@ -161,7 +162,7 @@ impl GraphExport {
         }
 
         Self {
-            version: "1.0".to_string(),
+            version: GRAPH_EXPORT_SCHEMA_VERSION.to_string(),
             generated_at: Utc::now().to_rfc3339(),
             summary,
             nodes,

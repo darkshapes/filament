@@ -12,6 +12,8 @@ use crate::errors::Result;
 use crate::graph::GraphExport;
 use crate::symbols::SymbolIndex;
 
+use fila_hash::schema::GRAPH_EXPORT_SCHEMA_VERSION;
+
 /// Generate and optionally write `ARCHITECTURE.json`.
 pub fn generate_architecture_json(
     report: &ArchitectureReport,
@@ -38,7 +40,7 @@ pub fn generate_symbol_index_json(
     output_path: Option<&Path>,
 ) -> Result<String> {
     let export = SymbolIndexExport {
-        version: "1.0".to_string(),
+        version: GRAPH_EXPORT_SCHEMA_VERSION.to_string(),
         generated_at: Utc::now(),
         summary: symbol_index.summary(),
         symbols: symbol_index.all().to_vec(),

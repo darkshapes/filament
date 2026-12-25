@@ -81,7 +81,8 @@ impl EnvSources {
 pub const CONFIG_FILENAME: &str = "fila.toml";
 
 /// Current `fila.toml` schema version written by [`FilaConfig::default`].
-pub const CONFIG_SCHEMA_VERSION: &str = "3.0";
+/// Defined in `fila_hash::schema` (single source of truth).
+pub use fila_hash::schema::CONFIG_SCHEMA_VERSION;
 
 /// Project-wide `fila.toml`: scanner (grahm), indexing, and search settings.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

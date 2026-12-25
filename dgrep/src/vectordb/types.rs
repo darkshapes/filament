@@ -80,7 +80,8 @@ pub fn get_mtime(path: &std::path::Path) -> Result<u64> {
 /// Schema version of the on-disk store. Bumped to 2 when content hashing
 /// moved from raw SHA-256 to `fila-hash` domain-separated BLAKE3; stores
 /// with a lower version carry incompatible digests and must be re-indexed.
-pub const SCHEMA_VERSION: u32 = 2;
+/// Defined in `fila_hash::schema` (single source of truth).
+pub use fila_hash::schema::VECTOR_STORE_SCHEMA_VERSION as SCHEMA_VERSION;
 
 /// Chunk metadata stored in the database
 #[derive(Debug, Clone, Serialize, Deserialize)]

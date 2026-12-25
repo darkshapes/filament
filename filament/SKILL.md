@@ -169,9 +169,9 @@ cargo build --workspace --release --features rocm   # AMD
 3. Download models. **Commands fail without cached models**:
 
 ```sh
-fila model init                # embedding model (~24MB), required
+fila model init                         # embedding model (~24MB), required
 fila model download reranker-jina-turbo # reranker, recommended, but not necessary
-fila model show                # shows cache status for every model
+fila model show                         # shows cache status for every model
 ````
 
 If sandboxed access blocks downloading, set **pre-existing** HF_HOME env var, otherwise

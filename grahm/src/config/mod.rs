@@ -71,7 +71,7 @@ impl Default for GrahmConfig {
 }
 
 fn default_config_schema_version() -> String {
-    "3.0".to_string()
+    fila_hash::schema::CONFIG_SCHEMA_VERSION.to_string()
 }
 
 /// Scanner subsystem configuration.

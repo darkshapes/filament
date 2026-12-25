@@ -15,7 +15,8 @@ use crate::symbols::{Symbol, SymbolIndex, SymbolSummary};
 /// change here. `tests/schema_version.rs` enforces that the constant and the
 /// serialized document agree, and consumers (e.g. `fila search --narrow`)
 /// hard-fail on a mismatch instead of guessing.
-pub const ARCHITECTURE_SCHEMA_VERSION: &str = "3.0";
+/// Defined in `fila_hash::schema` (single source of truth).
+pub use fila_hash::schema::ARCHITECTURE_SCHEMA_VERSION;
 
 /// Top-level machine-readable architectural report (`ARCHITECTURE.json`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

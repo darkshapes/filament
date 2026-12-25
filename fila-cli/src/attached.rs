@@ -14,7 +14,8 @@ use serde::Deserialize;
 use crate::dgrep::SearchResult;
 
 /// The search document's schema version this consumer accepts.
-const PRODUCER_SCHEMA_VERSION: u32 = 1;
+/// Defined in `fila_hash::schema` (single source of truth).
+const PRODUCER_SCHEMA_VERSION: u32 = fila_hash::schema::DOCUMENT_SCHEMA_VERSION;
 
 /// A `fila search -f json` document as consumed by `trace --attached`.
 #[derive(Debug, Deserialize)]

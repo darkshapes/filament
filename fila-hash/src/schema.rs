@@ -1,0 +1,27 @@
+//! Shared schema/version constants for the filament workspace.
+//!
+//! Every version constant that appears in more than one crate (or that
+//! defines a cross-crate contract) is defined here so there is a single
+//! source of truth. Crates reference these constants rather than
+//! re-defining values.
+
+/// `fila.toml` schema version written by `FilaConfig::default`.
+pub const CONFIG_SCHEMA_VERSION: &str = "3.0";
+
+/// Schema version of every `fila --format json` document (u32). Bump on any
+/// key-set change; `fila-cli/tests/contract.rs` is the enforcement.
+pub const DOCUMENT_SCHEMA_VERSION: u32 = 1;
+
+/// On-disk vector store schema version. Bumped to 2 when content hashing
+/// moved from raw SHA-256 to `fila-hash` domain-separated BLAKE3; stores
+/// with a lower version carry incompatible digests and must be re-indexed.
+pub const VECTOR_STORE_SCHEMA_VERSION: u32 = 2;
+
+/// `ARCHITECTURE.json` document schema version.
+pub const ARCHITECTURE_SCHEMA_VERSION: &str = "3.0";
+
+/// `RepositoryReport` document schema version.
+pub const REPOSITORY_REPORT_SCHEMA_VERSION: &str = "1.0";
+
+/// `GraphExport` (`GRAHM_DEPENDENCY_GRAPH.json`) schema format version.
+pub const GRAPH_EXPORT_SCHEMA_VERSION: &str = "1.0";

@@ -50,7 +50,8 @@ cargo build --workspace --release --features rocm   # AMD
 Download the embedding model (~24MB):
 
 ```sh
-fila model download minilm-l6-q   # or any model from `fila model show`
+fila model init                   # download the default model
+fila model download minilm-l6-q   # specify any model from `fila model show`
 ```
 
 Optionally, download the reranking model (~150MB):

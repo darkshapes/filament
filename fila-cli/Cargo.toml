@@ -18,6 +18,8 @@ path = "src/main.rs"
 grahm = { path = "../grahm" }
 dgrep = { path = "../dgrep" }
 
+fila-hash = { path = "../fila-hash", version = "0.1.0" } # shared schema constants.
+
 fastembed = "5.0"
 hf-hub = "0.5.0"
 

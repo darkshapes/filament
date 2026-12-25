@@ -25,7 +25,8 @@ use crate::config::FilaConfig;
 
 /// Schema version of every `fila --format json` document.
 /// Bump on any key-set change; `fila-cli/tests/contract.rs` is the enforcement.
-pub const SCHEMA_VERSION: u32 = 1;
+/// Defined in `fila_hash::schema` (single source of truth).
+pub use fila_hash::schema::DOCUMENT_SCHEMA_VERSION as SCHEMA_VERSION;
 
 /// Start a document with `schema_version` as its first key.
 fn versioned(entries: impl IntoIterator<Item = (&'static str, Value)>) -> Value {
