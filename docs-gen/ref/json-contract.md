@@ -1,0 +1,82 @@
+# ref:json-contract
+
+Every JSON document carries `schema_version` as its first key. Consumers hard-fail
+on a mismatch, naming both versions; re-run the producer with the same `fila`
+build.
+
+### `search -f json`
+
+Consumed by `trace --attached` and by `jq`. Schema version `1` (integer).
+
+| Key                  | Type   | Meaning                                                        |
+| -------------------- | ------ | -------------------------------------------------------------- |
+| `schema_version`     | int    | Always `1`                                                      |
+| `query`              | string | The query that produced the results                             |
+| `results`            | array  | Hits, sorted by score descending                                |
+| `timing`             | object | Present only with `--scores`; otherwise `null`                  |
+| `candidates_applied` | bool   | Present only with `-n`; `false` means the search ran unfiltered |
+
+Each `results[]` entry: `path`, `start_line`, `end_line`, `kind`, `content`,
+`score`, plus `signature`, `context_prev`, `context_next` when the index carries
+them. Line numbers are 0-based and `end_line` is exclusive. `trace --attached`
+requires `query`, `results` (non-empty), and `schema_version`; the rest is ignored.
+
+### `ARCHITECTURE.json` (from `report -o DIR -f json`)
+
+Consumed by `search --narrow`. Schema version `"3.0"` (string). The
+allowlist is drawn from `hotspots[].file_path`, `entry_points[].file_path`,
+`api_routes[].file_path`, and `layers[].directory_paths` (directory prefixes). An
+empty allowlist is an error, not a silent pass-through.
+
+### `search --narrow` also accepts bare path lists
+
+```json
+{ "paths": ["src/auth", "src/main.rs"] }
+```
+
+or a top-level JSON array of strings. Entries are files or directory prefixes,
+relative to the repository root; a hit matches an entry when it is the entry or
+sits under it. Build these with `jq` from any source.
+
+### `trace -f json`
+
+Terminal stage; no consumer requires it. Schema version `1` (integer).
+
+| Key          | Type  | Meaning                                            |
+| ------------ | ----- | -------------------------------------------------- |
+| `query`      | string | The seed query                                     |
+| `seeds`      | array | Seeds resolved to graph nodes, with `total_impacted` |
+| `impacted`   | array | Dependents (blast radius), union across all seeds  |
+| `dependencies` | array | Nodes reachable via dependency edges             |
+
+Each node: `node_id`, `name`, `kind`, `path`, `depth` (edges from the nearest seed).
+
+## Failure Contract
+
+For scripted use, run every JSON-emitting command as:
+
+```sh
+fila search "<query>" -f json -q
+```
+
+- `-f json -q` emits exactly one compact document on stdout, one line, no
+  diagnostics, no timing breakdown unless `--scores` is given.
+- `-j` / `--json-metadata` keeps only `path`, `start_line`, `end_line`, `kind`,
+  `score` per result: the triage view before spending context on content.
+- `-b N` / `--max-bytes N` bounds the whole document to `N` bytes: content is
+  halved first, then trailing (weakest) results are dropped. What was cut appears
+  in a `truncated: {content, results}` key only when something actually was; an
+  unbounded or already-fitting document is byte-identical to the plain one.
+- `-b` and `-j` are hard errors in text format.
+- `-n` preflights the allowlist against the index: zero overlap means the search
+  runs unfiltered and the document says so (`candidates_applied: false`) rather
+  than failing or silently narrowing.
+- Missing model: `fila model init` (or `fila model download <name>`).
+- Missing index: `fila index init`.
+- Destructive operations (`index init --force`, `config init --force`) require
+  confirmation.
+
+Flag convention: single-letter shorts are hot-path tuning (`-m`, `-q`, `-b`,
+`-j`, `-n`, `-a`); structural options stay spelled out (`--narrow`,
+`--attached`, `--max-bytes`). Model overrides use `-e` / `--embedder`
+(`-c` means `--content` on `search`).

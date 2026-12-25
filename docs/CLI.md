@@ -12,13 +12,173 @@ The explicit command tree of the `fila` binary. Every command group
 (`config`, `index`, `model`) takes a required subcommand; running a group bare
 prints its help and exits with code 2.
 
-Global output flags (every command):
+Generated from clap definitions via `gen-docs --facts` then `just docs`. Do not edit
+between markers.
 
-| Flag                | Meaning                                          |
-| ------------------- | ------------------------------------------------ |
-| `-f, --format`      | `text` or `json` (json implies quiet)            |
-| `-v, --verbose`     | Verbose diagnostic logging on stderr             |
-| `-q, --quiet`       | Suppress non-essential output                    |
+<!-- BEGIN GENERATED: cli-flags -->
+## `fila`
+
+filament ultralight code analysis
+
+### `fila search`
+
+Search an indexed codebase using natural language. Methodology: Query embedding → Vector search → BM25 search → RRF fusion → (Optional) Reranking
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| query | Natural-language query (e.g. "where do we handle authentication?") | - |
+| `-m`, `--max-results` | Maximum total results (default: `search.max_results` from fila.toml, else 25) | - |
+| `--per-file` | Maximum matches shown per file (text format) | `1` |
+| `-c`, `--content` | Show full chunk content instead of snippets (text format) | - |
+| `--scores` | Include timing breakdown | - |
+| `-l`, `--locate` | Show file paths only, like grep -l (text format) | - |
+| `-j`, `--json-metadata` | Emit only result metadata: path, line range, kind, score (JSON format) | - |
+| `-b`, `--max-bytes` | Bound the emitted JSON document to N bytes (truncate content first, then drop trailing results; JSON format only) | - |
+| `-o`, `--vector-only` | Use vector-only search (disable hybrid FTS; default: `search.vector_only`) | - |
+| `--rrf-k` | RRF k parameter for score fusion (default: `search.rrf_k` from fila.toml, else 20) | - |
+| `-r`, `--rerank` | Enable neural reranking (default: `search.rerank` from fila.toml) | - |
+| `-t`, `--rerank-top` | Number of top results to rerank (default: `search.rerank_top` from fila.toml, else 50) | - |
+| `--filter-path` | Filter results to files under this path (e.g. "src/") | - |
+| `-n`, `--narrow` | Narrow results to files named by a candidate document: `ARCHITECTURE.json` from `fila report -o DIR -f json`, a bare `{"paths": [...]}`, or `-` for stdin | - |
+| `-x`, `--expand` | Expand each hit with graph neighbors (callers, callees, siblings) via grahm | - |
+| `-e`, `--embedder` | Embedding model override (must match the index's model; default: `index.model` from fila.toml, else the index's own model) | - |
+| `-p`, `--path` | Repository to search (defaults to the current directory) | - |
+| `--config` | Path to a specific fila.toml configuration | - |
+| `-f`, `--format` | Output document format | `text` |
+| `-u`, `--update` | Force re-index of changed files before searching | - |
+| `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |
+| `-q`, `--quiet` | Suppress non-essential output (always on if `--format json`) | - |
+
+### `fila index`
+
+Build, inspect, or reset the semantic index for a repository
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |
+| `-q`, `--quiet` | Suppress non-essential output (always on if `--format json`) | - |
+
+#### `fila index init`
+
+Index a repository: incremental by default; with an existing index, --force confirms a wipe and full re-index
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| path | Repository to index (defaults to the current directory) | - |
+| `--force` | Wipe an existing index (after confirmation) and re-index from scratch | - |
+| `--dry-run` | Report what would be indexed without writing anything | - |
+| `-g`, `--global` | Index into the shared global store instead of <repo>/.fila.db | - |
+| `-e`, `--embedder` | Embedding model to use | - |
+| `--config` | Path to a specific fila.toml configuration | - |
+| `-f`, `--format` | Output document format | `text` |
+
+#### `fila index show`
+
+Print index statistics for a repository
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| path | Repository to show statistics for (defaults to the current directory) | - |
+| `--config` | Path to a specific fila.toml configuration | - |
+| `-f`, `--format` | Output document format | `text` |
+
+### `fila report`
+
+Repository report: structure, architecture graph, and index statistics
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| `-o`, `--output` | Directory to write full grahm report artifacts into (creates it if missing) | - |
+| `-i`, `--ignore` | Additional directories/files/glob patterns to ignore | - |
+| `--no-hash` | Skip BLAKE3 file fingerprinting | - |
+| `--follow-symlinks` | Follow symlinks during the scan (off by default for security) | - |
+| `--no-index` | Skip the dgrep index statistics section | - |
+| repository | Repository to report on (defaults to the current directory) | - |
+| `--config` | Path to a specific fila.toml configuration | - |
+| `-f`, `--format` | Output document format | `text` |
+| `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |
+| `-q`, `--quiet` | Suppress non-essential output (always on if `--format json`) | - |
+
+### `fila trace`
+
+Trace blast radius / dependencies using natural-language search
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| query | Natural-language query whose hits seed the traversal (required unless `--attached`) | - |
+| `-m`, `--max-results` | Search results used as seeds (default: `search.max_results` from fila.toml, else 10) | - |
+| `-d`, `--depth` | Maximum traversal depth (unbounded by default) | - |
+| `-s`, `--seed-entry` | Also seed from detected entry points | - |
+| `-a`, `--attached` | Take seeds from a `fila search -f json` document on stdin instead of running a search | - |
+| `-p`, `--path` | Repository to search and analyze (defaults to the current directory) | - |
+| `--config` | Path to a specific fila.toml configuration | - |
+| `-f`, `--format` | Output document format | `text` |
+| `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |
+| `-q`, `--quiet` | Suppress non-essential output (always on if `--format json`) | - |
+
+### `fila config`
+
+Manage filament configuration (see `docs/FILA-TOML.md`)
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |
+| `-q`, `--quiet` | Suppress non-essential output (always on if `--format json`) | - |
+
+#### `fila config init`
+
+Write or complete a `fila.toml` in the repository
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| path | Repository to initialize (defaults to the current directory) | - |
+| `--force` | Fully regenerate an existing `fila.toml` from defaults (without this, init only completes missing keys and keeps existing values) | - |
+
+#### `fila config show`
+
+Print the effective configuration with per-key sources
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| `--path` | Repository to show configuration for (defaults to the current directory) | - |
+| `-f`, `--format` | Output document format | `text` |
+| `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |
+| `-q`, `--quiet` | Suppress non-essential output (always on if `--format json`) | - |
+
+### `fila model`
+
+List, download, and inspect embedding/reranker models
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| `-f`, `--format` | Output document format | `text` |
+| `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |
+| `-q`, `--quiet` | Suppress non-essential output (always on if `--format json`) | - |
+
+#### `fila model init`
+
+Download the default embedding model into the filament cache
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| `--force` | Replace the cached default model with a fresh download | - |
+
+#### `fila model show`
+
+Table of every model with its cache status
+
+#### `fila model download`
+
+Download a model into the filament cache (default: the default embedding model)
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| name | Model short name (see `fila model show`); defaults to the default model | - |
+
+#### `fila model path`
+
+Print the model cache directory (for scripts and CI)
+<!-- END GENERATED: cli-flags -->
 
 JSON documents always carry `schema_version` as their first key; a mismatch
 between producer and consumer is a hard error. See
@@ -29,27 +189,6 @@ between producer and consumer is a hard error. See
 ```
 fila search [OPTIONS] <QUERY>
 ```
-
-| Flag                       | Meaning                                              |
-| -------------------------- | ---------------------------------------------------- |
-| `-m, --max-results <N>`    | Maximum total results                               |
-| `--per-file <N>`           | Maximum matches shown per file (text)               |
-| `-c, --content`            | Full chunk content instead of snippets (text)       |
-| `--scores`                 | Include timing breakdown                            |
-| `-l, --locate`             | File paths only, like `grep -l` (text)              |
-| `-j, --json-metadata`      | Metadata-only hits (json)                           |
-| `-b, --max-bytes <N>`      | Bound the JSON document to N bytes (json)           |
-| `-o, --vector-only`        | Vector-only search (disable hybrid FTS)             |
-| `--rrf-k <K>`              | RRF k parameter for score fusion                    |
-| `-r, --rerank`             | Enable neural reranking                             |
-| `-t, --rerank-top <N>`     | Number of top results to rerank                     |
-| `--filter-path <PATH>`     | Filter results to files under this path             |
-| `-n, --narrow <FILE\|->`   | Narrow to files named by a candidate document       |
-| `-x, --expand`             | Expand hits with graph neighbors                    |
-| `-e, --embedder <MODEL>`   | Embedding model override                            |
-| `-p, --path <PATH>`        | Repository to search                                |
-| `--config <FILE>`          | Path to a specific fila.toml                        |
-| `-u, --update`             | Force re-index of changed files before searching    |
 
 JSON: `schema_version` 1. Keys: `query`, `results[]`, optional `timing`,
 `candidates_applied`.
@@ -67,14 +206,6 @@ fila index <COMMAND>
 
 ### `fila index init [PATH]`
 
-| Flag                 | Meaning                                                        |
-| -------------------- | -------------------------------------------------------------- |
-| `--force`            | Wipe an existing index (after y/N confirmation) and re-index   |
-| `--dry-run`          | Report what would be indexed without writing anything          |
-| `-g, --global`       | Index into the shared global store instead of `<repo>/.fila.db`|
-| `-e, --embedder <M>` | Embedding model to use                                         |
-| `--config <FILE>`    | Path to a specific fila.toml                                   |
-
 Semantics:
 
 - No existing index: incremental index (fills in what is missing).
@@ -90,10 +221,6 @@ JSON: `schema_version` 1. Keys pinned by the contract test: `database_path`,
 
 ### `fila index show [PATH]`
 
-| Flag              | Meaning                          |
-| ----------------- | -------------------------------- |
-| `--config <FILE>` | Path to a specific fila.toml     |
-
 JSON: `schema_version` 1. Keys: `index` object with `database_path`, `chunks`,
 `files`, `indexed`, `dimensions`, `bytes` (the same shape `fila report -f
 json` embeds).
@@ -104,15 +231,6 @@ json` embeds).
 fila report [OPTIONS] [REPOSITORY]
 ```
 
-| Flag                 | Meaning                                            |
-| -------------------- | -------------------------------------------------- |
-| `-o, --output <DIR>` | Write full grahm report artifacts into DIR         |
-| `-i, --ignore <P>`   | Additional ignore patterns (repeatable)            |
-| `--no-hash`          | Skip BLAKE3 file fingerprinting                    |
-| `--follow-symlinks`  | Follow symlinks during the scan                    |
-| `--no-index`         | Skip the dgrep index statistics section            |
-| `--config <FILE>`    | Path to a specific fila.toml                       |
-
 JSON: `schema_version` 1. Keys: `summary`, `index` (nullable).
 `ARCHITECTURE.json` written with `-o`: `schema_version` "3.0" (string).
 
@@ -121,15 +239,6 @@ JSON: `schema_version` 1. Keys: `summary`, `index` (nullable).
 ```
 fila trace [OPTIONS] [QUERY]
 ```
-
-| Flag                    | Meaning                                              |
-| ----------------------- | ---------------------------------------------------- |
-| `-m, --max-results <N>` | Seed count from the search                           |
-| `-d, --depth <N>`       | Maximum traversal depth (unbounded by default)       |
-| `-s, --seed-entry`      | Also seed from detected entry points                 |
-| `-a, --attached`        | Seeds from a `fila search -f json` document on stdin |
-| `-p, --path <PATH>`     | Repository to search and analyze                     |
-| `--config <FILE>`       | Path to a specific fila.toml                         |
 
 JSON: `schema_version` 1. Keys: `query`, `seeds[]`, `impacted[]`,
 `dependencies[]`.
@@ -147,15 +256,7 @@ fila config <COMMAND>
 
 ### `fila config init [PATH]`
 
-| Flag      | Meaning                                                              |
-| --------- | -------------------------------------------------------------------- |
-| `--force` | Fully regenerate an existing `fila.toml` from defaults               |
-
 ### `fila config show`
-
-| Flag              | Meaning                                  |
-| ----------------- | ---------------------------------------- |
-| `--path <PATH>`   | Repository to show configuration for     |
 
 JSON: `schema_version` 1. Keys pinned by the contract test (config + sources).
 
@@ -173,10 +274,6 @@ fila model <COMMAND>
 | `path`           | Print the model cache directory                               |
 
 ### `fila model init`
-
-| Flag      | Meaning                                                  |
-| --------- | -------------------------------------------------------- |
-| `--force` | Replace the cached default model with a fresh download   |
 
 ### `fila model show`
 

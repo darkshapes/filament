@@ -1,0 +1,44 @@
+# ref:chains
+
+The full chain narrows retrieval to graph-relevant files, then reports blast radius:
+
+```sh
+fila report -o .fila -f json
+fila search "auth middleware" -n .fila/ARCHITECTURE.json -m 10 -f json -q \
+  | fila trace --attached -d 2 -f json -q \
+  | jq -c '{impacted: [.impacted[].name]}'
+```
+
+Shorter variants:
+
+```sh
+# search into trace, no candidate document
+fila search "auth middleware" -f json -q | fila trace --attached -f json -q
+
+# candidate document from stdin
+jq -c '{paths: ["src/auth", "src/middleware"]}' \
+  | fila search "token validation" -n - -f json -q
+```
+
+## `jq` Recipes
+
+```sh
+# paths only, best hit first
+fila search "auth middleware" -f json -q | jq -r '.results[].path'
+
+# path and line range per hit (equivalent to -j)
+fila search "auth" -j -f json -q \
+  | jq -r '.results[] | "\(.path):\(.start_line)-\(.end_line)"'
+
+# names of everything the seeds impact
+fila trace --attached -f json -q | jq -r '.impacted[].name'
+
+# impacted nodes grouped by file
+fila trace --attached -f json -q \
+  | jq -r '.impacted | group_by(.path)[] | "\(.[0].path): \(length)"'
+
+# candidate allowlist from hotspots, piped straight into search
+fila report -o .fila -f json -q
+jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
+  | fila search "auth" -n - -f json -q
+```

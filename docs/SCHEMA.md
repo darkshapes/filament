@@ -31,13 +31,17 @@ artifacts relying on the schema constant must be regenerated.
 
 ## Details
 
-Version checks are performed on read by the consuming process.
+Version checks are performed on read by the consuming process. Constants are
+generated from `fila-hash/src/schema.rs` via `gen-docs --facts` then `just docs`. Do not
+edit between markers.
 
-| Artifact                    | Constant                           | Value | Type   | Producer                                | Path                               | Consumers        |
-| --------------------------- | ---------------------------------- | ----- | ------ | --------------------------------------- | ---------------------------------- | ---------------- |
-| fila.toml config            | `CONFIG_SCHEMA_VERSION`            | 3.0   | string | fila-cli::config                        | `fila-cli/src/config.rs`           | All CLI commands |
-| JSON document               | `DOCUMENT_SCHEMA_VERSION`          | 1     | u32    | fila-cli::render, versioned()           | `fila-cli/src/render.rs`           | All CLI commands |
-| ARCHITECTURE.json           | `ARCHITECTURE_SCHEMA_VERSION`      | 3.0   | string | grahm::architecture::ArchitectureReport | `grahm/src/architecture/types.rs`  | search           |
-| RepositoryReport            | `REPOSITORY_REPORT_SCHEMA_VERSION` | 1.0   | string | grahm::analysis::aggregator             | `grahm/src/analysis/aggregator.rs` | N/A              |
-| GRAHM_DEPENDENCY_GRAPH.json | `GRAPH_EXPORT_SCHEMA_VERSION`      | 1.0   | string | grahm::graph::export::GraphExport       | `grahm/src/graph/export.rs`        | N/A              |
-| Vector Store Database       | `VECTOR_STORE_SCHEMA_VERSION`      | 2     | u32    | DbMetadata::current()                   | `dgrep/src/vectordb/types.rs`      | dgrep::index     |
+<!-- BEGIN GENERATED: schema-versions -->
+| Constant | Value | Description |
+| -------- | ----- | ----------- |
+| `CONFIG_SCHEMA_VERSION` | `"3.0"` | `fila.toml` schema version written by `FilaConfig::default`. |
+| `DOCUMENT_SCHEMA_VERSION` | `1` | Schema version of every `fila --format json` document (u32). Bump on any key-set change; `fila-cli/tests/contract.rs` is the enforcement. |
+| `VECTOR_STORE_SCHEMA_VERSION` | `2` | On-disk vector store schema version. Bumped to 2 when content hashing moved from raw SHA-256 to `fila-hash` domain-separated BLAKE3; stores with a lower version carry incompatible digests and must be re-indexed. |
+| `ARCHITECTURE_SCHEMA_VERSION` | `"3.0"` | `ARCHITECTURE.json` document schema version. |
+| `REPOSITORY_REPORT_SCHEMA_VERSION` | `"1.0"` | `RepositoryReport` document schema version. |
+| `GRAPH_EXPORT_SCHEMA_VERSION` | `"1.0"` | `GraphExport` (`GRAHM_DEPENDENCY_GRAPH.json`) schema format version. |
+<!-- END GENERATED: schema-versions -->

@@ -1,0 +1,5 @@
+# Facts consumed by docs-gen (`just docs`). Machine-derived in later stages; stage 1
+# keeps a single hand-written fact so the pipeline is exercised end to end.
+
+[facts.project-name]
+body = "filament"

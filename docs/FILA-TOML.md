@@ -44,13 +44,19 @@ A mismatched version loads with a warning pointing at
 
 #### `[search]` — retrieval tuning (dgrep)
 
-| Key           | Type  | Meaning                                  |
-| ------------- | ----- | ---------------------------------------- |
-| `max_results` | int   | Maximum total results per search         |
-| `rerank`      | bool  | Neural reranking (slower, more accurate) |
-| `rerank_top`  | int   | Number of top results to rerank          |
-| `rrf_k`       | float | RRF k parameter for score fusion         |
-| `vector_only` | bool  | Vector-only search (disable hybrid FTS)  |
+<!-- BEGIN FRAGMENT: search-config -->
+<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+These settings live in `[search]` in `fila.toml`. The matching CLI flags override
+them for one run only; nothing a flag sets is written back to the file.
+
+| Config key    | Type  | CLI flag  | Meaning                                  |
+| ------------- | ----- | --------- | ---------------------------------------- |
+| `max_results` | int   | `-m`      | Maximum total results per search         |
+| `rerank`      | bool  | `-r`      | Neural reranking (slower, more accurate) |
+| `rerank_top`  | int   | `-t`      | Number of top results to rerank          |
+| `rrf_k`       | float | `--rrf-k` | RRF k parameter for score fusion         |
+| `vector_only` | bool  | `-o`      | Vector-only search (disable hybrid FTS)  |
+<!-- END FRAGMENT: search-config -->
 
 ## Example Config
 

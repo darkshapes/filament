@@ -11,6 +11,7 @@
 pub mod attached;
 pub mod budget;
 pub mod candidates;
+pub mod cli;
 pub mod config;
 pub mod dgrep;
 pub mod grahm;

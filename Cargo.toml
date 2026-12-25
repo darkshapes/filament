@@ -1,5 +1,5 @@
 [workspace]
-members = ["grahm", "dgrep", "fila-cli", "fila-hash", "fila-syntax"]
+members = ["docs-gen", "grahm", "dgrep", "fila-cli", "fila-hash", "fila-syntax"]
 resolver = "2"
 
 # Members reference `workspace = true` with local keys (optional, additive features) in their own manifest.
@@ -14,6 +14,7 @@ tempfile = "3.14"
 thiserror = "2.0"
 tokio = { version = "1.40", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
 toml = "0.8"
+regex = "1.11"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 toml_edit = "0.22"

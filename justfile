@@ -3,41 +3,55 @@ _default:
     @just --list
 
 # Format the workspace.
-[group('development')]
+[group('check')]
 fmt:
     cargo fmt --all
 
 # Lint the workspace.
-[group('development')]
+[group('check')]
 clippy:
     cargo clippy --workspace --all-targets -- -D warnings
 
-# Clean build artifacts.
-[group('development')]
+# Clear old build artifacts.
+[group('check')]
 clean:
-    rm -rf target
+    -rm -rf target
 
-# Run all workspace tests with backtracing.
-[group('development')]
-test: clean
-    RUST_BACKTRACE=full cargo test --workspace
-
-# Full CI check: fmt, clippy, test.
-[group('development')]
-ci: fmt clippy test
-
-# Build release
-[group('development')]
+# Build the `fila` standalone release.
+[group('build')]
 build:
     cargo build --workspace --release
 
-# Build release and install the fila binary into ~/.local/bin.
-[group('development')]
-install: clean build
+# Regenerate all documentation files.
+[group('build')]
+docs:
+    cargo run -p docs-gen --bin gen-docs -- --root {{justfile_directory()}}
+
+# Build release and install the `fila` binary into ~/.local/bin.
+[group('build')]
+install: clean build docs
     install -Dm755 target/release/fila $HOME/.local/bin/fila
 
+# Run all workspace tests with backtracing.
+[group('test')]
+test: clean
+    RUST_BACKTRACE=full cargo test --workspace
+
+# Full CI check with interactive tests: fmt, clippy, test, verify
+[group('test')]
+ci: fmt clippy test verify-docs verify-cli verify-model
+
+# Automated CI check, skip interactive tests: fmt, clippy, test, verify-docs
+[group('test')]
+ci-auto: fmt clippy test verify-docs
+
+# Verify committed documentation outputs match generated output.
+[group('test')]
+verify-docs:
+    cargo run -p docs-gen --bin gen-docs -- --check --root {{justfile_directory()}}
+
 # Verify LMDB index build/erase/recreate and confirmation.
-[group('manual-tests')]
+[group('test')]
 verify-cli:
     cargo build -p fila-cli
     ROOT="$PWD" && \
@@ -58,7 +72,7 @@ verify-cli:
     echo "PASS: interactive wipe verified"
 
 # Verify model build/erase/recreate and confirmation.
-[group('manual-tests')]
+[group('test')]
 verify-model:
     cargo build -p fila-cli
     BIN="$PWD/target/debug/fila" && \

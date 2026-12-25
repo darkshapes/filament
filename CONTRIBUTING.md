@@ -85,6 +85,12 @@ Use simple and concise language - Explain Like I'm 5 (ELI5) - as much as possibl
 
 ### Documentation Style
 
+Prose is single-sourced: edit fragments in `docs-gen/ref/*.md` (first line
+`# ref:<id>`), then run `just docs`. Outputs are composed per `docs-gen/index.toml`
+(full `include`, `generate` fact sections, or `fragment` marker regions);
+hand-written files are never edited between generated markers, and
+`just docs-check` fails on drift.
+
 - YAML Frontmatter `language`, `library_name`, `license_name`, `description`.
 - Second person
 - Present tense

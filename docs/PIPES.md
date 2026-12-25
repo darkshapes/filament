@@ -15,6 +15,8 @@ seam, the agent contract, and `jq` recipes.
 
 ## Canonical Chains
 
+<!-- BEGIN FRAGMENT: chains -->
+<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
 The full chain narrows retrieval to graph-relevant files, then reports blast radius:
 
 ```sh
@@ -35,10 +37,37 @@ jq -c '{paths: ["src/auth", "src/middleware"]}' \
   | fila search "token validation" -n - -f json -q
 ```
 
+## `jq` Recipes
+
+```sh
+# paths only, best hit first
+fila search "auth middleware" -f json -q | jq -r '.results[].path'
+
+# path and line range per hit (equivalent to -j)
+fila search "auth" -j -f json -q \
+  | jq -r '.results[] | "\(.path):\(.start_line)-\(.end_line)"'
+
+# names of everything the seeds impact
+fila trace --attached -f json -q | jq -r '.impacted[].name'
+
+# impacted nodes grouped by file
+fila trace --attached -f json -q \
+  | jq -r '.impacted | group_by(.path)[] | "\(.[0].path): \(length)"'
+
+# candidate allowlist from hotspots, piped straight into search
+fila report -o .fila -f json -q
+jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
+  | fila search "auth" -n - -f json -q
+```
+<!-- END FRAGMENT: chains -->
+
 ## JSON Shapes and Schema Versions
 
-Every document carries `schema_version` as its first key. Consumers hard-fail on a
-mismatch, naming both versions; re-run the producer with the same `fila` build.
+<!-- BEGIN FRAGMENT: json-contract -->
+<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+Every JSON document carries `schema_version` as its first key. Consumers hard-fail
+on a mismatch, naming both versions; re-run the producer with the same `fila`
+build.
 
 ### `search -f json`
 
@@ -87,7 +116,7 @@ Terminal stage; no consumer requires it. Schema version `1` (integer).
 
 Each node: `node_id`, `name`, `kind`, `path`, `depth` (edges from the nearest seed).
 
-## Agent Contract
+## Failure Contract
 
 For scripted use, run every JSON-emitting command as:
 
@@ -107,34 +136,16 @@ fila search "<query>" -f json -q
 - `-n` preflights the allowlist against the index: zero overlap means the search
   runs unfiltered and the document says so (`candidates_applied: false`) rather
   than failing or silently narrowing.
+- Missing model: `fila model init` (or `fila model download <name>`).
+- Missing index: `fila index init`.
+- Destructive operations (`index init --force`, `config init --force`) require
+  confirmation.
 
 Flag convention: single-letter shorts are hot-path tuning (`-m`, `-q`, `-b`,
 `-j`, `-n`, `-a`); structural options stay spelled out (`--narrow`,
 `--attached`, `--max-bytes`). Model overrides use `-e` / `--embedder`
 (`-c` means `--content` on `search`).
-
-## `jq` Recipes
-
-```sh
-# paths only, best hit first
-fila search "auth middleware" -f json -q | jq -r '.results[].path'
-
-# path and line range per hit (equivalent to -j)
-fila search "auth" -j -f json -q \
-  | jq -r '.results[] | "\(.path):\(.start_line)-\(.end_line)"'
-
-# names of everything the seeds impact
-fila trace --attached -f json -q | jq -r '.impacted[].name'
-
-# impacted nodes grouped by file
-fila trace --attached -f json -q \
-  | jq -r '.impacted | group_by(.path)[] | "\(.[0].path): \(length)"'
-
-# candidate allowlist from hotspots, piped straight into search
-fila report -o .fila -f json -q
-jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
-  | fila search "auth" -n - -f json -q
-```
+<!-- END FRAGMENT: json-contract -->
 
 ## Schema Compatibility
 

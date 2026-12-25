@@ -5,12 +5,13 @@ description: Use the `fila` command to search, index, and trace a codebase
 
 # When To Use
 
-- When a `.fila.db` folder exists in the cwd
-- For code questions about meaning
-- For code questions about repository structure
-- If `filament` or `fila` is mentioned
-- If a dependency needs to be investigated
-- For quick or in-depth studies of repositories of any size
+- `filament` or `fila` are mentioned
+- `.fila.db` folder exists in the cwd
+- a dependency needs to be investigated
+- a function or method call needs to be traced
+- code questions about meaning
+- code questions about repository structure
+- a study of a repository is required
 
 # filament
 
@@ -23,9 +24,70 @@ further processing.
 Everything runs locally. No network connection after the models are downloaded, no
 telemetry, no MCP server, harness agnostic.
 
-## Prerequisites
+## Installation
 
-See [Installation](SKILL.md#installation)
+<!-- BEGIN FRAGMENT: install -->
+<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+`filament` supports MacOS and Linux. Windows users should use Windows Subsystem for Linux.
+
+1. Check the existence of these prerequisites; their installation may require permission.
+
+```sh
+# (Ubuntu/Debian)
+sudo apt-get update
+sudo apt-get install -y build-essential protobuf-compiler libssl-dev pkg-config rustup
+
+# (Fedora/RHEL)
+sudo dnf install -y gcc protobuf-compiler openssl-devel pkg-config rustup
+
+# MacOS, requires `homebrew`, .pkg at https://github.com/Homebrew/brew/releases/latest
+brew install protobuf openssl pkgconf rustup
+```
+
+NVIDIA CUDA support additionally requires [cuDNN 9.x](https://docs.nvidia.com/deeplearning/cudnn/installation/latest/linux.html#installing-the-cudnn-backend-packages-on-linux)
+
+2. Clone and build with one hardware acceleration option.
+
+```sh
+git clone https://github.com/darkshapes/filament
+cd filament
+cargo build                                         # CPU only. Recommended for sandboxed environments
+cargo build --workspace --release --features coreml # Apple
+cargo build --workspace --release --features cuda   # NVIDIA
+cargo build --workspace --release --features rocm   # AMD
+```
+
+`fila` standalone app will be in `/target/release`
+
+3. Download the embedding model (~24MB). **Commands fail without cached models**:
+
+```sh
+fila model init                   # download the default model
+fila model download minilm-l6-q   # specify any model from `fila model show`
+```
+
+Optionally, download the reranking model (~150MB):
+
+```sh
+fila model download reranker-jina-turbo # default
+```
+
+**Only `fila model init` and `fila model download` connect online.** Commands will fail if models are not downloaded.
+
+Though its faster and more reliable to use `fila model`, the model repositories can also be found here:
+
+- [Xenova/all-MiniLM-L6-v2](https://huggingface.co/Xenova/all-MiniLM-L6-v2)
+- [jinaai/jina-reranker-v1-turbo-en](https://huggingface.co/jinaai/jina-reranker-v1-turbo-en)
+
+If sandboxed access blocks downloading, point the cache at a pre-existing directory with `HF_HOME`, or at a writable cache with `FILAMENT_MODEL_CACHE`; see [CONFIG.md](../docs/CONFIG.md) for the environment variables.
+
+> [!NOTE]
+> Repositories scanned by `filament` should gitignore `.fila.db` files and, optionally, commit a `.filaignore` with extra exclusion patterns.
+
+See [CONFIG.md#Storage Defaults](../docs/CONFIG.md#Storage%20Defaults) for expected model location
+
+More information at [CONFIG.md](../docs/CONFIG.md) and [FILA-TOML.md](../docs/FILA-TOML.md)
+<!-- END FRAGMENT: install -->
 
 ## Commands
 
@@ -63,20 +125,51 @@ Command output can feed the next's input. Every JSON-emitting command takes
 `-f json -q`, emitting a single-line document on stdout stripped of
 diagnostics and timing breakdowns.
 
-The canonical chain narrows retrieval to graph-relevant files, then reports blast radius:
+<!-- BEGIN FRAGMENT: chains -->
+<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+The full chain narrows retrieval to graph-relevant files, then reports blast radius:
 
 ```sh
-fila report -o .fila -f json           # writes .fila/ARCHITECTURE.json
+fila report -o .fila -f json
 fila search "auth middleware" -n .fila/ARCHITECTURE.json -m 10 -f json -q \
   | fila trace --attached -d 2 -f json -q \
   | jq -c '{impacted: [.impacted[].name]}'
 ```
 
-Shorter variant without narrowed document:
+Shorter variants:
 
 ```sh
+# search into trace, no candidate document
 fila search "auth middleware" -f json -q | fila trace --attached -f json -q
+
+# candidate document from stdin
+jq -c '{paths: ["src/auth", "src/middleware"]}' \
+  | fila search "token validation" -n - -f json -q
 ```
+
+## `jq` Recipes
+
+```sh
+# paths only, best hit first
+fila search "auth middleware" -f json -q | jq -r '.results[].path'
+
+# path and line range per hit (equivalent to -j)
+fila search "auth" -j -f json -q \
+  | jq -r '.results[] | "\(.path):\(.start_line)-\(.end_line)"'
+
+# names of everything the seeds impact
+fila trace --attached -f json -q | jq -r '.impacted[].name'
+
+# impacted nodes grouped by file
+fila trace --attached -f json -q \
+  | jq -r '.impacted | group_by(.path)[] | "\(.[0].path): \(length)"'
+
+# candidate allowlist from hotspots, piped straight into search
+fila report -o .fila -f json -q
+jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
+  | fila search "auth" -n - -f json -q
+```
+<!-- END FRAGMENT: chains -->
 
 ## Flags That Matter
 
@@ -95,19 +188,89 @@ fila search "auth middleware" -f json -q | fila trace --attached -f json -q
 
 ## JSON Contract
 
-Every document carries `schema_version` as its first key. Hard-fail on a mismatch and
-re-run the producer with the same `fila` build.
+<!-- BEGIN FRAGMENT: json-contract -->
+<!-- GENERATED via just docs (docs-gen); edit fragments in docs-gen/ref/, not this file -->
+Every JSON document carries `schema_version` as its first key. Consumers hard-fail
+on a mismatch, naming both versions; re-run the producer with the same `fila`
+build.
 
-- `search -f json`: `schema_version` `1` (integer). Keys: `query`, `results[]`, optional
-  `timing`, `candidates_applied`. Each hit: `path`, `start_line`, `end_line` (0-based,
-  exclusive), `kind`, `content`, `score`.
-- `ARCHITECTURE.json` (from `report -o DIR`): `schema_version` `"3.0"` (string). Consumed
-  by `search --narrow`; the allowlist is drawn from hotspots, entry points, api routes,
-  and layers.
-- `search --narrow` also accepts a bare path list: `{"paths": ["src/auth"]}` or a
-  top-level JSON array of strings. Entries are files or directory prefixes.
-- `trace -f json`: `schema_version` `1` (integer). Keys: `query`, `seeds[]`,
-  `impacted[]` (blast radius), `dependencies[]`.
+### `search -f json`
+
+Consumed by `trace --attached` and by `jq`. Schema version `1` (integer).
+
+| Key                  | Type   | Meaning                                                        |
+| -------------------- | ------ | -------------------------------------------------------------- |
+| `schema_version`     | int    | Always `1`                                                      |
+| `query`              | string | The query that produced the results                             |
+| `results`            | array  | Hits, sorted by score descending                                |
+| `timing`             | object | Present only with `--scores`; otherwise `null`                  |
+| `candidates_applied` | bool   | Present only with `-n`; `false` means the search ran unfiltered |
+
+Each `results[]` entry: `path`, `start_line`, `end_line`, `kind`, `content`,
+`score`, plus `signature`, `context_prev`, `context_next` when the index carries
+them. Line numbers are 0-based and `end_line` is exclusive. `trace --attached`
+requires `query`, `results` (non-empty), and `schema_version`; the rest is ignored.
+
+### `ARCHITECTURE.json` (from `report -o DIR -f json`)
+
+Consumed by `search --narrow`. Schema version `"3.0"` (string). The
+allowlist is drawn from `hotspots[].file_path`, `entry_points[].file_path`,
+`api_routes[].file_path`, and `layers[].directory_paths` (directory prefixes). An
+empty allowlist is an error, not a silent pass-through.
+
+### `search --narrow` also accepts bare path lists
+
+```json
+{ "paths": ["src/auth", "src/main.rs"] }
+```
+
+or a top-level JSON array of strings. Entries are files or directory prefixes,
+relative to the repository root; a hit matches an entry when it is the entry or
+sits under it. Build these with `jq` from any source.
+
+### `trace -f json`
+
+Terminal stage; no consumer requires it. Schema version `1` (integer).
+
+| Key          | Type  | Meaning                                            |
+| ------------ | ----- | -------------------------------------------------- |
+| `query`      | string | The seed query                                     |
+| `seeds`      | array | Seeds resolved to graph nodes, with `total_impacted` |
+| `impacted`   | array | Dependents (blast radius), union across all seeds  |
+| `dependencies` | array | Nodes reachable via dependency edges             |
+
+Each node: `node_id`, `name`, `kind`, `path`, `depth` (edges from the nearest seed).
+
+## Failure Contract
+
+For scripted use, run every JSON-emitting command as:
+
+```sh
+fila search "<query>" -f json -q
+```
+
+- `-f json -q` emits exactly one compact document on stdout, one line, no
+  diagnostics, no timing breakdown unless `--scores` is given.
+- `-j` / `--json-metadata` keeps only `path`, `start_line`, `end_line`, `kind`,
+  `score` per result: the triage view before spending context on content.
+- `-b N` / `--max-bytes N` bounds the whole document to `N` bytes: content is
+  halved first, then trailing (weakest) results are dropped. What was cut appears
+  in a `truncated: {content, results}` key only when something actually was; an
+  unbounded or already-fitting document is byte-identical to the plain one.
+- `-b` and `-j` are hard errors in text format.
+- `-n` preflights the allowlist against the index: zero overlap means the search
+  runs unfiltered and the document says so (`candidates_applied: false`) rather
+  than failing or silently narrowing.
+- Missing model: `fila model init` (or `fila model download <name>`).
+- Missing index: `fila index init`.
+- Destructive operations (`index init --force`, `config init --force`) require
+  confirmation.
+
+Flag convention: single-letter shorts are hot-path tuning (`-m`, `-q`, `-b`,
+`-j`, `-n`, `-a`); structural options stay spelled out (`--narrow`,
+`--attached`, `--max-bytes`). Model overrides use `-e` / `--embedder`
+(`-c` means `--content` on `search`).
+<!-- END FRAGMENT: json-contract -->
 
 ## Failure Modes
 
@@ -132,51 +295,4 @@ re-run the producer with the same `fila` build.
 
 See CONTRIBUTING.md in the repository.
 
-## Installation
-
-MacOS and Linux only, Windows requires WSL.
-
-1. Check the existence of these prerequisites, as their installation may require permission.
-
-```sh
-# (Ubuntu/Debian)
-sudo apt-get update
-sudo apt-get install -y build-essential protobuf-compiler libssl-dev pkg-config rustup
-
-# (Fedora/RHEL)
-sudo dnf install -y gcc protobuf-compiler openssl-devel pkg-config rustup
-
-# MacOS, requires `homebrew`, .pkg at https://github.com/Homebrew/brew/releases/latest
-brew install protobuf openssl pkgconf rustup
-```
-
-NVIDIA CUDA support additionally requires [cuDNN 9.x](https://docs.nvidia.com/deeplearning/cudnn/installation/latest/linux.html#installing-the-cudnn-backend-packages-on-linux)
-
-2. Clone and build with one hardware acceleration option.
-
-```bash
-git clone https://github.com/darkshapes/filament
-cd filament
-cargo build                                         # CPU only. Recommended for sandboxed environments
-cargo build --workspace --release --features coreml # Apple devices
-cargo build --workspace --release --features cuda   # NVIDIA
-cargo build --workspace --release --features rocm   # AMD
-```
-```
-
-`fila` standalone is in `/target/release`
-
-3. Download models. **Commands fail without cached models**:
-
-```sh
-fila model init                         # embedding model (~24MB), required
-fila model download reranker-jina-turbo # reranker, recommended, but not necessary
-fila model show                         # shows cache status for every model
-````
-
-If sandboxed access blocks downloading, set **pre-existing** HF_HOME env var, otherwise
-*add** FILAMENT_MODEL_CACHE env var for userspace access
-or use `fila config init` and change `model_cache` in `fila.toml` to cwd
-
-
-Done. Ready to use [Commands](SKILL.md#commands)
+Done. Ready to use [Commands](#commands)

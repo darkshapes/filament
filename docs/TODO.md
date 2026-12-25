@@ -14,6 +14,7 @@ description: Kanban issue and todo list
 
 ## High Priority
 
+- ~: integrate library crate readmes (dgrep, grahm, fila-cli, fila-hash, fila-syntax) and filament/SKILL.md into the fragment pipeline: crate READMEs carry stale upstream clone URLs and a self-contradictory dgrep description; decide per crate whether prose belongs in `docs-gen/ref/` fragments or stays hand-written, and compose via `docs-gen/index.toml` markers
 - ~: Progress bar issues :
 
   ```
@@ -36,6 +37,7 @@ description: Kanban issue and todo list
   ```
 
 - ~: Apply "Keep the project license information in the header of `fila-...` Rust files" `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
+- ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap. Observable embedding difference.
 - +: cache tree-sitter parser
 - +: integrate 'calling' feature into library
 
@@ -60,6 +62,7 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~~- +: deduplicate documentation: machine-derived facts (clap flags, env vars, schema versions) generated from source via `gen-docs --facts`; prose fragments in `docs-gen/ref/*.md` composed into README/SKILL/PIPES/USAGE/CONFIG/SCHEMA/FILA-TOML via `just docs`; `verify-docs` (in `ci`) fails on drift. SETUP.md absorbed into `ref:install`; SKILL.md `model_cache` advice removed~~
 - ~~- +: add EmbeddingGemma300M via fastembed support /// Quantized (4-bit) onnx-community/embeddinggemma-300m-ONNX~~
 - ~~- +: surface schema versions in relevant locations, then consolidate schemas/contract to config.rs module(s), special document file(s)~~
 - ~~fila CLI: restructure `fila index`(and`fila model`) into subcommand groups mirroring `fila config`—`init --force`(confirm wipe+reindex),`show` (stats); bare command shows -help. Explicitly notate the CLI schema~~
@@ -105,8 +108,7 @@ description: Kanban issue and todo list
 
 ??
 
-- prepare_text clean_docstring diverges: B unwraps whole-string """…"""; A does not, and its own test asserts the non-unwrap (A batch.rs:302-307). Observable embedding difference.
-
+- fragment sub-slicing: `ref:install` carry `<!-- ref:install:prereq -->` section markers compose subsets (install:prereq + install:model) vs separate summaries? may be over-engineering until the crate-README integration proves 2+ outputs need different subsets
 - grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
   field came from. `fila report` keeps the layers separate within one document. mind the drift
 

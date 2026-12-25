@@ -428,8 +428,7 @@ mod tests {
 
     #[test]
     fn gemma_required_files_include_external_data_sibling() {
-        let kind =
-            ModelKind::Embed(dgrep::embed::ModelType::EmbeddingGemma300MQ4);
+        let kind = ModelKind::Embed(dgrep::embed::ModelType::EmbeddingGemma300MQ4);
         let files = model_info(&kind).unwrap();
         let required = files.required_files();
         assert!(required.contains(&"onnx/model_q4.onnx".to_string()));

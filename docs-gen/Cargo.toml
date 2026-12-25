@@ -1,0 +1,25 @@
+[package]
+name = "docs-gen"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Compose filament docs outputs from fragments and generated facts"
+license = "MIT"
+
+[lib]
+name = "docs_gen"
+path = "src/lib.rs"
+
+[[bin]]
+name = "gen-docs"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = { workspace = true }
+clap = { workspace = true }
+fila-cli = { path = "../fila-cli" }
+toml = { workspace = true }
+regex = { workspace = true }
+
+[dev-dependencies]
+tempfile = { workspace = true }
