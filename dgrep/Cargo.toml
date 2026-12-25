@@ -16,6 +16,7 @@ name = "dgrep"
 path = "src/lib.rs"
 
 [dependencies]
+indicatif = "0.17"
 # I/O
 tokio = { workspace = true }
 anyhow = { workspace = true }
@@ -46,7 +47,6 @@ fila-hash = { path = "../fila-hash", version = "0.1.0" } # shared with grahm & f
 uuid = { version = "1.11", features = ["v4", "serde"] }
 chrono = { workspace = true }
 colored = "2.1"
-indicatif = "0.17"
 dirs = { workspace = true }
 async-trait = "0.1"
 # Vector database

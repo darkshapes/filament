@@ -5,6 +5,11 @@ library_name: filament
 license_name: MPL-2.0 + Commons Clause 1.0
 description: fila.toml config file description and schema definition
 ---
+ <!-- CAUTION
+> Document includes source-code generated content. Edit snippets in
+> `docs-gen/ref/`. Regenerate with `just docs`.
+-->
+
 > [!CAUTION]
 > Document includes source-code generated content. Edit snippets in
 > `docs-gen/ref/`. Regenerate with `just docs`.
@@ -39,11 +44,11 @@ A mismatched version loads with a warning pointing at
 
 ### `[index]` — embedding settings (dgrep)
 
-| Key               | Type   | Default                        | Meaning                                                                                                            |
-| ----------------- | ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `model`           | string | unset (built-in default model) | Selected embedding model. This must be identical for index and search. `fila model show` shows supported names.    |
-| `enrich`          | bool   | `false`                        | Feed grahm symbol context into chunks before embedding. Toggling requires a re-index, hence no per-invocation flag |
-| `max_file_size_mb`| int    | `2`                            | Files larger than this many MB are skipped during index/sync instead of read and parsed.                           |
+| Key                | Type   | Default                        | Meaning                                                                                                            |
+| ------------------ | ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `model`            | string | unset (built-in default model) | Selected embedding model. This must be identical for index and search. `fila model show` shows supported names.    |
+| `enrich`           | bool   | `false`                        | Feed grahm symbol context into chunks before embedding. Toggling requires a re-index, hence no per-invocation flag |
+| `max_file_size_mb` | int    | `2`                            | Files larger than this many MB are skipped during index/sync instead of read and parsed.                           |
 
 #### `[search]` — retrieval tuning (dgrep)
 
@@ -58,7 +63,7 @@ them for one run only; nothing a flag sets is written back to the file.
 | `rerank_top`  | int   | `-t`      | Number of top results to rerank          |
 | `rrf_k`       | float | `--rrf-k` | RRF k parameter for score fusion         |
 | `vector_only` | bool  | `-o`      | Vector-only search (disable hybrid FTS)  |
-<!-- END GENERATED: search-config | Auto-generated snippet. Do not edit between markers. -->
+<!-- END GENERATED: search-config | Auto-generated snippet. Do not edit between markers. --> |
 
 ## Example Config
 
