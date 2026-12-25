@@ -14,7 +14,6 @@ description: Kanban issue and todo list
 
 ## High Priority
 
-- +: add EmbeddingGemma300M via fastembed support /// Quantized (4-bit) onnx-community/embeddinggemma-300m-ONNX
 - ~: Progress bar issues :
 
   ```
@@ -61,6 +60,7 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~~- +: add EmbeddingGemma300M via fastembed support /// Quantized (4-bit) onnx-community/embeddinggemma-300m-ONNX~~
 - ~~- +: surface schema versions in relevant locations, then consolidate schemas/contract to config.rs module(s), special document file(s)~~
 - ~~fila CLI: restructure `fila index`(and`fila model`) into subcommand groups mirroring `fila config`—`init --force`(confirm wipe+reindex),`show` (stats); bare command shows -help. Explicitly notate the CLI schema~~
 - ~~align dgrep println to info_print and --quiet: `dgrep::index::index` (~120) and `daemon/mod.rs` (~12) println! output is ungated by the quiet contract; gate before any fila-cli wiring of those entry points~~

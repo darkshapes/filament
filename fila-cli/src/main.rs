@@ -376,7 +376,7 @@ enum ModelAction {
 
     /// Download a model into the filament cache (default: the default embedding model)
     Download {
-        /// Model short name (see `fila model list`); defaults to the default model
+        /// Model short name (see `fila model show`); defaults to the default model
         name: Option<String>,
     },
 
@@ -496,7 +496,7 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     req.rerank = args.rerank || effective.rerank;
     req.vector_only = args.vector_only || effective.vector_only;
     req.model = resolution::resolve_search_model(args.embedder.as_deref(), &cfg.index)?;
-    req.max_file_size = cfg.index.max_file_size_mb as usize;
+    req.max_file_size = resolution::max_file_size_bytes(cfg.index.max_file_size_mb);
 
     let products = dgrep::search(&req, paths, args.scores).await?;
     if args.expand {
@@ -555,7 +555,7 @@ async fn run_index_init(args: IndexInitArgs, paths: &Paths) -> Result<()> {
         global: args.global,
         model: effective.model,
         enrich: effective.enrich,
-        max_file_size: effective.max_file_size_mb as usize,
+        max_file_size: resolution::max_file_size_bytes(effective.max_file_size_mb),
     };
 
     let products = dgrep::index(&req, paths).await?;

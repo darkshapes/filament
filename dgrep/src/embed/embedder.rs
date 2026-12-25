@@ -50,6 +50,12 @@ pub enum ModelType {
     MxbaiEmbedLargeV1,
     /// ModernBERT Embed Large - 1024 dimensions, latest architecture
     ModernBertEmbedLarge,
+
+    // === Gemma Family ===
+    /// EmbeddingGemma 300M - 768 dimensions, compact multilingual model
+    EmbeddingGemma300M,
+    /// Quantized (4-bit) EmbeddingGemma 300M - 768 dimensions
+    EmbeddingGemma300MQ4,
 }
 
 /// Version of the query/document prefix scheme, stored in index metadata.
@@ -79,6 +85,8 @@ impl ModelType {
             Self::MultilingualE5Small => FastEmbedModel::MultilingualE5Small,
             Self::MxbaiEmbedLargeV1 => FastEmbedModel::MxbaiEmbedLargeV1,
             Self::ModernBertEmbedLarge => FastEmbedModel::ModernBertEmbedLarge,
+            Self::EmbeddingGemma300M => FastEmbedModel::EmbeddingGemma300M,
+            Self::EmbeddingGemma300MQ4 => FastEmbedModel::EmbeddingGemma300MQ4,
         }
     }
 
@@ -98,7 +106,9 @@ impl ModelType {
             | Self::NomicEmbedTextV1
             | Self::NomicEmbedTextV15
             | Self::NomicEmbedTextV15Q
-            | Self::JinaEmbeddingsV2BaseCode => 768,
+            | Self::JinaEmbeddingsV2BaseCode
+            | Self::EmbeddingGemma300M
+            | Self::EmbeddingGemma300MQ4 => 768,
             // 1024 dimensions
             Self::BGELargeENV15 | Self::MxbaiEmbedLargeV1 | Self::ModernBertEmbedLarge => 1024,
         }
@@ -122,6 +132,8 @@ impl ModelType {
             Self::MultilingualE5Small => "intfloat/multilingual-e5-small",
             Self::MxbaiEmbedLargeV1 => "mixedbread-ai/mxbai-embed-large-v1",
             Self::ModernBertEmbedLarge => "lightonai/modernbert-embed-large",
+            Self::EmbeddingGemma300M => "onnx-community/embeddinggemma-300m-ONNX",
+            Self::EmbeddingGemma300MQ4 => "onnx-community/embeddinggemma-300m-ONNX (quantized)",
         }
     }
 
@@ -129,6 +141,10 @@ impl ModelType {
     ///
     /// Several retrieval models are trained asymmetrically and perform noticeably
     /// worse when queries/documents are embedded without their task prefix.
+    ///
+    /// EmbeddingGemma carries no dgrep-side prefix: fastembed 5.17 does not
+    /// inject Gemma's task prefixes either (no prefix logic in its embed path),
+    /// so both directions stay "" and existing indexes remain valid.
     pub fn query_prefix(&self) -> &'static str {
         match self {
             Self::NomicEmbedTextV1
@@ -170,6 +186,7 @@ impl ModelType {
                 | Self::AllMiniLML12V2Q
                 | Self::BGESmallENV15Q
                 | Self::NomicEmbedTextV15Q
+                | Self::EmbeddingGemma300MQ4
         )
     }
 
@@ -192,6 +209,8 @@ impl ModelType {
             Self::MultilingualE5Small => "e5-multilingual",
             Self::MxbaiEmbedLargeV1 => "mxbai-large",
             Self::ModernBertEmbedLarge => "modernbert-large",
+            Self::EmbeddingGemma300M => "gemma-300m",
+            Self::EmbeddingGemma300MQ4 => "gemma-300m-q4",
         }
     }
 
@@ -214,6 +233,8 @@ impl ModelType {
             Self::MultilingualE5Small,
             Self::MxbaiEmbedLargeV1,
             Self::ModernBertEmbedLarge,
+            Self::EmbeddingGemma300M,
+            Self::EmbeddingGemma300MQ4,
         ]
     }
 
@@ -236,6 +257,8 @@ impl ModelType {
             "e5-multilingual" | "multilinguale5small" => Some(Self::MultilingualE5Small),
             "mxbai-large" | "mxbaiembedlargev1" => Some(Self::MxbaiEmbedLargeV1),
             "modernbert-large" | "modernbertembedlarge" => Some(Self::ModernBertEmbedLarge),
+            "gemma-300m" | "embeddinggemma300m" => Some(Self::EmbeddingGemma300M),
+            "gemma-300m-q4" | "embeddinggemma300mq4" => Some(Self::EmbeddingGemma300MQ4),
             _ => None,
         }
     }
@@ -417,6 +440,11 @@ mod tests {
         // BGE: query instruction only, documents unchanged
         assert!(!ModelType::BGESmallENV15.query_prefix().is_empty());
         assert_eq!(ModelType::BGESmallENV15.document_prefix(), "");
+
+        // EmbeddingGemma: fastembed has no task-prefix injection, stay symmetric
+        assert_eq!(ModelType::EmbeddingGemma300M.query_prefix(), "");
+        assert_eq!(ModelType::EmbeddingGemma300M.document_prefix(), "");
+        assert_eq!(ModelType::EmbeddingGemma300MQ4.document_prefix(), "");
     }
 
     #[test]
@@ -433,6 +461,8 @@ mod tests {
         assert_eq!(ModelType::NomicEmbedTextV1.dimensions(), 768);
         assert_eq!(ModelType::NomicEmbedTextV15.dimensions(), 768);
         assert_eq!(ModelType::JinaEmbeddingsV2BaseCode.dimensions(), 768);
+        assert_eq!(ModelType::EmbeddingGemma300M.dimensions(), 768);
+        assert_eq!(ModelType::EmbeddingGemma300MQ4.dimensions(), 768);
         // 1024 dimension models
         assert_eq!(ModelType::BGELargeENV15.dimensions(), 1024);
         assert_eq!(ModelType::MxbaiEmbedLargeV1.dimensions(), 1024);
@@ -450,6 +480,10 @@ mod tests {
             ModelType::JinaEmbeddingsV2BaseCode.name(),
             "jinaai/jina-embeddings-v2-base-code"
         );
+        assert_eq!(
+            ModelType::EmbeddingGemma300M.name(),
+            "onnx-community/embeddinggemma-300m-ONNX"
+        );
     }
 
     #[test]
@@ -462,7 +496,7 @@ mod tests {
     #[test]
     fn test_all_models() {
         let all = ModelType::all();
-        assert_eq!(all.len(), 16);
+        assert_eq!(all.len(), 18);
     }
 
     #[test]
@@ -479,6 +513,14 @@ mod tests {
             ModelType::parse("minilm-l6-q"),
             Some(ModelType::AllMiniLML6V2Q)
         );
+        assert_eq!(
+            ModelType::parse("gemma-300m"),
+            Some(ModelType::EmbeddingGemma300M)
+        );
+        assert_eq!(
+            ModelType::parse("gemma-300m-q4"),
+            Some(ModelType::EmbeddingGemma300MQ4)
+        );
         assert_eq!(ModelType::parse("unknown"), None);
     }
 
@@ -488,6 +530,8 @@ mod tests {
         assert!(ModelType::BGESmallENV15Q.is_quantized());
         assert!(!ModelType::BGESmallENV15.is_quantized());
         assert!(!ModelType::JinaEmbeddingsV2BaseCode.is_quantized());
+        assert!(ModelType::EmbeddingGemma300MQ4.is_quantized());
+        assert!(!ModelType::EmbeddingGemma300M.is_quantized());
     }
 
     #[test]

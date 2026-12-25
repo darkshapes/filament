@@ -147,7 +147,7 @@ pub fn repo_cache_dir(cache_dir: &Path, repo: &str) -> PathBuf {
     cache_dir.join(format!("models--{}", repo.replace('/', "--")))
 }
 
-/// A row of `fila model list`.
+/// A row of `fila model show`.
 #[derive(Debug)]
 pub struct ModelEntry {
     pub kind: ModelKind,
@@ -229,9 +229,11 @@ fn model_info(kind: &ModelKind) -> Result<ModelFiles> {
         ModelKind::Embed(m) => {
             let info = fastembed_model_info(m)
                 .ok_or_else(|| anyhow!("no fastembed model info for '{}'", m.short_name()))?;
+            let mut additional = info.additional_files.clone();
+            additional.extend(tokenizer_files());
             Ok(ModelFiles {
                 onnx: Box::leak(info.model_file.clone().into_boxed_str()),
-                additional: tokenizer_files(),
+                additional,
             })
         }
         ModelKind::Reranker(m) => {
@@ -369,7 +371,7 @@ mod tests {
     #[test]
     fn all_kinds_have_unique_names_and_repos() {
         let kinds = ModelKind::all();
-        assert_eq!(kinds.len(), 17, "16 embedding models + the reranker");
+        assert_eq!(kinds.len(), 19, "18 embedding models + the reranker");
         let mut names: Vec<_> = kinds.iter().map(|k| k.name()).collect();
         names.sort_unstable();
         let unique = names.len();
@@ -419,9 +421,19 @@ mod tests {
         let _guard = EnvGuard { _lock: lock };
 
         let entries = list(&paths).unwrap();
-        assert_eq!(entries.len(), 17);
+        assert_eq!(entries.len(), 19);
         assert!(entries.iter().all(|e| !e.cached && e.bytes == 0));
         assert!(!cache.exists(), "listing must not create the cache dir");
+    }
+
+    #[test]
+    fn gemma_required_files_include_external_data_sibling() {
+        let kind =
+            ModelKind::Embed(dgrep::embed::ModelType::EmbeddingGemma300MQ4);
+        let files = model_info(&kind).unwrap();
+        let required = files.required_files();
+        assert!(required.contains(&"onnx/model_q4.onnx".to_string()));
+        assert!(required.contains(&"onnx/model_q4.onnx_data".to_string()));
     }
 
     #[test]

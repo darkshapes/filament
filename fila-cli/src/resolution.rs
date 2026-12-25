@@ -29,6 +29,12 @@ pub struct EffectiveIndex {
     pub max_file_size_mb: u64,
 }
 
+/// Convert a config `[index] max_file_size_mb` to the byte limit that
+/// `SearchRequest`/`IndexRequest` carry (dgrep works in bytes).
+pub fn max_file_size_bytes(max_file_size_mb: u64) -> usize {
+    max_file_size_mb.saturating_mul(1024 * 1024) as usize
+}
+
 /// Resolved `[search]` retrieval settings for one `search` run.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EffectiveSearch {
@@ -177,6 +183,16 @@ mod tests {
         });
         let eff = resolve_index(None, &cfg).expect("defaults resolve");
         assert_eq!(eff.max_file_size_mb, 8);
+    }
+
+    #[test]
+    fn max_file_size_converts_mb_to_bytes() {
+        // Regression: main.rs used to pass the raw MB value through as bytes,
+        // making every file over 2 bytes "exceed the limit".
+        assert_eq!(max_file_size_bytes(2), 2 * 1024 * 1024);
+        assert_eq!(max_file_size_bytes(250), 250 * 1024 * 1024);
+        let default_bytes = max_file_size_bytes(FilaConfig::default().index.max_file_size_mb);
+        assert_eq!(default_bytes, dgrep::chunker::DEFAULT_MAX_FILE_SIZE);
     }
 
     #[test]
