@@ -10,9 +10,10 @@ description: Consolidated schema versions and contracts across all filament arti
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
-> [!CAUTION]
+ <!-- CAUTION
 > Document includes source-code generated content. Edit snippets in
 > `docs-gen/ref/`. Regenerate with `just docs`.
+-->
 
 # Schema
 
@@ -50,4 +51,4 @@ Version checks are performed on read by the consuming process.
 | `ARCHITECTURE_SCHEMA_VERSION` | `"3.0"` | `ARCHITECTURE.json` document schema version. |
 | `REPOSITORY_REPORT_SCHEMA_VERSION` | `"1.0"` | `RepositoryReport` document schema version. |
 | `GRAPH_EXPORT_SCHEMA_VERSION` | `"1.0"` | `GraphExport` (`GRAHM_DEPENDENCY_GRAPH.json`) schema format version. |
-<!-- END GENERATED: schema-versions | Auto-generated snippet. Do not edit between markers. -->
+<!-- END GENERATED: schema-versions | Auto-generated snippet. Do not edit between markers. --> |

@@ -49,9 +49,8 @@ fila model init     # Download embedding model for vector search to `~/.cache/hu
 
 ## Usage
 
-[USAGE.md](docs/USAGE.md)
-
-Explicit CLI schema (command tree, flags, JSON shapes): [CLI.md](docs/CLI.md)
+[USAGE.md](docs/USAGE.md)<br>
+[CLI.md](docs/CLI.md)
 
 ## Components
 

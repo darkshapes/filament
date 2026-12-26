@@ -270,6 +270,22 @@ async fn trace_without_seeds_is_empty_not_an_error() {
     assert!(products.impacted.is_empty());
 }
 
+#[tokio::test]
+async fn trace_seeds_when_hit_paths_are_absolute() {
+    let _iso = hermetic::isolate();
+    let repo = fixture_dir("fixture_d_mixed");
+    // dgrep chunk paths are absolute; the join must resolve them against the repo.
+    let abs = repo.join("worker/src/processor.rs");
+    let results = vec![hit(&abs.to_string_lossy(), 1, 4)];
+
+    let products = unify::trace_from_results(&repo, "batch processing", &results, None, false)
+        .await
+        .expect("trace should succeed");
+
+    assert_eq!(products.seeds.len(), 1);
+    assert_eq!(products.seeds[0].name, "process_batch");
+}
+
 // ---------------------------------------------------------------------------
 // 2.4 enriched indexing
 // ---------------------------------------------------------------------------

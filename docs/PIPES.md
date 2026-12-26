@@ -10,13 +10,10 @@ description: Piping filament commands together with chains, JSON shapes, agent c
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
-> [!CAUTION]
+ <!-- CAUTION
 > Document includes source-code generated content. Edit snippets in
 > `docs-gen/ref/`. Regenerate with `just docs`.
-
-> [!CAUTION]
-> Document includes source-code generated content. Edit snippets in
-> `docs-gen/ref/`. Regenerate with `just docs`.
+-->
 
 # Piping `fila` Commands
 

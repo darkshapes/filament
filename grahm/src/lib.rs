@@ -1,4 +1,4 @@
-//! GRAHM — Blind Reverse-engineering & Adversarial Honeypot Mechanism
+//! GRAHM — Graph Repository Analyzer & Hierarchy Monitor
 //!
 //! Stage 01: Repository Analyzer Core Library
 //! Stage 02: Code Intelligence & Architecture Mapping Engine.

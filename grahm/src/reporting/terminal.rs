@@ -6,7 +6,7 @@ use crate::models::RepositoryReport;
 pub fn print_report(report: &RepositoryReport) {
     println!();
     println!("================================================================================");
-    println!("  GRAHM — Blind Reverse-engineering & Adversarial Honeypot Mechanism");
+    println!("  GRAHM — Graph Repository Analyzer & Hierarchy Monitor");
     println!("  Stage 01: Repository Intelligence & Architecture Analyzer");
     println!("================================================================================");
     println!();

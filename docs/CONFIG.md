@@ -10,9 +10,10 @@ description: Persistent configuration details for `filament`
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
-> [!CAUTION]
+ <!-- CAUTION
 > Document includes source-code generated content. Edit snippets in
 > `docs-gen/ref/`. Regenerate with `just docs`.
+-->
 
 # Filament Configuration
 
@@ -45,7 +46,7 @@ them for one run only; nothing a flag sets is written back to the file.
 | `rerank_top`  | int   | `-t`      | Number of top results to rerank          |
 | `rrf_k`       | float | `--rrf-k` | RRF k parameter for score fusion         |
 | `vector_only` | bool  | `-o`      | Vector-only search (disable hybrid FTS)  |
-<!-- END GENERATED: search-config | Auto-generated snippet. Do not edit between markers. -->
+<!-- END GENERATED: search-config | Auto-generated snippet. Do not edit between markers. --> |
 
 ## Environment Settings
 
@@ -62,7 +63,7 @@ them for one run only; nothing a flag sets is written back to the file.
 | `HF_HOME` | fila-cli | (`$FILAMENT_MODEL_CACHE`, else `~/.cache/huggingface/hub`). |
 | `HF_HUB_OFFLINE` | fila-cli | Tracked environment variables, in the order `config show` lists them. |
 | `RUST_LOG` | fila-cli | Tracked environment variables, in the order `config show` lists them. |
-<!-- END GENERATED: env-vars | Auto-generated snippet. Do not edit between markers. -->
+<!-- END GENERATED: env-vars | Auto-generated snippet. Do not edit between markers. --> |
 
 ## Storage Defaults
 

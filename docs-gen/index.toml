@@ -26,7 +26,6 @@ generate = ["cli-flags"]
 
 [outputs.usage]
 path = "docs/USAGE.md"
-generate = ["cli-flags"]
 snippet = ["chains"]
 
 [outputs.config]
