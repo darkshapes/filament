@@ -10,7 +10,6 @@ description: Explicit CLI schema for the fila command tree
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
-
 # CLI Schema
 
 The explicit command tree of the `fila` binary. Every command group takes a required subcommand.

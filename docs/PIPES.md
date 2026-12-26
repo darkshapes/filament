@@ -5,7 +5,6 @@ library_name: filament
 license_name: MPL-2.0 + Commons Clause 1.0
 description: Piping filament commands together with chains, JSON shapes, agent contract
 ---
-
  <!-- CAUTION
 > Document includes source-code generated content. Edit snippets in
 > `docs-gen/ref/`. Regenerate with `just docs`.
@@ -21,7 +20,6 @@ seam, the agent contract, and `jq` recipes.
 ## Canonical Chains
 
 <!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
-
 ## Advanced Chaining
 
 - `search` output can feed `trace --attached`
@@ -74,13 +72,11 @@ fila report -o .fila -f json -q
 jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
   | fila search "auth" -n - -f json -q
 ```
-
 <!-- END GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
 
 ## JSON Shapes and Schema Versions
 
 <!-- BEGIN GENERATED: json-contract | Auto-generated snippet. Do not edit between markers. -->
-
 Every JSON document carries `schema_version` as its first key. Consumers hard-fail
 on a mismatch, naming both versions; re-run the producer with the same `fila`
 build.
@@ -89,8 +85,8 @@ build.
 
 Consumed by `trace --attached` and by `jq`. Schema version `2` (integer).
 
-| Key                  | Type   | Meaning                                                         |
-| -------------------- | ------ | --------------------------------------------------------------- |
+| Key                  | Type   | Meaning                                                        |
+| -------------------- | ------ | -------------------------------------------------------------- |
 | `schema_version`     | int    | Always `2`                                                      |
 | `query`              | string | The query that produced the results                             |
 | `results`            | array  | Hits, sorted by score descending                                |
@@ -123,12 +119,12 @@ sits under it. Build these with `jq` from any source.
 
 Terminal stage; no consumer requires it. Schema version `2` (integer).
 
-| Key           | Type   | Meaning                                              |
-| ------------- | ------ | ---------------------------------------------------- |
-| `query`       | string | The seed query                                       |
-| `seeds`       | array  | Seeds resolved to graph nodes, with `total_impacted` |
-| `required_by` | array  | Dependents (blast radius), union across all seeds    |
-| `depends_on`  | array  | Nodes reachable via dependency edges                 |
+| Key          | Type  | Meaning                                            |
+| ------------ | ----- | -------------------------------------------------- |
+| `query`      | string | The seed query                                     |
+| `seeds`      | array | Seeds resolved to graph nodes, with `total_impacted` |
+| `required_by` | array | Dependents (blast radius), union across all seeds  |
+| `depends_on` | array | Nodes reachable via dependency edges             |
 
 Each node: `node_id`, `name`, `kind`, `path`, `depth` (edges from the nearest seed).
 
@@ -161,7 +157,6 @@ Flag convention: single-letter shorts are hot-path tuning (`-m`, `-q`, `-b`,
 `-j`, `-n`, `-a`); structural options stay spelled out (`--narrow`,
 `--attached`, `--max-bytes`). Model overrides use `-e` / `--embedder`
 (`-c` means `--content` on `search`).
-
 <!-- END GENERATED: json-contract | Auto-generated snippet. Do not edit between markers. -->
 
 ## Schema Compatibility
