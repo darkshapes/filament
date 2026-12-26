@@ -10,9 +10,10 @@ description: fila.toml config file description and schema definition
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
-> [!CAUTION]
+ <!-- CAUTION
 > Document includes source-code generated content. Edit snippets in
 > `docs-gen/ref/`. Regenerate with `just docs`.
+-->
 
 # `fila.toml`
 
@@ -44,11 +45,14 @@ A mismatched version loads with a warning pointing at
 
 ### `[index]` — embedding settings (dgrep)
 
-| Key                | Type   | Default                        | Meaning                                                                                                            |
-| ------------------ | ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
-| `model`            | string | unset (built-in default model) | Selected embedding model. This must be identical for index and search. `fila model show` shows supported names.    |
-| `enrich`           | bool   | `false`                        | Feed grahm symbol context into chunks before embedding. Toggling requires a re-index, hence no per-invocation flag |
-| `max_file_size_mb` | int    | `2`                            | Files larger than this many MB are skipped during index/sync instead of read and parsed.                           |
+| Key                     | Type   | Default                        | Meaning                                                                                                                                           |
+| ----------------------- | ------ | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `model`                 | string | unset (built-in default model) | Selected embedding model. This must be identical for index and search. `fila model show` shows supported names.                                   |
+| `enrich`                | bool   | `false`                        | Feed grahm symbol context into chunks before embedding. Toggling requires a re-index, hence no per-invocation flag                                |
+| `max_file_size_mb`      | int    | `2`                            | Files larger than this many MB are skipped during index/sync instead of read and parsed.                                                          |
+| `batching_size`         | int    | unset (RAM-adaptive)           | Fixed batch size for embedding. Precedence: `DGREP_BATCH_SIZE` env > this key > RAM-adaptive equation from model dimensions and available memory. |
+| `adaptive_batch_min`    | int    | `64`                           | Lower clamp of the RAM-adaptive batch-size equation.                                                                                              |
+| `adaptive_batch_factor` | int    | `2`                            | Multiplier on `adaptive_batch_min` per doubling of available memory; batch size grows with RAM and shrinks with model dimensions.                 |
 
 #### `[search]` — retrieval tuning (dgrep)
 

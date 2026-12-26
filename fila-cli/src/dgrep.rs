@@ -13,7 +13,7 @@ use anyhow::{anyhow, Context, Result};
 use serde::Serialize;
 
 use dgrep::chunker::SemanticChunker;
-use dgrep::embed::{EmbeddingService, ModelType};
+use dgrep::embed::{BatchTuning, EmbeddingService, ModelType};
 use dgrep::file::FileWalker;
 use dgrep::fts::FtsStore;
 use dgrep::index::get_search_db_paths;
@@ -45,6 +45,8 @@ pub struct IndexRequest {
     pub enrich: bool,
     /// Files larger than this many bytes are skipped (not read) while chunking.
     pub max_file_size: usize,
+    /// Batch-size knobs for the embedding service; defaults when unset.
+    pub batch: BatchTuning,
 }
 
 /// Products of [`index`], returned before any rendering.
@@ -224,7 +226,7 @@ pub async fn index(req: &IndexRequest, paths: &Paths) -> Result<IndexProducts> {
 
     // Phase 3: embeddings (preflight: no implicit model download)
     crate::model::ensure_cached(model.into(), paths)?;
-    let mut embedding_service = EmbeddingService::with_model_and_paths(model, paths)?;
+    let mut embedding_service = EmbeddingService::with_model_and_paths(model, paths, &req.batch)?;
     let embedded_chunks = if all_chunks.is_empty() {
         vec![]
     } else {
@@ -498,7 +500,10 @@ pub async fn search(
     };
 
     let total_start = Instant::now();
-    let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
+    // Search only embeds a single query; the default tuning suffices (the env
+    // override still applies inside the embedder).
+    let mut embedding_service =
+        EmbeddingService::with_model_and_paths(model_type, paths, &BatchTuning::default())?;
     let embed_start = Instant::now();
     let query_embedding = embedding_service.embed_query(&req.query)?;
     let embed_duration = embed_start.elapsed();

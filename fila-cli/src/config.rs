@@ -129,6 +129,16 @@ pub struct IndexConfig {
     /// of read and parsed.
     #[serde(default = "default_max_file_size_mb")]
     pub max_file_size_mb: u64,
+    /// Fixed ONNX Runtime batch size; `None` uses the RAM-adaptive equation.
+    /// Overridden per run by `DGREP_BATCH_SIZE`.
+    #[serde(default)]
+    pub batching_size: Option<usize>,
+    /// Lower clamp of the adaptive batch-size equation.
+    #[serde(default = "default_adaptive_batch_min")]
+    pub adaptive_batch_min: usize,
+    /// Multiplier on `adaptive_batch_min` per doubling of available memory.
+    #[serde(default = "default_adaptive_batch_factor")]
+    pub adaptive_batch_factor: usize,
 }
 
 impl Default for IndexConfig {
@@ -137,6 +147,9 @@ impl Default for IndexConfig {
             model: None,
             enrich: false,
             max_file_size_mb: default_max_file_size_mb(),
+            batching_size: None,
+            adaptive_batch_min: default_adaptive_batch_min(),
+            adaptive_batch_factor: default_adaptive_batch_factor(),
         }
     }
 }
@@ -144,6 +157,14 @@ impl Default for IndexConfig {
 fn default_max_file_size_mb() -> u64 {
     // Matches dgrep::chunker::DEFAULT_MAX_FILE_SIZE (2 MB).
     (dgrep::chunker::DEFAULT_MAX_FILE_SIZE / (1024 * 1024)) as u64
+}
+
+fn default_adaptive_batch_min() -> usize {
+    64
+}
+
+fn default_adaptive_batch_factor() -> usize {
+    2
 }
 
 /// `[search]`: retrieval tuning, stable per project.
@@ -434,8 +455,24 @@ impl FilaConfig {
     /// Validates configuration values.
     pub fn validate(&self) -> Result<()> {
         self.scanner.validate()?;
+        validate_index(&self.index)?;
         Ok(())
     }
+}
+
+/// `[index]` batch knobs must be positive when present; zero would either be
+/// meaningless (fixed size) or silently clamped (adaptive knobs).
+fn validate_index(index: &IndexConfig) -> Result<()> {
+    if let Some(0) = index.batching_size {
+        anyhow::bail!("index.batching_size must be >= 1 when set");
+    }
+    if index.adaptive_batch_min == 0 {
+        anyhow::bail!("index.adaptive_batch_min must be >= 1");
+    }
+    if index.adaptive_batch_factor == 0 {
+        anyhow::bail!("index.adaptive_batch_factor must be >= 1");
+    }
+    Ok(())
 }
 
 #[cfg(test)]
@@ -460,6 +497,9 @@ extensions = ["tmp"]
 model = "all-MiniLM-L6-v2"
 enrich = true
 max_file_size_mb = 5
+batching_size = 128
+adaptive_batch_min = 32
+adaptive_batch_factor = 4
 
 [search]
 max_results = 100
@@ -479,6 +519,9 @@ vector_only = true
         assert_eq!(cfg.index.model.as_deref(), Some("all-MiniLM-L6-v2"));
         assert!(cfg.index.enrich);
         assert_eq!(cfg.index.max_file_size_mb, 5);
+        assert_eq!(cfg.index.batching_size, Some(128));
+        assert_eq!(cfg.index.adaptive_batch_min, 32);
+        assert_eq!(cfg.index.adaptive_batch_factor, 4);
         assert_eq!(cfg.search.max_results, 100);
         assert!(cfg.search.rerank);
         assert_eq!(cfg.search.rerank_top, 25);
@@ -519,6 +562,33 @@ vector_only = true
             cfg.index.max_file_size_mb,
             default_max_file_size_mb(),
             "absent key must fall back to the dgrep default"
+        );
+    }
+
+    #[test]
+    fn index_batch_knobs_default_and_validate() {
+        let cfg: FilaConfig = toml::from_str("[index]\n").unwrap();
+        assert_eq!(cfg.index.batching_size, None);
+        assert_eq!(cfg.index.adaptive_batch_min, 64);
+        assert_eq!(cfg.index.adaptive_batch_factor, 2);
+
+        let mut cfg = FilaConfig::default();
+        cfg.index.batching_size = Some(0);
+        assert!(
+            cfg.validate().is_err(),
+            "batching_size = 0 must be rejected"
+        );
+        cfg.index.batching_size = None;
+        cfg.index.adaptive_batch_min = 0;
+        assert!(
+            cfg.validate().is_err(),
+            "adaptive_batch_min = 0 must be rejected"
+        );
+        cfg.index.adaptive_batch_min = 1;
+        cfg.index.adaptive_batch_factor = 0;
+        assert!(
+            cfg.validate().is_err(),
+            "adaptive_batch_factor = 0 must be rejected"
         );
     }
 

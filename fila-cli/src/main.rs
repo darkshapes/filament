@@ -195,6 +195,7 @@ async fn run_index_init(args: IndexInitArgs, paths: &Paths) -> Result<()> {
         model: effective.model,
         enrich: effective.enrich,
         max_file_size: resolution::max_file_size_bytes(effective.max_file_size_mb),
+        batch: effective.batch,
     };
 
     let products = dgrep::index(&req, paths).await?;
@@ -222,16 +223,15 @@ fn existing_index(repo: &Path, global: bool, paths: &Paths) -> Result<bool> {
 }
 
 /// Wipe the target store after a y/N confirmation, then clean the global
-/// registry mapping. The prompt only appears on a TTY; non-interactive runs
-/// (piped stdin or non-TTY stdout) hard-error instead of blocking or polluting
-/// a machine-readable stdout.
+/// registry mapping. The prompt requires a TTY (stdin and stdout); non-interactive
+/// runs hard-error instead of blocking or polluting a machine-readable stdout.
 fn wipe_existing_index(repo: &Path, global: bool, paths: &Paths) -> Result<()> {
     use std::io::{self, IsTerminal, Write};
     let db_path = target_db_path(repo, global, paths)?;
     if !db_path.exists() {
         return Ok(());
     }
-    if io::stdin().is_terminal() && io::stdout().is_terminal() {
+    if io::stdin().is_terminal() {
         print!(
             "Wipe the index at '{}' and re-index from scratch? (y/N): ",
             db_path.display()
@@ -239,7 +239,7 @@ fn wipe_existing_index(repo: &Path, global: bool, paths: &Paths) -> Result<()> {
         io::stdout().flush()?;
         let mut input = String::new();
         io::stdin().read_line(&mut input)?;
-        if !input.trim().eq_ignore_ascii_case("y") {
+        if !matches!(input.trim().to_ascii_lowercase().as_str(), "y" | "yes") {
             anyhow::bail!("wipe cancelled; the existing index was left untouched");
         }
     } else {

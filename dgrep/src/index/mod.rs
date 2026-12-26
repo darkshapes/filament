@@ -6,7 +6,7 @@ use std::time::Instant;
 use crate::chunker::SemanticChunker;
 use crate::database::DatabaseManager;
 use crate::embed::progress;
-use crate::embed::{EmbeddingService, ModelType};
+use crate::embed::{BatchTuning, EmbeddingService, ModelType};
 use crate::file::FileWalker;
 use crate::fts::FtsStore;
 use crate::paths::Paths;
@@ -520,7 +520,8 @@ pub async fn index(
     let start = Instant::now();
     info_print!("⧖ Initializing embedding model...");
 
-    let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
+    let mut embedding_service =
+        EmbeddingService::with_model_and_paths(model_type, paths, &BatchTuning::default())?;
     info_print!(
         "Model loaded: {} ({} dims)",
         embedding_service.model_name(),

@@ -575,6 +575,21 @@ pub fn config_show_json_value(
                     "max_file_size_mb",
                     key(Value::from(config.index.max_file_size_mb), source(file)),
                 ),
+                (
+                    "batching_size",
+                    key(Value::from(config.index.batching_size), source(file)),
+                ),
+                (
+                    "adaptive_batch_min",
+                    key(Value::from(config.index.adaptive_batch_min), source(file)),
+                ),
+                (
+                    "adaptive_batch_factor",
+                    key(
+                        Value::from(config.index.adaptive_batch_factor),
+                        source(file),
+                    ),
+                ),
             ]),
         ),
         (
@@ -718,6 +733,22 @@ pub fn config_show_text(
             (
                 "max_file_size_mb",
                 config.index.max_file_size_mb.to_string(),
+            ),
+            (
+                "batching_size",
+                config
+                    .index
+                    .batching_size
+                    .map(|n| n.to_string())
+                    .unwrap_or_else(|| "<adaptive>".into()),
+            ),
+            (
+                "adaptive_batch_min",
+                config.index.adaptive_batch_min.to_string(),
+            ),
+            (
+                "adaptive_batch_factor",
+                config.index.adaptive_batch_factor.to_string(),
             ),
         ],
         source,

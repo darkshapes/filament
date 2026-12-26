@@ -147,7 +147,9 @@ impl CachedBatchEmbedder {
         }
         let cached_count = embedded_chunks.len();
         let to_embed_count = chunks_to_embed.len();
-        progress::finish(format!("checked cache: {cached_count} cached, {to_embed_count} to embed"));
+        progress::finish(format!(
+            "checked cache: {cached_count} cached, {to_embed_count} to embed"
+        ));
         progress::stop();
 
         if !chunks_to_embed.is_empty() {

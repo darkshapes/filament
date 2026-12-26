@@ -7,6 +7,8 @@ use std::str::FromStr;
 use crate::embed::providers;
 use crate::paths::Paths;
 
+use super::batching::{self, BatchPlan, BatchTuning};
+
 /// Available embedding models
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum ModelType {
@@ -277,6 +279,7 @@ impl FromStr for ModelType {
 pub struct FastEmbedder {
     model: TextEmbedding,
     model_type: ModelType,
+    batch_plan: BatchPlan,
 }
 
 impl FastEmbedder {
@@ -287,12 +290,16 @@ impl FastEmbedder {
 
     /// Create a new embedder with specified model
     pub fn with_model(model_type: ModelType) -> Result<Self> {
-        Self::with_model_and_paths(model_type, &Paths::from_env())
+        Self::with_model_and_paths(model_type, &Paths::from_env(), &BatchTuning::default())
     }
 
     /// Create a new embedder with specified model, resolving the model cache
-    /// from the given [`Paths`].
-    pub fn with_model_and_paths(model_type: ModelType, paths: &Paths) -> Result<Self> {
+    /// from the given `Paths`.
+    pub fn with_model_and_paths(
+        model_type: ModelType,
+        paths: &Paths,
+        tuning: &BatchTuning,
+    ) -> Result<Self> {
         info_print!("⧖ Loading embedding model: {}", model_type.name());
         info_print!("   Dimensions: {}", model_type.dimensions());
 
@@ -326,27 +333,34 @@ impl FastEmbedder {
 
         info_print!("Model loaded successfully!");
 
-        Ok(Self { model, model_type })
+        // The `///` line is picked up by docs-gen as the env-var purpose
+        // (nearest preceding doc line); rustdoc ignores it inside the block.
+        let env_size = {
+            /// Batch size: `DGREP_BATCH_SIZE` env > `fila.toml` `[index]` `batching_size` > RAM-adaptive equation.
+            #[allow(unused_doc_comments)]
+            std::env::var("DGREP_BATCH_SIZE").ok()
+        };
+        let batch_plan = batching::resolve_batch_plan(
+            tuning,
+            model_type.dimensions(),
+            env_size.as_deref(),
+            batching::available_memory_mb(),
+        );
+        info_print!("   Batch size: {} ({})", batch_plan.size, batch_plan.source);
+
+        Ok(Self {
+            model,
+            model_type,
+            batch_plan,
+        })
     }
 
-    /// Embed a batch of texts (processes in mini-batches to avoid OOM)
-    /// Uses adaptive batch size based on model dimensions
-    /// Can be overridden with DGREP_BATCH_SIZE environment variable
+    /// Embed a batch of texts, processed in mini-batches of the resolved size.
+    /// Batch size precedence: `DGREP_BATCH_SIZE` env (fixed size; invalid or
+    /// zero values warn and fall through) > `fila.toml` `[index] batching_size` >
+    /// RAM-adaptive equation (model dimensions and available memory).
     pub fn embed_batch(&mut self, texts: Vec<String>) -> Result<Vec<Vec<f32>>> {
-        // Check for env var override (tune with DGREP_BATCH_SIZE=N)
-        let batch_size = if let Ok(env_size) = std::env::var("DGREP_BATCH_SIZE") {
-            env_size.parse().unwrap_or(256)
-        } else {
-            // Adaptive batch size: smaller batches for larger models to avoid OOM
-            // Benchmarked on 12-core/24-thread CPU - batch size has minimal impact
-            // when CPU is saturated, but larger batches slightly more efficient
-            match self.model_type.dimensions() {
-                d if d <= 384 => 256, // Small models: larger batches OK
-                d if d <= 768 => 128, // Medium models
-                _ => 64,              // Large models: smaller to avoid OOM
-            }
-        };
-        self.embed_batch_chunked(texts, batch_size)
+        self.embed_batch_chunked(texts, self.batch_plan.size)
     }
 
     /// Embed a batch of texts with configurable mini-batch size

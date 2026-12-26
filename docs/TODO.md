@@ -25,7 +25,7 @@ description: Kanban issue and todo list
 - ~: Apply "Keep the project license information in the header of `fila-...` Rust files" `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
 
 - ~: integrate library crate readmes (dgrep, grahm, fila-cli, fila-hash, fila-syntax) and filament/SKILL.md into the fragment pipeline: crate READMEs carry stale upstream clone URLs and a self-contradictory dgrep description; decide per crate whether prose belongs in `docs-gen/ref/` fragments or stays hand-written, and compose via `docs-gen/index.toml` markers
-
+- ~: Apply "Keep the project license information in the header of `fila-...` Rust files" `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
 - ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap. Observable embedding difference.
 - +: cache tree-sitter parser
 - +: integrate 'calling' feature into library
@@ -51,17 +51,18 @@ description: Kanban issue and todo list
 
 ## Completed
 
-- ~~- +: Progress bar issues: one bar per phase (cache-check bar, then embedding bar sized to embed count), absolute `set_position` replaces `inc`, summary prints only after bar stop, `start()` clears any leftover bar~~
-- ~~- +: adjust generated docs headers and markers: `fragment` to `snippet`, > CAUTION header replacement for hand-written and gen comment warnings~~
-- ~~- +: deduplicate documentation: machine-derived facts (clap flags, env vars, schema versions) generated from source via `gen-docs --facts`; prose fragments in `docs-gen/ref/*.md` composed into README/SKILL/PIPES/USAGE/CONFIG/SCHEMA/FILA-TOML via `just docs`; `verify-docs` (in `ci`) fails on drift. SETUP.md absorbed into `ref:install`; SKILL.md `model_cache` advice removed~~
-- ~~- +: add EmbeddingGemma300M via fastembed support /// Quantized (4-bit) onnx-community/embeddinggemma-300m-ONNX~~
-- ~~- +: surface schema versions in relevant locations, then consolidate schemas/contract to config.rs module(s), special document file(s)~~
+- ~~Fix batch sizing — outer batch 32 (embed/batch.rs:97) < inner ORT batch 256 (embedder.rs:341), so ONNX Runtime never sees more than 32 texts. Raise or remove the outer cap. — outer cap removed; `FastEmbedder` owns ORT batch size via `embed/batching.rs`: `DGREP_BATCH_SIZE` env > `fila.toml [index] batching_size` > RAM-adaptive equation (dims-aware, `adaptive_batch_min=64`, `adaptive_batch_factor=2`); CONFIG.md/FILA-TOML.md updated~~
+- ~~Progress bar issues : ░ never goes away in the first bar, and never shows for the second bar. note the batch HH:MM:SS - this time ealpses with no bar changes.~~
+- ~~adjust generated docs headers and markers: `fragment` to `snippet`, > CAUTION header replacement for hand-written and gen comment warnings~~
+- ~~deduplicate documentation: machine-derived facts (clap flags, env vars, schema versions) generated from source via `gen-docs --facts`; prose fragments in `docs-gen/ref/*.md` composed into README/SKILL/PIPES/USAGE/CONFIG/SCHEMA/FILA-TOML via `just docs`; `verify-docs` (in `ci`) fails on drift. SETUP.md absorbed into `ref:install`; SKILL.md `model_cache` advice removed~~
+- ~~add EmbeddingGemma300M via fastembed support /// Quantized (4-bit) onnx-community/embeddinggemma-300m-ONNX~~
+- ~~surface schema versions in relevant locations, then consolidate schemas/contract to config.rs module(s), special document file(s)~~
 - ~~fila CLI: restructure `fila index`(and`fila model`) into subcommand groups mirroring `fila config`—`init --force`(confirm wipe+reindex),`show` (stats); bare command shows -help. Explicitly notate the CLI schema~~
 - ~~align dgrep println to info_print and --quiet: `dgrep::index::index` (~120) and `daemon/mod.rs` (~12) println! output is ungated by the quiet contract; gate before any fila-cli wiring of those entry points~~
-  ~~- do not silently erase databases~~
-  ~~- dgrep embedding: Local ONNX has no retry in either; B .unwrap()s mutex poison~~
-  ~~- dgrep embedding: Local models have no truncation in either codebase. max_input_bytes (default 24000) applies to the remote path only~~
-  ~~- `sync` never writes `db_metadata` (`dgrep/src/sync/mod.rs`), so sync-built stores carry no model record and `sync`'s "model changed → wipe and re-index" check silently no-ops on them; switching models would reuse incompatible embeddings~~
+- ~~do not silently erase databases~~
+- ~~dgrep embedding: Local ONNX has no retry in either; B .unwrap()s mutex poison~~
+- ~~dgrep embedding: Local models have no truncation in either codebase. max_input_bytes (default 24000) applies to the remote path only~~
+- ~~`sync` never writes `db_metadata` (`dgrep/src/sync/mod.rs`), so sync-built stores carry no model record and `sync`'s "model changed → wipe and re-index" check silently no-ops on them; switching models would reuse incompatible embeddings~~
 - ~~dgrep: remove the unwired `tensorrt` feature from `dgrep/Cargo.toml` (no EP registration path exists; see `.plans/execution-providers.md`)~~
 - ~~ChunkDeduplicator has zero non-test callers in either repo. Real dedup in practice is the embedding cache keyed on the same chunk.hash.~~
 - ~~fila-syntax's ParseOptions::with_max_file_size exists and is unused. No file-size guard in either codebase, despite fila-syntax::ParseOptions::with_max_file_size being implemented and unused~~
@@ -90,10 +91,10 @@ description: Kanban issue and todo list
 
 ## Skipped
 
-~~- wire the dgrep `watch` daemon (`daemon::`, `watch::`) into `fila` subcommands; decide feature pass-through vs default~~ piping and lazy index++
-~~ - an idle-shutdown policy (e.g. auto shutdown after 15 min?) ~~ server removed
-~~ - collapse the `watch` feature (daemon) and scan options into a command?~~ lazy index++
-~~- collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search~~ solved by piping commands
+- ~~wire the dgrep `watch` daemon (`daemon::`, `watch::`) into `fila` subcommands; decide feature pass-through vs default~~piping and lazy index++
+- ~~an idle-shutdown policy (e.g. auto shutdown after 15 min?) ~~ server removed
+- ~~collapse the `watch` feature (daemon) and scan options into a command?~~ lazy index++
+- ~~collapse --expand into fila search, use --narrow to reduce hit count for lateral step after semantic search~~ solved by piping commands
 
 ## Open Questions
 

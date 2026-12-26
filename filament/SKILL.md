@@ -7,10 +7,6 @@ description: Use the `fila` command to search, index, and trace a codebase
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
-> [!CAUTION]
-> Document includes source-code generated content. Edit snippets in
-> `docs-gen/ref/`. Regenerate with `just docs`.
-
 # When To Use
 
 - `filament` or `fila` are mentioned
@@ -115,6 +111,16 @@ Command output can feed the next's input. Every JSON-emitting command takes
 diagnostics and timing breakdowns.
 
 <!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
+## Advanced Chaining
+
+- `search` output can feed `trace --attached`
+- a `report` candidate document narrows `search` with `-n`
+
+automated runs can generate compact documents with no diagnostics
+
+- `-f json -q` or `-j` for metadata-only hits
+- `-b N` to bound document size
+
 An example chain to narrow retrieval to graph-relevant files, then report blast radius:
 
 ```sh
