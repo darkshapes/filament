@@ -10,11 +10,6 @@ description: fila.toml config file description and schema definition
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
- <!-- CAUTION
-> Document includes source-code generated content. Edit snippets in
-> `docs-gen/ref/`. Regenerate with `just docs`.
--->
-
 # `fila.toml`
 
 Keeping the `filament` configuration consistent is important. Switching `model` or `enrich` options after indexing will impede performance. `fila.toml` is the filament project-wide configuration file that allows for settings to persist. It takes precedence over the default settings, but can be overridden by environment variables **\***

@@ -88,7 +88,8 @@ fn render_content(
 }
 
 /// Ensure `blurb` appears exactly once right after frontmatter (or at line 1),
-/// followed by a blank line. Idempotent: an existing blurb stays in place.
+/// followed by a blank line. Idempotent: every leading copy (compared
+/// whitespace-tolerantly) is stripped before the canonical copy is inserted.
 fn insert_blurb(text: &str, blurb: &str) -> String {
     let lines: Vec<&str> = text.split('\n').collect();
     // Insertion point: past the frontmatter block, else line 1.
@@ -101,13 +102,15 @@ fn insert_blurb(text: &str, blurb: &str) -> String {
     let at = at.min(lines.len());
     let head = &lines[..at];
     let mut tail = &lines[at..];
-    // Snippet bodies may start with blank lines; the blurb sits at the top.
+    // Strip every leading copy of the blurb, then drop blank separator lines.
     let bl: Vec<&str> = blurb.split('\n').skip_while(|l| l.is_empty()).collect();
-    if tail.len() >= bl.len() && tail[..bl.len()] == bl[..] {
-        tail = &tail[bl.len()..];
-        if tail.first().copied() == Some("") {
-            tail = &tail[1..];
+    loop {
+        if tail.len() < bl.len() || !tail[..bl.len()].iter().zip(&bl).all(|(a, b)| a.trim() == b.trim())
+        {
+            break;
         }
+        tail = &tail[bl.len()..];
+        tail = skip_blanks(tail);
     }
     let mut out = head.to_vec();
     out.extend(bl);
@@ -116,6 +119,15 @@ fn insert_blurb(text: &str, blurb: &str) -> String {
     }
     out.extend_from_slice(tail);
     format!("{}\n", out.join("\n").trim_matches('\n'))
+}
+
+/// Skip leading blank lines.
+fn skip_blanks<'a>(lines: &'a [&'a str]) -> &'a [&'a str] {
+    let mut i = 0;
+    while i < lines.len() && lines[i].is_empty() {
+        i += 1;
+    }
+    &lines[i..]
 }
 
 /// Full regeneration from snippets with provenance markers.

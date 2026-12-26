@@ -236,7 +236,7 @@ async fn trace_from_results_seeds_and_traverses() {
         "expected dependents of process_batch, got {}",
         seed.total_impacted
     );
-    assert!(!products.impacted.is_empty());
+    assert!(!products.required_by.is_empty());
 }
 
 #[tokio::test]
@@ -267,7 +267,7 @@ async fn trace_without_seeds_is_empty_not_an_error() {
         .await
         .unwrap();
     assert!(products.seeds.is_empty());
-    assert!(products.impacted.is_empty());
+    assert!(products.required_by.is_empty());
 }
 
 #[tokio::test]
@@ -391,6 +391,6 @@ async fn trace_products_serialize() {
     let value = serde_json::to_value(&products).unwrap();
     assert_eq!(value["query"], "batch");
     assert_eq!(value["seeds"][0]["name"], "process_batch");
-    assert!(value["impacted"].is_array());
-    assert!(value["dependencies"].is_array());
+    assert!(value["required_by"].is_array());
+    assert!(value["depends_on"].is_array());
 }

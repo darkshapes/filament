@@ -10,11 +10,6 @@ description: Command line help instructions
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
- <!-- CAUTION
-> Document includes source-code generated content. Edit snippets in
-> `docs-gen/ref/`. Regenerate with `just docs`.
--->
-
 # Usage
 
 ## Command Tree
@@ -51,7 +46,7 @@ An example chain to narrow retrieval to graph-relevant files, then report blast 
 fila report -o .fila -f json
 fila search "auth middleware" -n .fila/ARCHITECTURE.json -m 10 -f json -q \
   | fila trace --attached -d 2 -f json -q \
-  | jq -c '{impacted: [.impacted[].name]}'
+  | jq -c '{required_by: [.required_by[].name]}'
 ```
 
 Shorter variants:
@@ -75,12 +70,12 @@ fila search "auth middleware" -f json -q | jq -r '.results[].path'
 fila search "auth" -j -f json -q \
   | jq -r '.results[] | "\(.path):\(.start_line)-\(.end_line)"'
 
-# names of everything the seeds impact
-fila trace --attached -f json -q | jq -r '.impacted[].name'
+# names of everything that requires the seeds
+fila trace --attached -f json -q | jq -r '.required_by[].name'
 
-# impacted nodes grouped by file
+# nodes that require the seeds, grouped by file
 fila trace --attached -f json -q \
-  | jq -r '.impacted | group_by(.path)[] | "\(.[0].path): \(length)"'
+  | jq -r '.required_by | group_by(.path)[] | "\(.[0].path): \(length)"'
 
 # candidate allowlist from hotspots, piped straight into search
 fila report -o .fila -f json -q

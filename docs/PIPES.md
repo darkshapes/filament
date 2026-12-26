@@ -10,11 +10,6 @@ description: Piping filament commands together with chains, JSON shapes, agent c
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
- <!-- CAUTION
-> Document includes source-code generated content. Edit snippets in
-> `docs-gen/ref/`. Regenerate with `just docs`.
--->
-
 # Piping `fila` Commands
 
 `fila` commands chain: one stage's JSON output feeds the next stage's input, so an
@@ -41,7 +36,7 @@ An example chain to narrow retrieval to graph-relevant files, then report blast 
 fila report -o .fila -f json
 fila search "auth middleware" -n .fila/ARCHITECTURE.json -m 10 -f json -q \
   | fila trace --attached -d 2 -f json -q \
-  | jq -c '{impacted: [.impacted[].name]}'
+  | jq -c '{required_by: [.required_by[].name]}'
 ```
 
 Shorter variants:
@@ -65,12 +60,12 @@ fila search "auth middleware" -f json -q | jq -r '.results[].path'
 fila search "auth" -j -f json -q \
   | jq -r '.results[] | "\(.path):\(.start_line)-\(.end_line)"'
 
-# names of everything the seeds impact
-fila trace --attached -f json -q | jq -r '.impacted[].name'
+# names of everything that requires the seeds
+fila trace --attached -f json -q | jq -r '.required_by[].name'
 
-# impacted nodes grouped by file
+# nodes that require the seeds, grouped by file
 fila trace --attached -f json -q \
-  | jq -r '.impacted | group_by(.path)[] | "\(.[0].path): \(length)"'
+  | jq -r '.required_by | group_by(.path)[] | "\(.[0].path): \(length)"'
 
 # candidate allowlist from hotspots, piped straight into search
 fila report -o .fila -f json -q
@@ -88,11 +83,11 @@ build.
 
 ### `search -f json`
 
-Consumed by `trace --attached` and by `jq`. Schema version `1` (integer).
+Consumed by `trace --attached` and by `jq`. Schema version `2` (integer).
 
 | Key                  | Type   | Meaning                                                        |
 | -------------------- | ------ | -------------------------------------------------------------- |
-| `schema_version`     | int    | Always `1`                                                      |
+| `schema_version`     | int    | Always `2`                                                      |
 | `query`              | string | The query that produced the results                             |
 | `results`            | array  | Hits, sorted by score descending                                |
 | `timing`             | object | Present only with `--scores`; otherwise `null`                  |
@@ -122,14 +117,14 @@ sits under it. Build these with `jq` from any source.
 
 ### `trace -f json`
 
-Terminal stage; no consumer requires it. Schema version `1` (integer).
+Terminal stage; no consumer requires it. Schema version `2` (integer).
 
 | Key          | Type  | Meaning                                            |
 | ------------ | ----- | -------------------------------------------------- |
 | `query`      | string | The seed query                                     |
 | `seeds`      | array | Seeds resolved to graph nodes, with `total_impacted` |
-| `impacted`   | array | Dependents (blast radius), union across all seeds  |
-| `dependencies` | array | Nodes reachable via dependency edges             |
+| `required_by` | array | Dependents (blast radius), union across all seeds  |
+| `depends_on` | array | Nodes reachable via dependency edges             |
 
 Each node: `node_id`, `name`, `kind`, `path`, `depth` (edges from the nearest seed).
 

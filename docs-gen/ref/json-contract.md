@@ -6,11 +6,11 @@ build.
 
 ### `search -f json`
 
-Consumed by `trace --attached` and by `jq`. Schema version `1` (integer).
+Consumed by `trace --attached` and by `jq`. Schema version `2` (integer).
 
 | Key                  | Type   | Meaning                                                        |
 | -------------------- | ------ | -------------------------------------------------------------- |
-| `schema_version`     | int    | Always `1`                                                      |
+| `schema_version`     | int    | Always `2`                                                      |
 | `query`              | string | The query that produced the results                             |
 | `results`            | array  | Hits, sorted by score descending                                |
 | `timing`             | object | Present only with `--scores`; otherwise `null`                  |
@@ -40,14 +40,14 @@ sits under it. Build these with `jq` from any source.
 
 ### `trace -f json`
 
-Terminal stage; no consumer requires it. Schema version `1` (integer).
+Terminal stage; no consumer requires it. Schema version `2` (integer).
 
 | Key          | Type  | Meaning                                            |
 | ------------ | ----- | -------------------------------------------------- |
 | `query`      | string | The seed query                                     |
 | `seeds`      | array | Seeds resolved to graph nodes, with `total_impacted` |
-| `impacted`   | array | Dependents (blast radius), union across all seeds  |
-| `dependencies` | array | Nodes reachable via dependency edges             |
+| `required_by` | array | Dependents (blast radius), union across all seeds  |
+| `depends_on` | array | Nodes reachable via dependency edges             |
 
 Each node: `node_id`, `name`, `kind`, `path`, `depth` (edges from the nearest seed).
 

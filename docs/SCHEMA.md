@@ -10,11 +10,6 @@ description: Consolidated schema versions and contracts across all filament arti
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
- <!-- CAUTION
-> Document includes source-code generated content. Edit snippets in
-> `docs-gen/ref/`. Regenerate with `just docs`.
--->
-
 # Schema
 
 ## Versions and Contracts
@@ -46,7 +41,7 @@ Version checks are performed on read by the consuming process.
 | Constant | Value | Description |
 | -------- | ----- | ----------- |
 | `CONFIG_SCHEMA_VERSION` | `"3.0"` | `fila.toml` schema version written by `FilaConfig::default`. |
-| `DOCUMENT_SCHEMA_VERSION` | `1` | Schema version of every `fila --format json` document (u32). Bump on any key-set change; `fila-cli/tests/contract.rs` is the enforcement. |
+| `DOCUMENT_SCHEMA_VERSION` | `2` | Schema version of every `fila --format json` document (u32). Bump on any key-set change; `fila-cli/tests/contract.rs` is the enforcement. 2: `trace` renamed `impacted`/`dependencies` to `required_by`/`depends_on`. |
 | `VECTOR_STORE_SCHEMA_VERSION` | `2` | On-disk vector store schema version. Bumped to 2 when content hashing moved from raw SHA-256 to `fila-hash` domain-separated BLAKE3; stores with a lower version carry incompatible digests and must be re-indexed. |
 | `ARCHITECTURE_SCHEMA_VERSION` | `"3.0"` | `ARCHITECTURE.json` document schema version. |
 | `REPOSITORY_REPORT_SCHEMA_VERSION` | `"1.0"` | `RepositoryReport` document schema version. |

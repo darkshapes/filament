@@ -10,11 +10,6 @@ description: Persistent configuration details for `filament`
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
- <!-- CAUTION
-> Document includes source-code generated content. Edit snippets in
-> `docs-gen/ref/`. Regenerate with `just docs`.
--->
-
 # Filament Configuration
 
 Keeping the `filament` configuration consistent is important. Switching the `model` or `enrich` options after indexing can corrupt the index.

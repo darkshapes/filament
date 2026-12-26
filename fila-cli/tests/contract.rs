@@ -19,7 +19,7 @@ use fila_cli::unify::{
 };
 
 /// The pinned schema version; documents disagreeing with this fail every test below.
-const SCHEMA_VERSION: u64 = 1;
+const SCHEMA_VERSION: u64 = fila_hash::schema::DOCUMENT_SCHEMA_VERSION as u64;
 
 // ---------------------------------------------------------------------------
 // Key-set assertions: exact top-level and per-object keys, fail on missing and unknown
@@ -207,8 +207,8 @@ fn trace_products() -> TraceProducts {
             direct_dependents: vec![node.clone()],
             total_impacted: 1,
         }],
-        impacted: vec![node.clone()],
-        dependencies: vec![node],
+        required_by: vec![node.clone()],
+        depends_on: vec![node],
     }
 }
 
@@ -544,7 +544,7 @@ fn report_summary_omits_absent_architecture() {
 fn trace_document_pins_key_sets() {
     let _iso = hermetic::isolate();
     let doc = render::trace_json_value(&trace_products()).unwrap();
-    assert_doc_keys(&doc, &["query", "seeds", "impacted", "dependencies"]);
+    assert_doc_keys(&doc, &["query", "seeds", "required_by", "depends_on"]);
 
     assert_keys(
         &doc["seeds"][0],
@@ -560,8 +560,8 @@ fn trace_document_pins_key_sets() {
     );
     let node_keys = &["node_id", "name", "kind", "path", "depth"];
     assert_keys(&doc["seeds"][0]["direct_dependents"][0], node_keys);
-    assert_keys(&doc["impacted"][0], node_keys);
-    assert_keys(&doc["dependencies"][0], node_keys);
+    assert_keys(&doc["required_by"][0], node_keys);
+    assert_keys(&doc["depends_on"][0], node_keys);
 }
 
 // ---------------------------------------------------------------------------

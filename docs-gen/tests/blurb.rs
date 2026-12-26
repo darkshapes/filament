@@ -138,3 +138,63 @@ fn old_header_banner_not_emitted() {
     assert!(!text.contains("not this file"), "text: {text}");
     assert!(text.starts_with("> [!CAUTION]"), "text: {text}");
 }
+
+/// Marker region so `generate` composition has somewhere to splice.
+const MARKED: &str = "x\n\
+    <!-- BEGIN GENERATED: project-name -->\nstale\n\
+    <!-- END GENERATED: project-name -->\n";
+
+/// Blurb shaped like the real `docs-gen/ref/caution.md`: leading-space lines.
+fn real_shape_blurb(tmp: &tempfile::TempDir) {
+    snippet(
+        tmp,
+        "caution",
+        " <!-- CAUTION\n> Generated content. Regenerate with `just docs`.\n-->",
+    );
+}
+
+#[test]
+fn drifted_duplicates_collapse_to_one() {
+    let tmp = setup();
+    real_shape_blurb(&tmp);
+    snippet(&tmp, "install", "Install steps.");
+    let target = "docs/USAGE.md";
+    // Three copies: one exact, one re-indented, one with a trailing blank line.
+    write(
+        tmp.path(),
+        target,
+        &format!("---\ntitle: Usage\n---\n <!-- CAUTION\n> Generated content. Regenerate with `just docs`.\n-->\n\n\
+         <!-- CAUTION\n> Generated content. Regenerate with `just docs`.\n-->\n\n\
+         <!-- CAUTION\n> Generated content. Regenerate with `just docs`.\n-->\n\n# Usage\n\n{MARKED}"),
+    );
+    index(
+        &tmp,
+        &format!("[outputs.u]\npath = \"{target}\"\ngenerate = [\"project-name\"]\n"),
+    );
+    let text = rendered(&tmp)[target].clone();
+    assert_eq!(text.matches("<!-- CAUTION").count(), 1, "text: {text}");
+    assert!(text.contains("# Usage"), "text: {text}");
+}
+
+#[test]
+fn reindented_copy_not_duplicated() {
+    let tmp = setup();
+    real_shape_blurb(&tmp);
+    snippet(&tmp, "install", "Install steps.");
+    let target = "docs/USAGE.md";
+    // On-disk copy differs only in leading whitespace on the first line.
+    write(
+        tmp.path(),
+        target,
+        &format!("---\ntitle: Usage\n---\n  <!-- CAUTION\n> Generated content. Regenerate with `just docs`.\n-->\n\n# Usage\n\n{MARKED}"),
+    );
+    index(
+        &tmp,
+        &format!("[outputs.u]\npath = \"{target}\"\ngenerate = [\"project-name\"]\n"),
+    );
+    let first = rendered(&tmp)[target].clone();
+    assert_eq!(first.matches("<!-- CAUTION").count(), 1, "text: {first}");
+    write(tmp.path(), target, &first);
+    let second = rendered(&tmp)[target].clone();
+    assert_eq!(first, second);
+}
