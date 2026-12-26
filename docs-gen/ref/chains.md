@@ -1,5 +1,15 @@
 # ref:chains
 
+## Advanced Chaining
+
+- `search` output can feed `trace --attached`
+- a `report` candidate document narrows `search` with `-n`
+
+automated runs can generate compact documents with no diagnostics
+
+- `-f json -q` or `-j` for metadata-only hits
+- `-b N` to bound document size
+
 An example chain to narrow retrieval to graph-relevant files, then report blast radius:
 
 ```sh

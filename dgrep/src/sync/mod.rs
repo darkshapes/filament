@@ -10,7 +10,7 @@ use std::path::Path;
 use anyhow::Result;
 
 use crate::chunker::SemanticChunker;
-use crate::embed::{EmbeddingService, ModelType};
+use crate::embed::{BatchTuning, EmbeddingService, ModelType};
 use crate::file::FileWalker;
 use crate::paths::Paths;
 use crate::vectordb::VectorStore;
@@ -44,7 +44,8 @@ pub fn sync(
     let project_root = db_path.parent().unwrap_or(Path::new("."));
     let (files, _) = FileWalker::new(project_root.to_path_buf()).walk()?;
 
-    let mut embedding_service = EmbeddingService::with_model_and_paths(model_type, paths)?;
+    let mut embedding_service =
+        EmbeddingService::with_model_and_paths(model_type, paths, &BatchTuning::default())?;
     let mut chunker = SemanticChunker::new(100, 2000, 10).with_max_file_size(max_file_size);
     let mut store = VectorStore::new(db_path, model_type.dimensions())?;
 
@@ -137,7 +138,7 @@ mod tests {
         );
         let model = ModelType::AllMiniLML6V2Q;
         // Model load failure => the model is not cached; skip (sync would fail too).
-        if FastEmbedder::with_model_and_paths(model, &paths).is_err() {
+        if FastEmbedder::with_model_and_paths(model, &paths, &BatchTuning::default()).is_err() {
             eprintln!("skipping: embedding model not available");
             return;
         }
@@ -217,7 +218,13 @@ mod tests {
             Paths::from_env().model_cache().to_path_buf(),
         );
         // Model load failure => the model is not cached; skip (sync would fail too).
-        if FastEmbedder::with_model_and_paths(ModelType::AllMiniLML6V2Q, &paths).is_err() {
+        if FastEmbedder::with_model_and_paths(
+            ModelType::AllMiniLML6V2Q,
+            &paths,
+            &BatchTuning::default(),
+        )
+        .is_err()
+        {
             eprintln!("skipping: embedding model not available");
             return;
         }

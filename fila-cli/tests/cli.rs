@@ -4,8 +4,8 @@
 //! These exercise the parsed CLI, not the library: bare groups must print help
 //! and exit 2, `model list` must be gone (hard break), and `index init` must
 //! refuse to touch an existing store without `--force`. The destructive
-//! wipe path (y/N prompt on a TTY) is not testable here — a spawned process
-//! has no controlling terminal — and is covered manually by `just verify-cli`.
+//! wipe path (y/N prompt on a TTY) is covered in `tests/interactive.rs` via a
+//! pseudo-terminal; only the non-TTY refusal is testable from a plain spawn.
 //!
 //! Index-building steps are ml-gated (ONNX runtime + model weights); the
 //! refuse/cancel logic is tested without building an index by planting a

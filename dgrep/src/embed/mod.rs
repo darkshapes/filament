@@ -1,10 +1,14 @@
 mod batch;
+mod batching;
 mod cache;
 mod embedder;
 pub mod progress;
 pub mod providers;
 
 pub use batch::{BatchEmbedder, EmbeddedChunk};
+pub use batching::{
+    adaptive_batch_size, available_memory_mb, BatchPlan, BatchSource, BatchTuning, BATCH_SIZE_ENV,
+};
 pub use cache::{CacheStats, CachedBatchEmbedder};
 pub use embedder::{FastEmbedder, ModelType, PREFIX_VERSION};
 
@@ -27,13 +31,17 @@ impl EmbeddingService {
 
     /// Create a new embedding service with specified model
     pub fn with_model(model_type: ModelType) -> Result<Self> {
-        Self::with_model_and_paths(model_type, &Paths::from_env())
+        Self::with_model_and_paths(model_type, &Paths::from_env(), &BatchTuning::default())
     }
 
     /// Create a new embedding service with specified model, resolving the
     /// model cache from the given [`Paths`].
-    pub fn with_model_and_paths(model_type: ModelType, paths: &Paths) -> Result<Self> {
-        let embedder = FastEmbedder::with_model_and_paths(model_type, paths)?;
+    pub fn with_model_and_paths(
+        model_type: ModelType,
+        paths: &Paths,
+        tuning: &BatchTuning,
+    ) -> Result<Self> {
+        let embedder = FastEmbedder::with_model_and_paths(model_type, paths, tuning)?;
         let arc_embedder = Arc::new(Mutex::new(embedder));
         let batch_embedder = BatchEmbedder::new(arc_embedder);
         let cached_embedder = CachedBatchEmbedder::new(batch_embedder);

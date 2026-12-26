@@ -14,6 +14,7 @@
 use anyhow::{anyhow, Result};
 
 use crate::dgrep::SearchRequest;
+use ::dgrep::embed::BatchTuning;
 use ::dgrep::embed::ModelType;
 
 use crate::config::{FilaConfig, IndexConfig};
@@ -27,6 +28,8 @@ pub struct EffectiveIndex {
     pub enrich: bool,
     /// Files larger than this many MB are skipped during index/sync.
     pub max_file_size_mb: u64,
+    /// Batch-size knobs for the embedding service (`DGREP_BATCH_SIZE` still wins).
+    pub batch: BatchTuning,
 }
 
 /// Convert a config `[index] max_file_size_mb` to the byte limit that
@@ -74,7 +77,17 @@ pub fn resolve_index(args_model: Option<&str>, config: &FilaConfig) -> Result<Ef
         model,
         enrich: config.index.enrich,
         max_file_size_mb: config.index.max_file_size_mb,
+        batch: batch_tuning(&config.index),
     })
+}
+
+/// `[index]` batch knobs into the dgrep `BatchTuning` the embedder consumes.
+pub fn batch_tuning(index: &IndexConfig) -> BatchTuning {
+    BatchTuning {
+        batching_size: index.batching_size,
+        adaptive_batch_min: index.adaptive_batch_min,
+        adaptive_batch_factor: index.adaptive_batch_factor,
+    }
 }
 
 /// Resolve search tuning from `[search]`; every field already carries its
@@ -183,6 +196,28 @@ mod tests {
         });
         let eff = resolve_index(None, &cfg).expect("defaults resolve");
         assert_eq!(eff.max_file_size_mb, 8);
+    }
+
+    #[test]
+    fn config_batch_knobs_flow_through() {
+        let eff = resolve_index(None, &FilaConfig::default()).expect("defaults resolve");
+        assert_eq!(eff.batch, dgrep::embed::BatchTuning::default());
+
+        let cfg = config_with_index(IndexConfig {
+            batching_size: Some(999),
+            adaptive_batch_min: 8,
+            adaptive_batch_factor: 3,
+            ..IndexConfig::default()
+        });
+        let eff = resolve_index(None, &cfg).expect("defaults resolve");
+        assert_eq!(
+            eff.batch,
+            dgrep::embed::BatchTuning {
+                batching_size: Some(999),
+                adaptive_batch_min: 8,
+                adaptive_batch_factor: 3,
+            }
+        );
     }
 
     #[test]

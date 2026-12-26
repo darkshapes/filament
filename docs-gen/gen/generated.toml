@@ -9,7 +9,7 @@ filament ultralight code analysis
 
 ### `fila search`
 
-Search an indexed codebase using natural language. Methodology: Query embedding → Vector search → BM25 search → RRF fusion → (Optional) Reranking
+Search an indexed codebase using natural language. Vector → BM25 → RRF Fusion → (Optional) Reranking
 
 | Option | Description | Default |
 | ------ | ----------- | ------- |
@@ -171,7 +171,7 @@ Print the model cache directory (for scripts and CI)
 body = '''
 | Variable | Crate | Purpose |
 | -------- | ----- | ------- |
-| `DGREP_BATCH_SIZE` | dgrep | Can be overridden with DGREP_BATCH_SIZE environment variable |
+| `DGREP_BATCH_SIZE` | dgrep | Batch size: `DGREP_BATCH_SIZE` env > `fila.toml` `[index]` `batching_size` > RAM-adaptive equation. |
 | `DGREP_BATCH_SIZE` | fila-cli | Tracked environment variables, in the order `config show` lists them. |
 | `FASTEMBED_CACHE_DIR` | fila-cli | Tracked environment variables, in the order `config show` lists them. |
 | `FILAMENT_HOME` | dgrep | The only place env and `dirs` are touched. |

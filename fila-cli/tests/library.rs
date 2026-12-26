@@ -290,6 +290,7 @@ mod ml {
                 model: None,
                 enrich: false,
                 max_file_size: dgrep::chunker::DEFAULT_MAX_FILE_SIZE,
+                batch: dgrep::embed::BatchTuning::default(),
             },
             iso.paths(),
         )
@@ -346,6 +347,7 @@ mod ml {
                 model: None,
                 enrich: false,
                 max_file_size: dgrep::chunker::DEFAULT_MAX_FILE_SIZE,
+                batch: dgrep::embed::BatchTuning::default(),
             },
             iso.paths(),
         )
@@ -383,6 +385,7 @@ mod ml {
                 model: None,
                 enrich: false,
                 max_file_size: dgrep::chunker::DEFAULT_MAX_FILE_SIZE,
+                batch: dgrep::embed::BatchTuning::default(),
             },
             iso.paths(),
         )

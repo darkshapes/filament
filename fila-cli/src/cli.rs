@@ -33,8 +33,7 @@ pub struct LoggingArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum Command {
-    /// Search an indexed codebase using natural language.
-    /// Methodology: Query embedding → Vector search → BM25 search → RRF fusion → (Optional) Reranking
+    /// Search an indexed codebase using natural language. Vector → BM25 → RRF Fusion → (Optional) Reranking
     Search(SearchArgs),
 
     /// Build, inspect, or reset the semantic index for a repository

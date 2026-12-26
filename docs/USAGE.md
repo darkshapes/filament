@@ -10,9 +10,10 @@ description: Command line help instructions
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
-> [!CAUTION]
+ <!-- CAUTION
 > Document includes source-code generated content. Edit snippets in
 > `docs-gen/ref/`. Regenerate with `just docs`.
+-->
 
 # Usage
 
@@ -25,7 +26,7 @@ filament ultralight code analysis
 
 ### `fila search`
 
-Search an indexed codebase using natural language. Methodology: Query embedding → Vector search → BM25 search → RRF fusion → (Optional) Reranking
+Search an indexed codebase using natural language. Vector → BM25 → RRF Fusion → (Optional) Reranking
 
 | Option | Description | Default |
 | ------ | ----------- | ------- |
@@ -188,7 +189,7 @@ options use the spelled-out form. `index`, `config`, and `model` are command
 groups: each requires a subcommand; running one bare prints its help. Full
 JSON shapes: [CLI.md](CLI.md)
 
-### Index Progress Bar
+### Index Progress
 
 `fila index init` reports progress in three modes:
 
@@ -198,6 +199,7 @@ JSON shapes: [CLI.md](CLI.md)
 | `-v`              | Per-file and per-batch text lines, no progress bar |
 | `-q` or `-f json` | JSON documents only on stdout, no progress bar     |
 
+<!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
 ## Advanced Chaining
 
 - `search` output can feed `trace --attached`
@@ -208,7 +210,6 @@ automated runs can generate compact documents with no diagnostics
 - `-f json -q` or `-j` for metadata-only hits
 - `-b N` to bound document size
 
-<!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
 An example chain to narrow retrieval to graph-relevant files, then report blast radius:
 
 ```sh

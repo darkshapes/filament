@@ -10,14 +10,19 @@ description: Explicit CLI schema for the fila command tree
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
-> [!CAUTION]
+ <!-- CAUTION
 > Document includes source-code generated content. Edit snippets in
 > `docs-gen/ref/`. Regenerate with `just docs`.
+-->
 
 # CLI Schema
 
 The explicit command tree of the `fila` binary. Every command group takes a required subcommand.
 Running a group without arguments prints its help (code 2 exit).
+
+JSON document output always carries `schema_version` as the first key. A mismatch between producer and consumer is a hard error
+
+[PIPES.md](PIPES.md) contracts and command chaining recipes, [SCHEMA.md](SCHEMA.md) info on version checks.
 
 <!-- BEGIN GENERATED: cli-flags | Auto-generated snippet. Do not edit between markers. -->
 ## `fila`
@@ -26,7 +31,7 @@ filament ultralight code analysis
 
 ### `fila search`
 
-Search an indexed codebase using natural language. Methodology: Query embedding → Vector search → BM25 search → RRF fusion → (Optional) Reranking
+Search an indexed codebase using natural language. Vector → BM25 → RRF Fusion → (Optional) Reranking
 
 | Option | Description | Default |
 | ------ | ----------- | ------- |
@@ -183,122 +188,3 @@ Download a model into the filament cache (default: the default embedding model)
 
 Print the model cache directory (for scripts and CI)
 <!-- END GENERATED: cli-flags | Auto-generated snippet. Do not edit between markers. -->
-
-JSON documents always carry `schema_version` as their first key; a mismatch
-between producer and consumer is a hard error. See
-[PIPES.md](PIPES.md) for the JSON contracts and chaining recipes.
-
-## `fila search`
-
-```
-fila search [OPTIONS] <QUERY>
-```
-
-JSON: `schema_version` 1. Keys: `query`, `results[]`, optional `timing`,
-`candidates_applied`.
-
-## `fila index`
-
-```
-fila index <COMMAND>
-```
-
-| Subcommand | Action                                     |
-| ---------- | ------------------------------------------ |
-| `init`     | Index a repository; incremental by default |
-| `show`     | Print index statistics                     |
-
-### `fila index init [PATH]`
-
-Semantics:
-
-- No existing index: incremental index (fills in what is missing).
-- Existing index, no `--force`: hard error pointing at `--force`.
-- Existing index, `--force`: y/N confirmation on a terminal, then wipe and
-  full re-index. Non-interactive runs (piped stdin or non-TTY stdout) refuse
-  instead of blocking or polluting machine-readable output.
-
-JSON: `schema_version` 1. Keys pinned by the contract test: `database_path`,
-`model`, `dimensions`, `dry_run`, `incremental`, `files_discovered`,
-`files_indexed`, `files_unchanged`, `files_deleted`, `chunks_created`,
-`chunks_in_store`, `fts_documents`, `store_bytes`, optional `chunks_enriched`.
-
-### `fila index show [PATH]`
-
-JSON: `schema_version` 1. Keys: `index` object with `database_path`, `chunks`,
-`files`, `indexed`, `dimensions`, `bytes` (the same shape `fila report -f
-json` embeds).
-
-## `fila report`
-
-```
-fila report [OPTIONS] [REPOSITORY]
-```
-
-JSON: `schema_version` 1. Keys: `summary`, `index` (nullable).
-`ARCHITECTURE.json` written with `-o`: `schema_version` "3.0" (string).
-
-## `fila trace`
-
-```
-fila trace [OPTIONS] [QUERY]
-```
-
-JSON: `schema_version` 1. Keys: `query`, `seeds[]`, `impacted[]`,
-`dependencies[]`.
-
-## `fila config`
-
-```
-fila config <COMMAND>
-```
-
-| Subcommand | Action                                                 |
-| ---------- | ------------------------------------------------------ |
-| `init`     | Write or complete a `fila.toml` (see FILA-TOML.md)     |
-| `show`     | Print the effective configuration with per-key sources |
-
-### `fila config init [PATH]`
-
-### `fila config show`
-
-JSON: `schema_version` 1. Keys pinned by the contract test (config + sources).
-
-## `fila model`
-
-```
-fila model <COMMAND>
-```
-
-| Subcommand | Action                                                        |
-| ---------- | ------------------------------------------------------------- |
-| `init`     | Download the default embedding model into the filament cache  |
-| `show`     | Table of every model with its cache status                    |
-| `download` | Download a named model (default: the default embedding model) |
-| `path`     | Print the model cache directory                               |
-
-### `fila model init`
-
-### `fila model show`
-
-JSON: `schema_version` 1. Keys pinned by the contract test: `cache_dir`,
-`offline`, `models[]` (each: `name`, `repo`, `kind`, `dimensions`,
-`quantized`, `cached`, `bytes`).
-
-### `fila model download [NAME]`
-
-JSON: `schema_version` 1. Keys pinned by the contract test: `model`,
-`cache_dir`, `bytes`.
-
-### `fila model path`
-
-Prints the cache directory path; no JSON.
-
-## Failure contract
-
-- Missing model: `fila model init` (or `fila model download <name>`).
-- Missing index: `fila index init`.
-- `schema_version` mismatch: producer and consumer are different `fila`
-  builds; re-run both.
-- Destructive operations (`index init --force`, `config init --force`) require
-  the explicit flag; `index init --force` additionally confirms on a terminal.

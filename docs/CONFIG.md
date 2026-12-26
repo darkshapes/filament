@@ -52,7 +52,7 @@ them for one run only; nothing a flag sets is written back to the file.
 <!-- BEGIN GENERATED: env-vars | Auto-generated snippet. Do not edit between markers. -->
 | Variable | Crate | Purpose |
 | -------- | ----- | ------- |
-| `DGREP_BATCH_SIZE` | dgrep | Can be overridden with DGREP_BATCH_SIZE environment variable |
+| `DGREP_BATCH_SIZE` | dgrep | Batch size: `DGREP_BATCH_SIZE` env > `fila.toml` `[index]` `batching_size` > RAM-adaptive equation. |
 | `DGREP_BATCH_SIZE` | fila-cli | Tracked environment variables, in the order `config show` lists them. |
 | `FASTEMBED_CACHE_DIR` | fila-cli | Tracked environment variables, in the order `config show` lists them. |
 | `FILAMENT_HOME` | dgrep | The only place env and `dirs` are touched. |

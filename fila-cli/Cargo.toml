@@ -41,6 +41,7 @@ tracing-subscriber = { workspace = true, features = ["fmt"] }
 
 [dev-dependencies]
 tempfile = { workspace = true }
+portable-pty = { workspace = true }
 
 [features]
 # dgrep index/search tests need ONNX runtime and model weights. run only on demand.
