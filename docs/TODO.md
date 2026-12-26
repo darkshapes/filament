@@ -17,7 +17,7 @@ description: Kanban issue and todo list
 | Medium - Impaired, Workaround | High             | Moderate      | Low            |
 | Low - Inconvenient            | Moderate         | Low           | Low            |
 
-> [!IMPORTANT]
+> [!NOTE]
 > Through 2026 it is safe to assume current usage of this software is zero. Resultingly, breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
 
 ## High Priority
@@ -26,8 +26,11 @@ description: Kanban issue and todo list
 > The symbols + ~ and - are used to indicate whether changes are code addition, refactor, or removal.
 > Prefer - ➝ ~ ➝ + in descending desirability.
 
-- +: trace gets subcommands 'seed, required
+- ~: Calls edge heuristic is substring matching (`builder.rs`: `source.contains("name(")`), producing hub nodes: any file with `Path::new(` edges to every indexed `new`. Match receiver-qualified `Receiver::name(` against `Symbol.qualified_name` scope instead.
+- +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
+- +: strengthen `--via` test fixtures: fixture_d_mixed lacks a seed with both an imports-reachable and a calls-only dependent (and fnA has no outgoing symbol-level imports edges), so via-filter tests only prove drops, not keeps-and-drops (.plans/trace-via-filter.md Stage 3)
 - +:`search` and `trace` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain (../.plans/chainable-pipes.md)
+- +: cache the grahm bundle (JoinedIndex) with moka, keyed on repo path + scan fingerprint, to cut `trace` latency; today every trace re-runs the full Stage 01+02 pipeline
 - ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap. Observable embedding difference.
 - ~: organize: modularize out provider architecture (drop model integration, outsource to llama or uni-xervo)
 
@@ -52,6 +55,7 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~~trace `--via` filter: `--via imports,calls` allowlist restricts which edge kinds the traversal follows (traversal filter, not output filter); `EdgeKind::from_str` + `blast_radius_with_kinds` in grahm, `TraceQuery` builder in fila-cli, `Via:` header in text output, docs + tests (.plans/trace-via-filter.md)~~
 - ~~trace edge-kind tagging: `ImpactedNode.via` labels each `required_by`/`depends_on` entry with the reaching edge kind(s); `blast_radius` no longer traverses `Contains` edges; `InheritsFrom` edges now emitted (child -> base) from `Symbol.bases` (python/java/js extractors) (.plans/trace-edge-kinds.md)~~
 - ~~caution docs header being injected N times after N regenerations — `insert_blurb` only stripped an exact-match leading copy; whitespace-drifted copies accumulated. Now strips every leading copy whitespace-tolerantly (`docs-gen/src/compose.rs`), regression tests in `docs-gen/tests/blurb.rs`, docs regenerated with one header each (.plans/caution-header.md)~~
 - ~~Fix batch sizing — outer batch 32 (embed/batch.rs:97) < inner ORT batch 256 (embedder.rs:341), so ONNX Runtime never sees more than 32 texts. Raise or remove the outer cap. — outer cap removed; `FastEmbedder` owns ORT batch size via `embed/batching.rs`: `DGREP_BATCH_SIZE` env > `fila.toml [index] batching_size` > RAM-adaptive equation (dims-aware, `adaptive_batch_min=64`, `adaptive_batch_factor=2`); CONFIG.md/FILA-TOML.md updated~~

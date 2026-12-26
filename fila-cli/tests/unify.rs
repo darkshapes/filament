@@ -7,9 +7,11 @@
 
 mod hermetic;
 
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use fila_cli::unify::{self, Location};
+use grahm::graph::EdgeKind;
 
 fn fixture_dir(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -219,9 +221,10 @@ async fn trace_from_results_seeds_and_traverses() {
     // Synthetic hit on process_batch (0-based [1, 4)).
     let results = vec![hit("worker/src/processor.rs", 1, 4)];
 
-    let products = unify::trace_from_results(&repo, "batch processing", &results, None, false)
-        .await
-        .expect("trace should succeed");
+    let products =
+        unify::trace_from_results(&repo, "batch processing", &results, None, false, None)
+            .await
+            .expect("trace should succeed");
 
     assert_eq!(products.seeds.len(), 1);
     let seed = &products.seeds[0];
@@ -244,9 +247,10 @@ async fn trace_entries_carry_via_edge_kinds() {
     let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_d_mixed");
     let results = vec![hit("worker/src/processor.rs", 1, 4)];
-    let products = unify::trace_from_results(&repo, "batch processing", &results, None, false)
-        .await
-        .expect("trace should succeed");
+    let products =
+        unify::trace_from_results(&repo, "batch processing", &results, None, false, None)
+            .await
+            .expect("trace should succeed");
 
     let known = [
         "calls",
@@ -298,7 +302,7 @@ async fn trace_entries_carry_via_edge_kinds() {
     // fnA calls fnB and imports typeorm; both targets must carry via kinds.
     let repo_ts = fixture_dir("fixture_d_mixed");
     let results_a = vec![hit("ts_service/src/a.ts", 2, 5)]; // 0-based fnA
-    let ts_products = unify::trace_from_results(&repo_ts, "fnA", &results_a, None, false)
+    let ts_products = unify::trace_from_results(&repo_ts, "fnA", &results_a, None, false, None)
         .await
         .expect("ts trace should succeed");
     assert!(
@@ -331,10 +335,10 @@ async fn trace_depth_limits_traversal() {
     let repo = fixture_dir("fixture_d_mixed");
     let results = vec![hit("worker/src/processor.rs", 1, 4)];
 
-    let shallow = unify::trace_from_results(&repo, "q", &results, Some(0), false)
+    let shallow = unify::trace_from_results(&repo, "q", &results, Some(0), false, None)
         .await
         .unwrap();
-    let deep = unify::trace_from_results(&repo, "q", &results, None, false)
+    let deep = unify::trace_from_results(&repo, "q", &results, None, false, None)
         .await
         .unwrap();
 
@@ -349,7 +353,7 @@ async fn trace_without_seeds_is_empty_not_an_error() {
     let repo = fixture_dir("fixture_d_mixed");
     let results = vec![hit("broken/syntax_error.rs", 0, 2)]; // unparsed file
 
-    let products = unify::trace_from_results(&repo, "q", &results, None, false)
+    let products = unify::trace_from_results(&repo, "q", &results, None, false, None)
         .await
         .unwrap();
     assert!(products.seeds.is_empty());
@@ -364,12 +368,145 @@ async fn trace_seeds_when_hit_paths_are_absolute() {
     let abs = repo.join("worker/src/processor.rs");
     let results = vec![hit(&abs.to_string_lossy(), 1, 4)];
 
-    let products = unify::trace_from_results(&repo, "batch processing", &results, None, false)
-        .await
-        .expect("trace should succeed");
+    let products =
+        unify::trace_from_results(&repo, "batch processing", &results, None, false, None)
+            .await
+            .expect("trace should succeed");
 
     assert_eq!(products.seeds.len(), 1);
     assert_eq!(products.seeds[0].name, "process_batch");
+}
+
+// ---------------------------------------------------------------------------
+// `--via` edge-kind filter (traversal allowlist)
+// ---------------------------------------------------------------------------
+
+/// The seed of a fixture trace keyed by name; panics if absent.
+fn seed_id<'a>(products: &'a unify::TraceProducts, name: &str) -> &'a str {
+    &products
+        .seeds
+        .iter()
+        .find(|s| s.name == name)
+        .unwrap_or_else(|| panic!("no seed named {name}"))
+        .node_id
+}
+
+/// The `via` kinds on `required_by` entries other than the seed itself.
+fn non_seed_via(products: &unify::TraceProducts) -> Vec<Vec<String>> {
+    let seed = seed_id(products, "process_batch");
+    products
+        .required_by
+        .iter()
+        .filter(|n| n.node_id != seed)
+        .map(|n| n.via.clone())
+        .collect()
+}
+
+/// `via` allowlist of the given kinds.
+fn via(kinds: &[EdgeKind]) -> Option<HashSet<EdgeKind>> {
+    Some(kinds.iter().copied().collect())
+}
+
+#[tokio::test]
+async fn via_imports_drops_calls_only_dependents_from_required_by() {
+    let _iso = hermetic::isolate();
+    let repo = fixture_dir("fixture_d_mixed");
+    let results = vec![hit("worker/src/processor.rs", 1, 4)];
+
+    // Default: worker/src/main.rs (`main`) reaches process_batch by a Calls edge,
+    // and the heuristic Calls closure drags in the gateway's circular pair.
+    let default = unify::trace_from_results(&repo, "q", &results, None, false, None)
+        .await
+        .unwrap();
+    let default_via: Vec<String> = non_seed_via(&default).into_iter().flatten().collect();
+    assert!(
+        default_via.iter().any(|k| k == "calls"),
+        "unfiltered trace must follow calls edges: {default_via:?}"
+    );
+
+    // imports-only: the fixture's only incoming edges into process_batch are a
+    // Calls edge (from `main`) and a Contains edge (from its file), so the
+    // Calls-only dependents must drop out entirely.
+    let filtered =
+        unify::trace_from_results(&repo, "q", &results, None, false, via(&[EdgeKind::Imports]))
+            .await
+            .unwrap();
+
+    assert_eq!(
+        filtered.required_by.len(),
+        1,
+        "only the seed may remain: {:?}",
+        filtered.required_by
+    );
+    assert_eq!(
+        filtered.required_by[0].node_id,
+        seed_id(&default, "process_batch")
+    );
+    assert_eq!(filtered.seeds[0].total_impacted, 0);
+}
+
+#[tokio::test]
+async fn default_via_keeps_dependents_the_imports_filter_drops() {
+    let _iso = hermetic::isolate();
+    let repo = fixture_dir("fixture_d_mixed");
+    let results = vec![hit("worker/src/processor.rs", 1, 4)];
+
+    // Regression guard: `via: None` must stay a strict superset of the
+    // imports-only traversal (default behavior unchanged when the flag is absent).
+    let default = unify::trace_from_results(&repo, "q", &results, None, false, None)
+        .await
+        .unwrap();
+    let filtered =
+        unify::trace_from_results(&repo, "q", &results, None, false, via(&[EdgeKind::Imports]))
+            .await
+            .unwrap();
+
+    let default_ids: HashSet<&str> = default
+        .required_by
+        .iter()
+        .map(|n| n.node_id.as_str())
+        .collect();
+    for node in &filtered.required_by {
+        assert!(
+            default_ids.contains(node.node_id.as_str()),
+            "filtered node {} missing from the default closure",
+            node.node_id
+        );
+    }
+    assert!(
+        default.required_by.len() > filtered.required_by.len(),
+        "the default closure must be strictly larger on this fixture"
+    );
+}
+
+#[tokio::test]
+async fn via_filter_applies_to_depends_on_traversal() {
+    let _iso = hermetic::isolate();
+    let repo = fixture_dir("fixture_d_mixed");
+    // fnA (ts_service/src/a.ts) calls fnB; the two files also import each other.
+    let results = vec![hit("ts_service/src/a.ts", 2, 5)];
+
+    let default = unify::trace_from_results(&repo, "q", &results, None, false, None)
+        .await
+        .unwrap();
+    assert!(
+        !default.depends_on.is_empty(),
+        "fnA must have depends_on entries by default"
+    );
+
+    // fnA has no outgoing Imports edges in this fixture (only Calls), so an
+    // imports-only traversal must yield nothing.
+    let filtered =
+        unify::trace_from_results(&repo, "q", &results, None, false, via(&[EdgeKind::Imports]))
+            .await
+            .unwrap();
+    assert!(
+        filtered.depends_on.is_empty(),
+        "imports-only must not follow calls edges: {:?}",
+        filtered.depends_on
+    );
+    // The filter is a traversal filter: seeds are unaffected.
+    assert_eq!(filtered.seeds.len(), default.seeds.len());
 }
 
 // ---------------------------------------------------------------------------
@@ -470,7 +607,7 @@ async fn trace_products_serialize() {
     let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_d_mixed");
     let results = vec![hit("worker/src/processor.rs", 1, 4)];
-    let products = unify::trace_from_results(&repo, "batch", &results, None, false)
+    let products = unify::trace_from_results(&repo, "batch", &results, None, false, None)
         .await
         .unwrap();
 

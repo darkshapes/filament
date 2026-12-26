@@ -23,7 +23,9 @@ use serde::Serialize;
 use ::dgrep::chunker::Chunk;
 use ::dgrep::paths::Paths;
 use ::grahm::architecture::ArchitectureAnalysisBundle;
-use ::grahm::graph::{normalize_file_id, ArchitectureGraph, EdgeKind, GraphNode};
+use ::grahm::graph::{
+    default_traversal_kinds, normalize_file_id, ArchitectureGraph, EdgeKind, GraphNode,
+};
 use ::grahm::symbols::{Symbol, SymbolIndex};
 
 use crate::dgrep::{self, SearchRequest, SearchResult};
@@ -505,163 +507,233 @@ pub struct TraceProducts {
     pub depends_on: Vec<ImpactedNode>,
 }
 
-/// Trace the blast radius of graph seeds derived from a search (Stage 2.3).
+/// How a traversal is seeded and how far it walks.
 ///
-/// Seeds come from two places: the symbols matched by `search` results, and the
-/// repository's detected entry points when `include_entry_points` is set. The
-/// `required_by` traversal follows incoming edges (dependents): "what breaks if
-/// this changes"; the `depends_on` traversal follows outgoing edges.
-pub async fn trace(
-    repo: &Path,
-    query: &str,
-    max_results: usize,
+/// Build one with [`TraceQuery::new`] plus the consuming setters, then run it with
+/// [`TraceQuery::trace`] (search-seeded) or [`TraceQuery::trace_results`] (results
+/// already in hand).
+#[derive(Debug, Clone)]
+pub struct TraceQuery<'a> {
+    /// The natural-language query the seeds came from.
+    query: &'a str,
+    /// Repository to load the graph from.
+    repo: &'a Path,
+    /// Also seed from the repository's detected entry points.
+    seed_entry_points: bool,
+    /// Maximum traversal depth; unbounded when `None`.
     depth: Option<usize>,
-    include_entry_points: bool,
-    model: Option<::dgrep::embed::ModelType>,
-    paths: &Paths,
-) -> Result<TraceProducts> {
-    let req = SearchRequest {
-        query: query.to_string(),
-        max_results,
-        model,
-        ..SearchRequest::new(query)
-    };
-    let products = dgrep::search(&req, paths, false).await?;
-    trace_from_results(repo, query, &products.results, depth, include_entry_points).await
+    /// Edge kinds the traversal may follow; default (all but `contains`) when `None`.
+    via: Option<HashSet<EdgeKind>>,
+}
+
+impl<'a> TraceQuery<'a> {
+    /// A traversal for `query` over `repo`, with defaults: no depth limit, default edge
+    /// kinds, and no entry-point seeds.
+    pub fn new(query: &'a str, repo: &'a Path) -> Self {
+        Self {
+            query,
+            repo,
+            seed_entry_points: false,
+            depth: None,
+            via: None,
+        }
+    }
+
+    /// Restrict the traversal to `via` edge kinds; `None` keeps the default
+    /// (every kind except `contains`).
+    pub fn via(mut self, via: Option<HashSet<EdgeKind>>) -> Self {
+        self.via = via;
+        self
+    }
+
+    /// Cap the traversal depth; `None` walks without a limit.
+    pub fn depth(mut self, depth: Option<usize>) -> Self {
+        self.depth = depth;
+        self
+    }
+
+    /// Also seed from the repository's detected entry points.
+    pub fn seeds_at_entry_points(mut self, seed: bool) -> Self {
+        self.seed_entry_points = seed;
+        self
+    }
+
+    /// Trace the blast radius of graph seeds derived from a search (Stage 2.3).
+    ///
+    /// Seeds come from two places: the symbols matched by the `self.query` search hits,
+    /// and the repository's detected entry points when [`seeds_at_entry_points`] is set.
+    /// The `required_by` traversal follows incoming edges (dependents): "what breaks if
+    /// this changes"; the `depends_on` traversal follows outgoing edges.
+    pub async fn trace(
+        &self,
+        max_results: usize,
+        model: Option<::dgrep::embed::ModelType>,
+        paths: &Paths,
+    ) -> Result<TraceProducts> {
+        let req = SearchRequest {
+            query: self.query.to_string(),
+            max_results,
+            model,
+            ..SearchRequest::new(self.query)
+        };
+        let products = dgrep::search(&req, paths, false).await?;
+        self.trace_results(&products.results).await
+    }
+
+    /// Trace the blast radius of `results`, skipping the search step.
+    pub async fn trace_results(&self, results: &[SearchResult]) -> Result<TraceProducts> {
+        // `None` means "every kind that can express a dependency".
+        let allow = self.via.clone().unwrap_or_else(default_traversal_kinds);
+        let joined = JoinedIndex::load(self.repo).await?;
+        let graph = &joined.bundle.graph;
+
+        // Seed 1: symbols matched by the search hits.
+        let mut seeds: Vec<(&str, String, String)> = Vec::new(); // (origin, node_id, label)
+        let mut seen_seeds = HashSet::new();
+        for r in results {
+            let location = Location::from_search_result(r);
+            let Some(sym) = joined.symbol_at(&location.path, location.start_line) else {
+                continue;
+            };
+            let node_id = symbol_node_id(sym);
+            if seen_seeds.insert(node_id.clone()) {
+                seeds.push((
+                    "search",
+                    node_id,
+                    format!(
+                        "{}:{}-{}",
+                        location.path, location.start_line, location.end_line
+                    ),
+                ));
+            }
+        }
+
+        // Seed 2: detected entry points (file- or symbol-level).
+        if self.seed_entry_points {
+            for ep in &joined.bundle.report.entry_points {
+                let path = normalize_rel_path(&ep.file_path.to_string_lossy());
+                let node_id = match &ep.symbol_name {
+                    Some(name) => joined
+                        .symbols_in_file(&path)
+                        .iter()
+                        .find(|s| &s.name == name)
+                        .map(symbol_node_id),
+                    None => Some(file_node_id(&path)),
+                };
+                if let Some(node_id) = node_id {
+                    if graph.contains_node(&node_id) && seen_seeds.insert(node_id.clone()) {
+                        seeds.push(("entry_point", node_id, ep.description.clone()));
+                    }
+                }
+            }
+        }
+
+        let mut seed_out = Vec::new();
+        let mut required_by: HashMap<String, ImpactedNode> = HashMap::new();
+        let mut depends_on: HashMap<String, ImpactedNode> = HashMap::new();
+
+        for (origin, node_id, label) in seeds {
+            let Some(node) = graph.get_node(&node_id) else {
+                continue;
+            };
+            let report = graph.blast_radius_with_kinds(&node_id, self.depth, &allow);
+
+            seed_out.push(TraceSeed {
+                origin,
+                label,
+                node_id: node_id.clone(),
+                name: node.name.clone(),
+                kind: node.kind.to_string(),
+                direct_dependents: report
+                    .as_ref()
+                    .map(|r| nodes_at(graph, &r.direct_dependents, 1, &allow))
+                    .unwrap_or_default(),
+                total_impacted: report.as_ref().map(|r| r.total_impacted_nodes).unwrap_or(0),
+            });
+
+            // Impacted closure: the seed plus its transitive dependents.
+            merge_node(&mut required_by, 0, node, &[]);
+            if let Some(r) = &report {
+                for id in &r.transitive_dependents {
+                    if let Some(n) = graph.get_node(id) {
+                        merge_node(&mut required_by, 1, n, &incoming_kinds(graph, id, &allow));
+                    }
+                }
+            }
+
+            // Dependency closure: BFS over outgoing edges the allow set admits.
+            let mut frontier = vec![(node_id.clone(), 0usize)];
+            let mut visited: HashSet<String> = HashSet::new();
+            visited.insert(node_id.clone());
+            let mut i = 0;
+            while i < frontier.len() {
+                let (id, d) = frontier[i].clone();
+                i += 1;
+                if self.depth.is_some_and(|max| d >= max) {
+                    continue;
+                }
+                for (n, edge) in graph.outgoing_edges(&id) {
+                    if !allow.contains(&edge.kind) || !visited.insert(n.id.clone()) {
+                        continue;
+                    }
+                    merge_node(&mut depends_on, d + 1, n, &[edge.kind.to_string()]);
+                    frontier.push((n.id.clone(), d + 1));
+                }
+            }
+        }
+
+        let mut required_by: Vec<ImpactedNode> = required_by.into_values().collect();
+        required_by.sort_by(|a, b| a.node_id.cmp(&b.node_id));
+        let mut depends_on: Vec<ImpactedNode> = depends_on.into_values().collect();
+        depends_on.sort_by(|a, b| a.node_id.cmp(&b.node_id));
+
+        Ok(TraceProducts {
+            query: self.query.to_string(),
+            seeds: seed_out,
+            required_by,
+            depends_on,
+        })
+    }
 }
 
 /// Trace from already-computed search results (usable without a database).
+///
+/// Convenience form of [`TraceQuery::trace_results`] for callers that already hold
+/// the query, repository, and options.
 pub async fn trace_from_results(
     repo: &Path,
     query: &str,
     results: &[SearchResult],
     depth: Option<usize>,
     include_entry_points: bool,
+    via: Option<HashSet<EdgeKind>>,
 ) -> Result<TraceProducts> {
-    let joined = JoinedIndex::load(repo).await?;
-    let graph = &joined.bundle.graph;
-
-    // Seed 1: symbols matched by the search hits.
-    let mut seeds: Vec<(&str, String, String)> = Vec::new(); // (origin, node_id, label)
-    let mut seen_seeds = HashSet::new();
-    for r in results {
-        let location = Location::from_search_result(r);
-        let Some(sym) = joined.symbol_at(&location.path, location.start_line) else {
-            continue;
-        };
-        let node_id = symbol_node_id(sym);
-        if seen_seeds.insert(node_id.clone()) {
-            seeds.push((
-                "search",
-                node_id,
-                format!(
-                    "{}:{}-{}",
-                    location.path, location.start_line, location.end_line
-                ),
-            ));
-        }
-    }
-
-    // Seed 2: detected entry points (file- or symbol-level).
-    if include_entry_points {
-        for ep in &joined.bundle.report.entry_points {
-            let path = normalize_rel_path(&ep.file_path.to_string_lossy());
-            let node_id = match &ep.symbol_name {
-                Some(name) => joined
-                    .symbols_in_file(&path)
-                    .iter()
-                    .find(|s| &s.name == name)
-                    .map(symbol_node_id),
-                None => Some(file_node_id(&path)),
-            };
-            if let Some(node_id) = node_id {
-                if graph.contains_node(&node_id) && seen_seeds.insert(node_id.clone()) {
-                    seeds.push(("entry_point", node_id, ep.description.clone()));
-                }
-            }
-        }
-    }
-
-    let mut seed_out = Vec::new();
-    let mut required_by: HashMap<String, ImpactedNode> = HashMap::new();
-    let mut depends_on: HashMap<String, ImpactedNode> = HashMap::new();
-
-    for (origin, node_id, label) in seeds {
-        let Some(node) = graph.get_node(&node_id) else {
-            continue;
-        };
-        let report = graph.blast_radius(&node_id, depth);
-
-        seed_out.push(TraceSeed {
-            origin,
-            label,
-            node_id: node_id.clone(),
-            name: node.name.clone(),
-            kind: node.kind.to_string(),
-            direct_dependents: report
-                .as_ref()
-                .map(|r| nodes_at(graph, &r.direct_dependents, 1))
-                .unwrap_or_default(),
-            total_impacted: report.as_ref().map(|r| r.total_impacted_nodes).unwrap_or(0),
-        });
-
-        // Impacted closure: the seed plus its transitive dependents.
-        merge_node(&mut required_by, 0, node, &[]);
-        if let Some(r) = &report {
-            for id in &r.transitive_dependents {
-                if let Some(n) = graph.get_node(id) {
-                    merge_node(&mut required_by, 1, n, &incoming_kinds(graph, id));
-                }
-            }
-        }
-
-        // Dependency closure: BFS over outgoing non-containment edges.
-        let mut frontier = vec![(node_id.clone(), 0usize)];
-        let mut visited: HashSet<String> = HashSet::new();
-        visited.insert(node_id.clone());
-        let mut i = 0;
-        while i < frontier.len() {
-            let (id, d) = frontier[i].clone();
-            i += 1;
-            if depth.is_some_and(|max| d >= max) {
-                continue;
-            }
-            for (n, edge) in graph.outgoing_edges(&id) {
-                if edge.kind == EdgeKind::Contains || !visited.insert(n.id.clone()) {
-                    continue;
-                }
-                merge_node(&mut depends_on, d + 1, n, &[edge.kind.to_string()]);
-                frontier.push((n.id.clone(), d + 1));
-            }
-        }
-    }
-
-    let mut required_by: Vec<ImpactedNode> = required_by.into_values().collect();
-    required_by.sort_by(|a, b| a.node_id.cmp(&b.node_id));
-    let mut depends_on: Vec<ImpactedNode> = depends_on.into_values().collect();
-    depends_on.sort_by(|a, b| a.node_id.cmp(&b.node_id));
-
-    Ok(TraceProducts {
-        query: query.to_string(),
-        seeds: seed_out,
-        required_by,
-        depends_on,
-    })
+    TraceQuery::new(query, repo)
+        .via(via)
+        .depth(depth)
+        .seeds_at_entry_points(include_entry_points)
+        .trace_results(results)
+        .await
 }
 
-fn nodes_at(graph: &ArchitectureGraph, ids: &[String], depth: usize) -> Vec<ImpactedNode> {
+fn nodes_at(
+    graph: &ArchitectureGraph,
+    ids: &[String],
+    depth: usize,
+    allow: &HashSet<EdgeKind>,
+) -> Vec<ImpactedNode> {
     ids.iter()
         .filter_map(|id| graph.get_node(id))
-        .map(|n| impacted_node(n, depth, &incoming_kinds(graph, &n.id)))
+        .map(|n| impacted_node(n, depth, &incoming_kinds(graph, &n.id, allow)))
         .collect()
 }
 
-/// Sorted, deduplicated kinds of incoming non-Contains edges into `id`.
-fn incoming_kinds(graph: &ArchitectureGraph, id: &str) -> Vec<String> {
+/// Sorted, deduplicated kinds of incoming edges into `id` that `allow` admits.
+fn incoming_kinds(graph: &ArchitectureGraph, id: &str, allow: &HashSet<EdgeKind>) -> Vec<String> {
     let mut kinds: Vec<String> = graph
         .incoming_edges(id)
         .into_iter()
-        .filter(|(_, e)| e.kind != EdgeKind::Contains)
+        .filter(|(_, e)| allow.contains(&e.kind))
         .map(|(_, e)| e.kind.to_string())
         .collect();
     kinds.sort();

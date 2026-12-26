@@ -114,10 +114,16 @@ async fn attached_document_seeds_the_traversal_on_the_fixture() {
     // dgrep 0-based, end-exclusive lines.
     let raw = serde_json::to_vec(&search_doc()).unwrap();
     let attached = attached::parse(&raw).unwrap();
-    let products =
-        unify::trace_from_results(&repo, &attached.query, &attached.to_results(), None, false)
-            .await
-            .unwrap();
+    let products = unify::trace_from_results(
+        &repo,
+        &attached.query,
+        &attached.to_results(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
 
     let names: Vec<&str> = products.seeds.iter().map(|s| s.name.as_str()).collect();
     assert!(
@@ -136,10 +142,16 @@ async fn a_nonmatching_hit_yields_no_seeds_instead_of_failing() {
     doc["results"][0]["path"] = serde_json::json!("does/not/exist.rs");
     let raw = serde_json::to_vec(&doc).unwrap();
     let attached: AttachedSearch = attached::parse(&raw).unwrap();
-    let products =
-        unify::trace_from_results(&repo, &attached.query, &attached.to_results(), None, false)
-            .await
-            .unwrap();
+    let products = unify::trace_from_results(
+        &repo,
+        &attached.query,
+        &attached.to_results(),
+        None,
+        false,
+        None,
+    )
+    .await
+    .unwrap();
 
     assert!(
         products.seeds.is_empty(),

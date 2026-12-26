@@ -87,7 +87,7 @@ More information at [CONFIG.md](../docs/CONFIG.md) and [FILA-TOML.md](../docs/FI
 
 Run every subcommand with `-h` for the full flag list.
 
-See [CLI.md](../docs/CLI.md) for more information.
+See [CLI](#cli) for more information.
 
 ## Workflow
 
@@ -235,6 +235,18 @@ Terminal stage; no consumer requires it. Schema version `2` (integer).
 | `depends_on` | array | Nodes reachable via dependency edges             |
 
 Each node: `node_id`, `name`, `kind`, `path`, `depth` (edges from the nearest seed), `via` (sorted edge kinds that reached the node; empty for seeds).
+
+`trace` also takes `--via KINDS`, a comma-separated allowlist of edge kinds the
+traversal follows (default: all but `contains`). It is a traversal filter, not an
+output filter: an excluded kind is never followed, so a node reachable by both a
+`calls` and an `imports` edge survives `--via imports`. `contains` is rejected
+because containment is never a dependency. Valid kinds:
+
+- `imports` — file imports file
+- `calls` — function calls function
+- `routes_to` — API route dispatches to handler
+- `inherits_from` — class extends/implements base
+- `depends_on` — general architectural dependency (no producer yet; accepted for round-trip)
 
 ## Failure Contract
 

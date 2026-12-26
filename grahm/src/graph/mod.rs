@@ -12,6 +12,6 @@ pub mod types;
 
 // Convenient re-exports
 pub use builder::{normalize_file_id, GraphBuilder};
-pub use engine::{ArchitectureGraph, BlastRadiusReport};
+pub use engine::{default_traversal_kinds, ArchitectureGraph, BlastRadiusReport};
 pub use export::{CentralNodeExport, GraphEdgeExport, GraphExport, GraphNodeExport, GraphSummary};
-pub use types::{EdgeKind, GraphEdge, GraphNode, NodeKind};
+pub use types::{EdgeKind, EdgeKindParseError, GraphEdge, GraphNode, NodeKind};

@@ -565,6 +565,43 @@ fn trace_document_pins_key_sets() {
     assert_keys(&doc["depends_on"][0], node_keys);
 }
 
+#[test]
+fn trace_document_has_no_via_filter_key() {
+    let _iso = hermetic::isolate();
+    // `--via` is a traversal filter, not a document field: the JSON schema must be
+    // identical with and without it, so no `via`/`kinds`-style key may appear at
+    // any level. The renderer takes no filter argument at all, which is the
+    // structural guarantee; this pins it against a future accidental addition.
+    let doc = render::trace_json_value(&trace_products()).unwrap();
+    assert_no_key(&doc, &["via_kinds", "kinds", "filter"]);
+    // The only `via` allowed anywhere is the pinned per-node incoming-kind list.
+    assert_keys(
+        &doc["required_by"][0],
+        &["node_id", "name", "kind", "path", "depth", "via"],
+    );
+}
+
+/// Recursively assert no object anywhere in `value` carries one of `forbidden`.
+fn assert_no_key(value: &serde_json::Value, forbidden: &[&str]) {
+    match value {
+        serde_json::Value::Object(map) => {
+            for (key, child) in map {
+                assert!(
+                    !forbidden.contains(&key.as_str()),
+                    "unexpected key '{key}' in trace document: {value}"
+                );
+                assert_no_key(child, forbidden);
+            }
+        }
+        serde_json::Value::Array(items) => {
+            for item in items {
+                assert_no_key(item, forbidden);
+            }
+        }
+        _ => {}
+    }
+}
+
 // ---------------------------------------------------------------------------
 // One document per invocation (single line, single JSON value)
 // ---------------------------------------------------------------------------

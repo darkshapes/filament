@@ -276,6 +276,21 @@ pub struct TraceArgs {
     #[arg(short = 's', long)]
     pub seed_entry: bool,
 
+    #[arg(
+        long,
+        value_name = "KINDS",
+        long_help = concat!(
+            "Comma-separated edge kinds to traverse (default: all but `contains`)\n",
+            "\nValid kinds:\n",
+            "imports — file imports file\n",
+            "calls — function calls function\n",
+            "routes_to — API route dispatches to handler\n",
+            "inherits_from — class extends/implements base\n",
+            "depends_on — general architectural dependency",
+        )
+    )]
+    pub via: Option<String>,
+
     /// Take seeds from a `fila search -f json` document on stdin instead of running a search
     #[arg(short = 'a', long, conflicts_with = "query")]
     pub attached: bool,

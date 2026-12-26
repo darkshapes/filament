@@ -9,6 +9,7 @@
 //! and a thin stdout writer; the contract tests pin the cores without any subprocess.
 //! Any key-set change requires a `SCHEMA_VERSION` bump.
 
+use std::collections::HashSet;
 use std::io::{self, Write};
 
 use anyhow::Result;
@@ -20,6 +21,7 @@ use crate::dgrep::{IndexProducts, SearchProducts, StatsProducts};
 use crate::model::{ModelEntry, ModelKind};
 use crate::unify::{ExpandedHit, TraceProducts};
 use dgrep::SearchResult;
+use grahm::graph::EdgeKind;
 
 use crate::config::FilaConfig;
 
@@ -808,6 +810,18 @@ fn join_list(items: &[String]) -> String {
     }
 }
 
+/// Comma-separated kind names for the trace header's `Via:` line, in
+/// [`EdgeKind::PARSEABLE`] order so output does not depend on hash iteration.
+/// The set is never empty (`parse_via` rejects an empty selection).
+fn via_list(via: &HashSet<EdgeKind>) -> String {
+    EdgeKind::PARSEABLE
+        .iter()
+        .filter(|k| via.contains(k))
+        .map(|k| k.to_string())
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
 /// Render trace products as one JSON document.
 pub fn trace_json(products: &TraceProducts) -> Result<()> {
     write_json(&trace_json_value(products)?)
@@ -821,12 +835,18 @@ pub fn write_json(value: &Value) -> Result<()> {
 }
 
 /// Render trace products for a human reader.
-pub fn trace_text(products: &TraceProducts) -> Result<()> {
+///
+/// `via` is the active edge-kind filter; printed only when the user set one, so
+/// the default output is unchanged.
+pub fn trace_text(products: &TraceProducts, via: Option<&HashSet<EdgeKind>>) -> Result<()> {
     let mut out = String::new();
     out.push_str("Trace\n");
     out.push_str(&"=".repeat(60));
     out.push('\n');
     out.push_str(&format!("Query: \"{}\"\n\n", products.query));
+    if let Some(via) = via {
+        out.push_str(&format!("Via: {}\n\n", via_list(via)));
+    }
 
     if products.seeds.is_empty() {
         out.push_str("No seeds resolved to graph nodes.\n");

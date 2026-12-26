@@ -125,6 +125,63 @@ fn index_show_without_index_errors_clearly() {
     );
 }
 
+// ---------------------------------------------------------------------------
+// `trace --via` validation (fails before any index/model access)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn trace_via_unknown_kind_errors_listing_valid_options() {
+    let out = fila(&["trace", "--via", "bogus", "q"]);
+    assert_ne!(out.status.code(), Some(0));
+    let err = stderr_of(&out);
+    assert!(
+        err.contains("bogus"),
+        "error must echo the bad entry: {err}"
+    );
+    for kind in [
+        "imports",
+        "calls",
+        "routes_to",
+        "inherits_from",
+        "depends_on",
+    ] {
+        assert!(err.contains(kind), "error omits valid kind {kind}: {err}");
+    }
+}
+
+#[test]
+fn trace_via_contains_errors_with_distinct_message() {
+    let out = fila(&["trace", "--via", "contains", "q"]);
+    assert_ne!(out.status.code(), Some(0));
+    let err = stderr_of(&out);
+    assert!(
+        !err.contains("unknown edge kind"),
+        "contains must not read as an unknown kind: {err}"
+    );
+    assert!(err.contains("contains"), "error must echo the entry: {err}");
+    // The valid options are still listed.
+    for kind in [
+        "imports",
+        "calls",
+        "routes_to",
+        "inherits_from",
+        "depends_on",
+    ] {
+        assert!(err.contains(kind), "error omits valid kind {kind}: {err}");
+    }
+}
+
+#[test]
+fn trace_via_empty_entry_errors() {
+    let out = fila(&["trace", "--via", "imports,,calls", "q"]);
+    assert_ne!(out.status.code(), Some(0));
+    let err = stderr_of(&out);
+    assert!(
+        err.contains("empty entry"),
+        "error must explain the empty entry: {err}"
+    );
+}
+
 // NOTE: an empty `.fila.db` directory is a *valid* LMDB environment (heed
 // initializes it on open), so `index show` on a planted bare dir succeeds with
 // zero chunks rather than failing. The "exists but could not be opened" branch
