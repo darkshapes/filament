@@ -26,7 +26,6 @@ description: Kanban issue and todo list
 > The symbols + ~ and - are used to indicate whether changes are code addition, refactor, or removal.
 > Prefer - ➝ ~ ➝ + in descending desirability.
 
-- +: trace edge-kind tagging: label each `required_by`/`depends_on` entry with the edge kind that reached it (calls/imports/routes_to/contains); `blast_radius` currently merges all incoming kinds and the dependency BFS only excludes `Contains`. Pairs naturally with emitting the declared-but-unbuilt `InheritsFrom` edges in `grahm/src/graph/builder.rs`(.plans/trace-edge-kinds.md)
 - +: trace gets subcommands 'seed, required
 - +:`search` and `trace` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain (../.plans/chainable-pipes.md)
 - ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap. Observable embedding difference.
@@ -53,6 +52,7 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~~trace edge-kind tagging: `ImpactedNode.via` labels each `required_by`/`depends_on` entry with the reaching edge kind(s); `blast_radius` no longer traverses `Contains` edges; `InheritsFrom` edges now emitted (child -> base) from `Symbol.bases` (python/java/js extractors) (.plans/trace-edge-kinds.md)~~
 - ~~caution docs header being injected N times after N regenerations — `insert_blurb` only stripped an exact-match leading copy; whitespace-drifted copies accumulated. Now strips every leading copy whitespace-tolerantly (`docs-gen/src/compose.rs`), regression tests in `docs-gen/tests/blurb.rs`, docs regenerated with one header each (.plans/caution-header.md)~~
 - ~~Fix batch sizing — outer batch 32 (embed/batch.rs:97) < inner ORT batch 256 (embedder.rs:341), so ONNX Runtime never sees more than 32 texts. Raise or remove the outer cap. — outer cap removed; `FastEmbedder` owns ORT batch size via `embed/batching.rs`: `DGREP_BATCH_SIZE` env > `fila.toml [index] batching_size` > RAM-adaptive equation (dims-aware, `adaptive_batch_min=64`, `adaptive_batch_factor=2`); CONFIG.md/FILA-TOML.md updated~~
 - ~~Progress bar issues : ░ never goes away in the first bar, and never shows for the second bar. note the batch HH:MM:SS - this time ealpses with no bar changes.~~

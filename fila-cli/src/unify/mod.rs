@@ -486,6 +486,8 @@ pub struct ImpactedNode {
     pub path: Option<String>,
     /// Shortest distance (in edges) from any seed.
     pub depth: usize,
+    /// Sorted edge-kind strings of the edges that reached this node; empty for seeds.
+    pub via: Vec<String>,
 }
 
 /// Products of a search-seeded traversal.
@@ -604,11 +606,11 @@ pub async fn trace_from_results(
         });
 
         // Impacted closure: the seed plus its transitive dependents.
-        merge_node(&mut required_by, 0, node);
+        merge_node(&mut required_by, 0, node, &[]);
         if let Some(r) = &report {
             for id in &r.transitive_dependents {
                 if let Some(n) = graph.get_node(id) {
-                    merge_node(&mut required_by, 1, n);
+                    merge_node(&mut required_by, 1, n, &incoming_kinds(graph, id));
                 }
             }
         }
@@ -628,7 +630,7 @@ pub async fn trace_from_results(
                 if edge.kind == EdgeKind::Contains || !visited.insert(n.id.clone()) {
                     continue;
                 }
-                merge_node(&mut depends_on, d + 1, n);
+                merge_node(&mut depends_on, d + 1, n, &[edge.kind.to_string()]);
                 frontier.push((n.id.clone(), d + 1));
             }
         }
@@ -650,11 +652,24 @@ pub async fn trace_from_results(
 fn nodes_at(graph: &ArchitectureGraph, ids: &[String], depth: usize) -> Vec<ImpactedNode> {
     ids.iter()
         .filter_map(|id| graph.get_node(id))
-        .map(|n| impacted_node(n, depth))
+        .map(|n| impacted_node(n, depth, &incoming_kinds(graph, &n.id)))
         .collect()
 }
 
-fn impacted_node(node: &GraphNode, depth: usize) -> ImpactedNode {
+/// Sorted, deduplicated kinds of incoming non-Contains edges into `id`.
+fn incoming_kinds(graph: &ArchitectureGraph, id: &str) -> Vec<String> {
+    let mut kinds: Vec<String> = graph
+        .incoming_edges(id)
+        .into_iter()
+        .filter(|(_, e)| e.kind != EdgeKind::Contains)
+        .map(|(_, e)| e.kind.to_string())
+        .collect();
+    kinds.sort();
+    kinds.dedup();
+    kinds
+}
+
+fn impacted_node(node: &GraphNode, depth: usize, via: &[String]) -> ImpactedNode {
     ImpactedNode {
         node_id: node.id.clone(),
         name: node.name.clone(),
@@ -664,13 +679,26 @@ fn impacted_node(node: &GraphNode, depth: usize) -> ImpactedNode {
             .as_ref()
             .map(|p| normalize_rel_path(&p.to_string_lossy())),
         depth,
+        via: via.to_vec(),
     }
 }
 
-fn merge_node(into: &mut HashMap<String, ImpactedNode>, depth: usize, node: &GraphNode) {
-    into.entry(node.id.clone())
-        .and_modify(|e| e.depth = e.depth.min(depth))
-        .or_insert_with(|| impacted_node(node, depth));
+fn merge_node(
+    into: &mut HashMap<String, ImpactedNode>,
+    depth: usize,
+    node: &GraphNode,
+    via: &[String],
+) {
+    let entry = into
+        .entry(node.id.clone())
+        .or_insert_with(|| impacted_node(node, depth, via));
+    entry.depth = entry.depth.min(depth);
+    for k in via {
+        if !entry.via.contains(k) {
+            entry.via.push(k.clone());
+        }
+    }
+    entry.via.sort();
 }
 
 // ---------------------------------------------------------------------------

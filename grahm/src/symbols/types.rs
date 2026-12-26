@@ -160,6 +160,10 @@ pub struct Symbol {
     /// ID of the enclosing parent symbol if nested.
     pub parent_id: Option<String>,
 
+    /// Declared base class / interface names (unresolved; e.g. `Base`, `Iface`).
+    #[serde(default)]
+    pub bases: Vec<String>,
+
     /// Extracted documentation comment if present.
     pub doc_comment: Option<String>,
 

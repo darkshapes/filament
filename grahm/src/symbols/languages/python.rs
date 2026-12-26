@@ -164,6 +164,7 @@ fn extract_function(
         return_type,
         parameters,
         parent_id: parent_id.map(|s| s.to_string()),
+        bases: Vec::new(),
         doc_comment: extract_python_docstring(parsed, node),
         is_async,
         is_static: false,
@@ -193,6 +194,8 @@ fn extract_class(
         Visibility::Public
     };
 
+    let bases = python_base_names(parsed, node);
+
     Some(Symbol {
         id,
         name: name.to_string(),
@@ -205,10 +208,53 @@ fn extract_class(
         return_type: None,
         parameters: Vec::new(),
         parent_id: None,
+        bases,
         doc_comment: extract_python_docstring(parsed, node),
         is_async: false,
         is_static: false,
     })
+}
+
+/// Extract declared base names from a `class_definition` argument list.
+fn python_base_names(parsed: &ParsedSource, node: &Node) -> Vec<String> {
+    let arg_list = match node.child_by_field_name("superclasses") {
+        Some(n) => n,
+        None => return Vec::new(),
+    };
+    let mut names = Vec::new();
+    let mut cursor = arg_list.walk();
+    for child in arg_list.children(&mut cursor) {
+        // keyword_argument covers metaclass=... and other kw bases; skip them.
+        if child.kind() == "keyword_argument" {
+            continue;
+        }
+        match child.kind() {
+            "identifier" => names.push(parsed.node_text(&child).trim().to_string()),
+            "attribute" => {
+                if let Some(n) = child.child_by_field_name("attribute") {
+                    names.push(parsed.node_text(&n).trim().to_string());
+                }
+            }
+            "subscript" => {
+                // Generic[T]: keep the base part before the subscript.
+                let base = child.child_by_field_name("value");
+                if let Some(n) = base {
+                    match n.kind() {
+                        "identifier" => names.push(parsed.node_text(&n).trim().to_string()),
+                        "attribute" => {
+                            if let Some(a) = n.child_by_field_name("attribute") {
+                                names.push(parsed.node_text(&a).trim().to_string());
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+    names.retain(|n| !n.is_empty());
+    super::bases::dedup_keep_order(names)
 }
 
 fn extract_parameters(parsed: &ParsedSource, node: &Node) -> Vec<ParameterInfo> {

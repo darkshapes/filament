@@ -240,6 +240,92 @@ async fn trace_from_results_seeds_and_traverses() {
 }
 
 #[tokio::test]
+async fn trace_entries_carry_via_edge_kinds() {
+    let _iso = hermetic::isolate();
+    let repo = fixture_dir("fixture_d_mixed");
+    let results = vec![hit("worker/src/processor.rs", 1, 4)];
+    let products = unify::trace_from_results(&repo, "batch processing", &results, None, false)
+        .await
+        .expect("trace should succeed");
+
+    let known = [
+        "calls",
+        "imports",
+        "inherits_from",
+        "routes_to",
+        "depends_on",
+    ];
+
+    // required_by: process_batch is reached by a Calls edge from main.
+    let entry = products
+        .required_by
+        .iter()
+        .find(|n| n.node_id == seed_node_id(&products, "process_batch"))
+        .expect("process_batch in required_by");
+    assert!(
+        entry.via.is_empty(),
+        "seed itself carries no via: {:?}",
+        entry.via
+    );
+
+    for node in &products.required_by {
+        if node.node_id == seed_node_id(&products, "process_batch") {
+            continue;
+        }
+        // Nodes reached via Contains-only paths (e.g. file nodes containing a
+        // route, api_route nodes reached via their file's Contains edge)
+        // legitimately carry no non-containment incoming kind.
+        if node.via.is_empty() && (node.kind == "file" || node.kind == "api_route") {
+            continue;
+        }
+        assert!(
+            node.via.iter().any(|k| known.contains(&k.as_str())),
+            "required_by {} (kind {}) has unexpected via {:?}",
+            node.node_id,
+            node.kind,
+            node.via
+        );
+    }
+
+    // depends_on: process_batch has no outgoing edges in this fixture, so it
+    // must be empty; tag a richer fixture to exercise outgoing traversal.
+    assert!(
+        products.depends_on.is_empty(),
+        "unexpected depends_on: {:?}",
+        products.depends_on
+    );
+
+    // fnA calls fnB and imports typeorm; both targets must carry via kinds.
+    let repo_ts = fixture_dir("fixture_d_mixed");
+    let results_a = vec![hit("ts_service/src/a.ts", 2, 5)]; // 0-based fnA
+    let ts_products = unify::trace_from_results(&repo_ts, "fnA", &results_a, None, false)
+        .await
+        .expect("ts trace should succeed");
+    assert!(
+        !ts_products.depends_on.is_empty(),
+        "expected fnA's dependencies in depends_on"
+    );
+    for node in &ts_products.depends_on {
+        assert!(
+            node.via.iter().any(|k| known.contains(&k.as_str())),
+            "depends_on {} has unexpected via {:?}",
+            node.node_id,
+            node.via
+        );
+    }
+}
+
+fn seed_node_id(products: &unify::TraceProducts, name: &str) -> String {
+    products
+        .seeds
+        .iter()
+        .find(|s| s.name == name)
+        .expect("seed")
+        .node_id
+        .clone()
+}
+
+#[tokio::test]
 async fn trace_depth_limits_traversal() {
     let _iso = hermetic::isolate();
     let repo = fixture_dir("fixture_d_mixed");
