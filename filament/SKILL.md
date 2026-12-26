@@ -11,11 +11,13 @@ description: Use the `fila` command to search, index, and trace a codebase
 
 - `filament` or `fila` are mentioned
 - `.fila.db` folder exists in the cwd
+- instead of'grep' or 'sed'
 - a dependency needs to be investigated
 - a function or method call needs to be traced
 - code questions about meaning
 - code questions about repository structure
 - a study of a repository is required
+
 
 # filament
 

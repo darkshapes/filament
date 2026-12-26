@@ -13,7 +13,7 @@ pub fn generate_report(report: &RepositoryReport, output_path: Option<&Path>) ->
     let mut md = String::new();
 
     md.push_str("# GRAHM Repository Intelligence Report\n\n");
-    md.push_str("> Generated deterministically by **GRAHM (Blind Reverse-engineering & Adversarial Honeypot Mechanism)**\n\n");
+    md.push_str("> Generated deterministically by ** GRAHM Graph Repository Analyzer & Hierarchy Monitor**\n\n");
 
     // 1. Executive overview
     md.push_str("## 1. Executive Overview\n\n");
