@@ -5,10 +5,6 @@ library_name: filament
 license_name: MPL-2.0 + Commons Clause 1.0
 description: Command line help instructions
 ---
- <!-- CAUTION
-> Document includes source-code generated content. Edit snippets in
-> `docs-gen/ref/`. Regenerate with `just docs`.
--->
 
  <!-- CAUTION
 > Document includes source-code generated content. Edit snippets in
@@ -35,6 +31,7 @@ JSON shapes: [CLI.md](CLI.md)
 | `-q` or `-f json` | JSON documents only on stdout, no progress bar     |
 
 <!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
+
 ## Advanced Chaining
 
 - `search` output can feed `trace --attached`
@@ -51,7 +48,7 @@ An example chain to narrow retrieval to graph-relevant files, then report blast 
 fila report -o .fila -f json
 fila search "auth middleware" -n .fila/ARCHITECTURE.json -m 10 -f json -q \
   | fila trace --attached -d 2 -f json -q \
-  | jq -c '{impacted: [.impacted[].name]}'
+  | jq -c '{required_by: [.required_by[].name]}'
 ```
 
 Shorter variants:
@@ -75,16 +72,17 @@ fila search "auth middleware" -f json -q | jq -r '.results[].path'
 fila search "auth" -j -f json -q \
   | jq -r '.results[] | "\(.path):\(.start_line)-\(.end_line)"'
 
-# names of everything the seeds impact
-fila trace --attached -f json -q | jq -r '.impacted[].name'
+# names of everything that requires the seeds
+fila trace --attached -f json -q | jq -r '.required_by[].name'
 
-# impacted nodes grouped by file
+# nodes that require the seeds, grouped by file
 fila trace --attached -f json -q \
-  | jq -r '.impacted | group_by(.path)[] | "\(.[0].path): \(length)"'
+  | jq -r '.required_by | group_by(.path)[] | "\(.[0].path): \(length)"'
 
 # candidate allowlist from hotspots, piped straight into search
 fila report -o .fila -f json -q
 jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
   | fila search "auth" -n - -f json -q
 ```
+
 <!-- END GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->

@@ -855,8 +855,11 @@ pub fn trace_text(products: &TraceProducts) -> Result<()> {
     }
     out.push('\n');
 
-    out.push_str(&format!("Impacted ({} nodes):\n", products.impacted.len()));
-    for node in products.impacted.iter().take(20) {
+    out.push_str(&format!(
+        "Required by ({} nodes):\n",
+        products.required_by.len()
+    ));
+    for node in products.required_by.iter().take(20) {
         out.push_str(&format!(
             "  d{} {} ({}){}\n",
             node.depth,
@@ -868,16 +871,16 @@ pub fn trace_text(products: &TraceProducts) -> Result<()> {
                 .unwrap_or_default()
         ));
     }
-    if products.impacted.len() > 20 {
-        out.push_str(&format!("  ... {} more\n", products.impacted.len() - 20));
+    if products.required_by.len() > 20 {
+        out.push_str(&format!("  ... {} more\n", products.required_by.len() - 20));
     }
     out.push('\n');
 
     out.push_str(&format!(
-        "Dependencies ({} nodes):\n",
-        products.dependencies.len()
+        "Depends on ({} nodes):\n",
+        products.depends_on.len()
     ));
-    for node in products.dependencies.iter().take(20) {
+    for node in products.depends_on.iter().take(20) {
         out.push_str(&format!(
             "  d{} {} ({}){}\n",
             node.depth,
@@ -889,11 +892,8 @@ pub fn trace_text(products: &TraceProducts) -> Result<()> {
                 .unwrap_or_default()
         ));
     }
-    if products.dependencies.len() > 20 {
-        out.push_str(&format!(
-            "  ... {} more\n",
-            products.dependencies.len() - 20
-        ));
+    if products.depends_on.len() > 20 {
+        out.push_str(&format!("  ... {} more\n", products.depends_on.len() - 20));
     }
 
     io::stdout().write_all(out.as_bytes())?;

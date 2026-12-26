@@ -8,6 +8,7 @@ use std::path::PathBuf;
 
 use fila_cli::attached::{self, AttachedSearch};
 use fila_cli::unify;
+use fila_hash::schema::DOCUMENT_SCHEMA_VERSION;
 
 fn fixture_dir(name: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -22,7 +23,7 @@ fn fixture_dir(name: &str) -> PathBuf {
 /// A minimal valid search document, versioned at the consumer's schema.
 fn search_doc() -> serde_json::Value {
     serde_json::json!({
-        "schema_version": 1,
+        "schema_version": DOCUMENT_SCHEMA_VERSION,
         "query": "process_batch",
         "results": [{
             "path": "worker/src/processor.rs",
@@ -51,7 +52,8 @@ fn parses_a_valid_search_document() {
 #[test]
 fn rejects_a_schema_version_mismatch_naming_both_versions() {
     let mut doc = search_doc();
-    doc["schema_version"] = serde_json::json!(2);
+    let other = DOCUMENT_SCHEMA_VERSION + 1;
+    doc["schema_version"] = serde_json::json!(other);
     let raw = serde_json::to_vec(&doc).unwrap();
     let err = attached::parse(&raw).unwrap_err().to_string();
     assert!(
@@ -59,11 +61,11 @@ fn rejects_a_schema_version_mismatch_naming_both_versions() {
         "error must name the producer: {err}"
     );
     assert!(
-        err.contains("v2"),
+        err.contains(&format!("v{other}")),
         "error must name producer version: {err}"
     );
     assert!(
-        err.contains("consumes v1"),
+        err.contains(&format!("consumes v{DOCUMENT_SCHEMA_VERSION}")),
         "error must name consumer version: {err}"
     );
 }
@@ -79,8 +81,8 @@ fn rejects_a_document_missing_schema_version() {
 
 #[test]
 fn rejects_a_non_search_document() {
-    let raw = br#"{"schema_version": 1, "paths": []}"#;
-    let err = attached::parse(raw).unwrap_err().to_string();
+    let raw = format!(r#"{{"schema_version": {DOCUMENT_SCHEMA_VERSION}, "paths": []}}"#);
+    let err = attached::parse(raw.as_bytes()).unwrap_err().to_string();
     assert!(err.contains("not a search document"), "clear error: {err}");
 }
 
@@ -144,7 +146,7 @@ async fn a_nonmatching_hit_yields_no_seeds_instead_of_failing() {
         "no seeds expected: {:?}",
         products.seeds
     );
-    assert!(products.impacted.is_empty());
+    assert!(products.required_by.is_empty());
 }
 
 /// Line math stays in `Location::from_search_result`: a hit converted from an

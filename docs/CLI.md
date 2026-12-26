@@ -10,10 +10,6 @@ description: Explicit CLI schema for the fila command tree
 > `docs-gen/ref/`. Regenerate with `just docs`.
 -->
 
- <!-- CAUTION
-> Document includes source-code generated content. Edit snippets in
-> `docs-gen/ref/`. Regenerate with `just docs`.
--->
 
 # CLI Schema
 

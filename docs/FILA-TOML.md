@@ -5,10 +5,6 @@ library_name: filament
 license_name: MPL-2.0 + Commons Clause 1.0
 description: fila.toml config file description and schema definition
 ---
- <!-- CAUTION
-> Document includes source-code generated content. Edit snippets in
-> `docs-gen/ref/`. Regenerate with `just docs`.
--->
 
  <!-- CAUTION
 > Document includes source-code generated content. Edit snippets in
@@ -57,17 +53,18 @@ A mismatched version loads with a warning pointing at
 #### `[search]` — retrieval tuning (dgrep)
 
 <!-- BEGIN GENERATED: search-config | Auto-generated snippet. Do not edit between markers. -->
+
 These settings live in `[search]` in `fila.toml`. The matching CLI flags override
 them for one run only; nothing a flag sets is written back to the file.
 
-| Config key    | Type  | CLI flag  | Meaning                                  |
-| ------------- | ----- | --------- | ---------------------------------------- |
-| `max_results` | int   | `-m`      | Maximum total results per search         |
-| `rerank`      | bool  | `-r`      | Neural reranking (slower, more accurate) |
-| `rerank_top`  | int   | `-t`      | Number of top results to rerank          |
-| `rrf_k`       | float | `--rrf-k` | RRF k parameter for score fusion         |
-| `vector_only` | bool  | `-o`      | Vector-only search (disable hybrid FTS)  |
-<!-- END GENERATED: search-config | Auto-generated snippet. Do not edit between markers. --> |
+| Config key                        | Type                                                     | CLI flag  | Meaning                                  |
+| --------------------------------- | -------------------------------------------------------- | --------- | ---------------------------------------- |
+| `max_results`                     | int                                                      | `-m`      | Maximum total results per search         |
+| `rerank`                          | bool                                                     | `-r`      | Neural reranking (slower, more accurate) |
+| `rerank_top`                      | int                                                      | `-t`      | Number of top results to rerank          |
+| `rrf_k`                           | float                                                    | `--rrf-k` | RRF k parameter for score fusion         |
+| `vector_only`                     | bool                                                     | `-o`      | Vector-only search (disable hybrid FTS)  |
+| <!-- END GENERATED: search-config | Auto-generated snippet. Do not edit between markers. --> |
 
 ## Example Config
 

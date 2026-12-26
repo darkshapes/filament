@@ -22,26 +22,24 @@ description: Kanban issue and todo list
 
 ## High Priority
 
-- ~: Apply "Keep the project license information in the header of `fila-...` Rust files" `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
-
-- ~: integrate library crate readmes (dgrep, grahm, fila-cli, fila-hash, fila-syntax) and filament/SKILL.md into the fragment pipeline: crate READMEs carry stale upstream clone URLs and a self-contradictory dgrep description; decide per crate whether prose belongs in `docs-gen/ref/` fragments or stays hand-written, and compose via `docs-gen/index.toml` markers
-- ~: Apply "Keep the project license information in the header of `fila-...` Rust files" `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
+- ~: caution docs header being injected N times after N regenerations
+- +: trace edge-kind tagging: label each `required_by`/`depends_on` entry with the edge kind that reached it (calls/imports/routes_to/contains); `blast_radius` currently merges all incoming kinds and the dependency BFS only excludes `Contains`. Pairs naturally with emitting the declared-but-unbuilt `InheritsFrom` edges in `grahm/src/graph/builder.rs`
+- +:`search` and `trace` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain (../.plans/chainable-pipes.md)
 - ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap. Observable embedding difference.
-- +: cache tree-sitter parser
-- +: integrate 'calling' feature into library
+- ~: organize: modularize out provider architecture (drop model integration, outsource to llama or uni-xervo)
 
 ## Medium Priority
 
-- ~: organize: modularize out provider architecture
-- ~: regression test for the uncommitted-opening EINVAL (`dgrep/src/vectordb/store.rs:open_sub_dbs`, heed#183): one `ReadStore` serving several reads, plus an assertion that a real index is never reported "not built". heed's own test is a crate-internal `#[test]` covering only its `Env` contract, so it cannot be reused and would not see our call site
-- +: database self maintenance, vector re-indexing, drop orphan chunks
-- +: granular model refusal embedding? vs prefix version efuses an index whose provider/model/fingerprint/dimensions disagree with the active config.
+- +: cache tree-sitter parser
 - +: store project-relative storage_key for portable DBs. instead of canonicalizing paths at walk time
-- +: tree sitter expansions:`grahm` go, java, c#, php, ruby,swift, kotlin, jupyter, JSON, YAML, md, Dart, Protobuf, `dgrep` jupyter, JSON, YAML, md, Dart, Protobuf (Language::Jupyter)
+- ~: Apply "Keep the project license information in the header of `fila-...` Rust files" `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
 - +: find_identifier helper (resolves Foo::bar, destructors), C++ template_declaration unwrapping, record_declaration support in Java/C#, interface/type-alias splitting in Go.
+- ~: regression test for the uncommitted-opening EINVAL (`dgrep/src/vectordb/store.rs:open_sub_dbs`, heed#183): one `ReadStore` serving several reads, plus an assertion that a real index is never reported "not built". heed's own test is a crate-internal `#[test]` covering only its `Env` contract, so it cannot be reused and would not see our call site
 
 ## Low Priority
 
+- +: tree sitter expansions:`grahm` go, java, c#, php, ruby,swift, kotlin, jupyter, JSON, YAML, md, Dart, Protobuf, `dgrep` jupyter, JSON, YAML, md, Dart, Protobuf (Language::Jupyter)
+- +: database self maintenance, vector re-indexing, drop orphan chunks
 - ~: regression test for the uncommitted-opening EINVAL (`dgrep/src/vectordb/store.rs:open_sub_dbs`, heed#183): one `ReadStore` serving several reads, plus an assertion that a real index is never reported "not built". heed's own test is a crate-internal `#[test]` covering only its `Env` contract, so it cannot be reused and would not see our call site
 - ~: line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
 - ~: explore parallelize/concurrency/async embedding for `dgrep` and `grahm`, `rayon`, thread pool, batching `DGREP_BATCH_SIZE,
@@ -91,6 +89,8 @@ description: Kanban issue and todo list
 
 ## Skipped
 
+- ~~: integrate library crate readmes (dgrep, grahm, fila-cli, fila-hash, fila-syntax) and filament/SKILL.md into the fragment pipeline: crate READMEs carry stale upstream clone URLs and a self-contradictory dgrep description; decide per crate whether prose belongs in `docs-gen/ref/` fragments or stays hand-written, and compose via `docs-gen/index.toml` markers~~ the crate readmes are empty, non starter
+- ~~+: integrate 'calling' feature into library~~ already exist
 - ~~wire the dgrep `watch` daemon (`daemon::`, `watch::`) into `fila` subcommands; decide feature pass-through vs default~~piping and lazy index++
 - ~~an idle-shutdown policy (e.g. auto shutdown after 15 min?) ~~ server removed
 - ~~collapse the `watch` feature (daemon) and scan options into a command?~~ lazy index++
@@ -100,6 +100,7 @@ description: Kanban issue and todo list
 
 ??
 
+- +: granular model refusal embedding? vs prefix version efuses an index whose provider/model/fingerprint/dimensions disagree with the active config.
 - fragment sub-slicing: `ref:install` carry `<!-- ref:install:prereq -->` section markers compose subsets (install:prereq + install:model) vs separate summaries? may be over-engineering until the crate-README integration proves 2+ outputs need different subsets
 - grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
   field came from. `fila report` keeps the layers separate within one document. mind the drift

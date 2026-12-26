@@ -495,18 +495,20 @@ pub struct TraceProducts {
     pub query: String,
     /// Seeds actually resolved to graph nodes.
     pub seeds: Vec<TraceSeed>,
-    /// Union of dependents across all seeds (blast-radius closure).
-    pub impacted: Vec<ImpactedNode>,
-    /// Nodes reachable following dependency edges from the seeds.
-    pub dependencies: Vec<ImpactedNode>,
+    /// Union of dependents across all seeds: nodes that require the seeds.
+    #[serde(rename = "required_by")]
+    pub required_by: Vec<ImpactedNode>,
+    /// Nodes the seeds require: reachable following outgoing dependency edges.
+    #[serde(rename = "depends_on")]
+    pub depends_on: Vec<ImpactedNode>,
 }
 
 /// Trace the blast radius of graph seeds derived from a search (Stage 2.3).
 ///
 /// Seeds come from two places: the symbols matched by `search` results, and the
 /// repository's detected entry points when `include_entry_points` is set. The
-/// impacted traversal follows incoming edges (dependents): "what breaks if this
-/// changes"; the dependency traversal follows outgoing edges.
+/// `required_by` traversal follows incoming edges (dependents): "what breaks if
+/// this changes"; the `depends_on` traversal follows outgoing edges.
 pub async fn trace(
     repo: &Path,
     query: &str,
@@ -579,8 +581,8 @@ pub async fn trace_from_results(
     }
 
     let mut seed_out = Vec::new();
-    let mut impacted: HashMap<String, ImpactedNode> = HashMap::new();
-    let mut dependencies: HashMap<String, ImpactedNode> = HashMap::new();
+    let mut required_by: HashMap<String, ImpactedNode> = HashMap::new();
+    let mut depends_on: HashMap<String, ImpactedNode> = HashMap::new();
 
     for (origin, node_id, label) in seeds {
         let Some(node) = graph.get_node(&node_id) else {
@@ -602,11 +604,11 @@ pub async fn trace_from_results(
         });
 
         // Impacted closure: the seed plus its transitive dependents.
-        merge_node(&mut impacted, 0, node);
+        merge_node(&mut required_by, 0, node);
         if let Some(r) = &report {
             for id in &r.transitive_dependents {
                 if let Some(n) = graph.get_node(id) {
-                    merge_node(&mut impacted, 1, n);
+                    merge_node(&mut required_by, 1, n);
                 }
             }
         }
@@ -626,22 +628,22 @@ pub async fn trace_from_results(
                 if edge.kind == EdgeKind::Contains || !visited.insert(n.id.clone()) {
                     continue;
                 }
-                merge_node(&mut dependencies, d + 1, n);
+                merge_node(&mut depends_on, d + 1, n);
                 frontier.push((n.id.clone(), d + 1));
             }
         }
     }
 
-    let mut impacted: Vec<ImpactedNode> = impacted.into_values().collect();
-    impacted.sort_by(|a, b| a.node_id.cmp(&b.node_id));
-    let mut dependencies: Vec<ImpactedNode> = dependencies.into_values().collect();
-    dependencies.sort_by(|a, b| a.node_id.cmp(&b.node_id));
+    let mut required_by: Vec<ImpactedNode> = required_by.into_values().collect();
+    required_by.sort_by(|a, b| a.node_id.cmp(&b.node_id));
+    let mut depends_on: Vec<ImpactedNode> = depends_on.into_values().collect();
+    depends_on.sort_by(|a, b| a.node_id.cmp(&b.node_id));
 
     Ok(TraceProducts {
         query: query.to_string(),
         seeds: seed_out,
-        impacted,
-        dependencies,
+        required_by,
+        depends_on,
     })
 }
 
