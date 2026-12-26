@@ -45,13 +45,17 @@ test: clean
     just docs
     RUST_BACKTRACE=full cargo test --workspace
 
-# Full CI check with interactive tests: fmt, clippy, test, verify
+# Interactive CI check: doc-gen, fmt, clippy, test, verify-ci, verify-docs
 [group('test')]
-ci: clean docs fmt clippy test verify-cli verify-docs verify-model
+ci: clean docs fmt clippy test verify-cli verify-docs
 
-# Automated CI check, skip interactive tests: fmt, clippy, test, verify-docs
+# Full CI check with interactive tests
 [group('test')]
-ci-auto: docs fmt clippy test-auto verify-docs
+ci-full: ci verify-model
+
+# Automated CI, skip interactive, model d/l, doc-gen: fmt, clippy, test, verify-docs
+[group('test')]
+ci-auto: fmt clippy test-auto verify-docs
 
 # Verify LMDB index build/erase/recreate and confirmation.
 [group('test')]

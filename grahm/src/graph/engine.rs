@@ -199,7 +199,9 @@ impl ArchitectureGraph {
     ///
     /// In an architectural graph, edges point from dependent -> dependency (e.g., A imports B).
     /// Therefore, if component B changes, any component that imports or calls B (incoming edges to B)
-    /// is impacted.
+    /// is impacted. Containment is not dependency: a file changing is not a code break,
+    /// so `Contains` edges are never traversed and `Contains` is not counted as evidence
+    /// that a node is a dependent.
     pub fn blast_radius(&self, id: &str, max_depth: Option<usize>) -> Option<BlastRadiusReport> {
         let &start_idx = self.node_map.get(id)?;
         let max_d = max_depth.unwrap_or(usize::MAX);
@@ -218,7 +220,11 @@ impl ArchitectureGraph {
                 continue;
             }
 
-            for neighbor_idx in self.graph.neighbors_directed(curr_idx, Direction::Incoming) {
+            for edge in self.graph.edges_directed(curr_idx, Direction::Incoming) {
+                if edge.weight().kind == EdgeKind::Contains {
+                    continue;
+                }
+                let neighbor_idx = edge.source();
                 if visited.insert(neighbor_idx) {
                     let neighbor_id = self.graph[neighbor_idx].id.clone();
                     if depth == 0 {

@@ -105,7 +105,11 @@ fn insert_blurb(text: &str, blurb: &str) -> String {
     // Strip every leading copy of the blurb, then drop blank separator lines.
     let bl: Vec<&str> = blurb.split('\n').skip_while(|l| l.is_empty()).collect();
     loop {
-        if tail.len() < bl.len() || !tail[..bl.len()].iter().zip(&bl).all(|(a, b)| a.trim() == b.trim())
+        if tail.len() < bl.len()
+            || !tail[..bl.len()]
+                .iter()
+                .zip(&bl)
+                .all(|(a, b)| a.trim() == b.trim())
         {
             break;
         }

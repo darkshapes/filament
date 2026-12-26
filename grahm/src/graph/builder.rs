@@ -163,7 +163,10 @@ impl GraphBuilder {
             }
         }
 
-        // 4. Add API Routes and Route -> Handler / File connections
+        // 4. Add InheritsFrom edges from child symbols to matching base symbol nodes
+        emit_inherits_from(&mut graph, symbol_index, &symbol_name_to_ids);
+
+        // 5. Add API Routes and Route -> Handler / File connections
         for route in &structure_results.routes {
             let route_id = format!("route:{}:{}", route.method, route.path_pattern);
             let mut route_node = GraphNode::new(
@@ -199,7 +202,7 @@ impl GraphBuilder {
             }
         }
 
-        // 5. Add Data Models and File -> Model connections
+        // 6. Add Data Models and File -> Model connections
         for model in &structure_results.data_models {
             let model_id = format!("model:{}", model.name);
             let mut model_node = GraphNode::new(&model_id, &model.name, NodeKind::DataModel)
@@ -219,7 +222,7 @@ impl GraphBuilder {
             }
         }
 
-        // 6. Calls / Invocation relationships: Heuristic matching
+        // 7. Calls / Invocation relationships: Heuristic matching
         for parsed in parsed_files {
             let file_symbols: Vec<_> = symbol_index
                 .iter()
@@ -270,4 +273,32 @@ impl GraphBuilder {
 pub fn normalize_file_id(path: &Path) -> String {
     let norm = path.to_string_lossy().replace('\\', "/");
     format!("file:{}", norm)
+}
+
+/// Emit child -> base `InheritsFrom` edges for symbols with declared base names.
+/// Unresolved base names are skipped silently (no phantom nodes).
+fn emit_inherits_from(
+    graph: &mut ArchitectureGraph,
+    symbol_index: &SymbolIndex,
+    name_to_ids: &HashMap<String, Vec<String>>,
+) {
+    for sym in symbol_index.iter() {
+        if sym.bases.is_empty() {
+            continue;
+        }
+        let child_id = format!("sym:{}", sym.id);
+        for base in &sym.bases {
+            if *base == sym.name {
+                continue;
+            }
+            if let Some(ids) = name_to_ids.get(base.as_str()) {
+                for base_id in ids {
+                    if *base_id == child_id {
+                        continue;
+                    }
+                    graph.add_edge(&child_id, base_id, GraphEdge::new(EdgeKind::InheritsFrom));
+                }
+            }
+        }
+    }
 }

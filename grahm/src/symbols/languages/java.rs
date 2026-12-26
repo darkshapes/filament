@@ -131,6 +131,8 @@ fn extract_type_decl(
     let span = parsed.node_span(node);
     let visibility = extract_java_visibility(parsed, node);
 
+    let bases = java_base_names(parsed, node);
+
     Some(Symbol {
         id,
         name: name.to_string(),
@@ -143,10 +145,46 @@ fn extract_type_decl(
         return_type: None,
         parameters: Vec::new(),
         parent_id: None,
+        bases,
         doc_comment: extract_javadoc(parsed, node),
         is_async: false,
         is_static: node_has_modifier(parsed, node, "static"),
     })
+}
+
+/// Collect declared base names from class/interface heritage fields.
+/// Skips `type_arguments` subtrees so `Foo<T>` yields only `Foo`.
+fn java_base_names(parsed: &ParsedSource, node: &Node) -> Vec<String> {
+    let mut fields: Vec<Option<Node<'_>>> = vec![
+        node.child_by_field_name("superclass"),
+        node.child_by_field_name("interfaces"),
+        node.child_by_field_name("super_interfaces"),
+        node.child_by_field_name("extends_interfaces"),
+    ];
+    // interface heritage is an anonymous extends_interfaces child, not a field.
+    if let Some(n) = find_child_by_kind(node, "extends_interfaces") {
+        fields.push(Some(n));
+    }
+    let mut names = super::bases::collect_field_names(
+        parsed,
+        &fields,
+        &["type_identifier"],
+        &["type_arguments", "type_parameters"],
+    );
+    names.retain(|n| !n.is_empty());
+    super::bases::dedup_keep_order(names)
+}
+
+fn find_child_by_kind<'a>(node: &Node<'a>, kind: &str) -> Option<Node<'a>> {
+    let count = node.child_count();
+    for i in 0..count {
+        if let Some(child) = node.child(i) {
+            if child.kind() == kind {
+                return Some(child);
+            }
+        }
+    }
+    None
 }
 
 fn extract_method(
@@ -195,6 +233,7 @@ fn extract_method(
         return_type,
         parameters,
         parent_id: parent_id.map(|s| s.to_string()),
+        bases: Vec::new(),
         doc_comment: extract_javadoc(parsed, node),
         is_async: false,
         is_static,
@@ -237,6 +276,7 @@ fn extract_constructor(
         return_type: None,
         parameters,
         parent_id: parent_id.map(|s| s.to_string()),
+        bases: Vec::new(),
         doc_comment: extract_javadoc(parsed, node),
         is_async: false,
         is_static: false,

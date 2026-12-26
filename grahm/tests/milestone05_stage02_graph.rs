@@ -243,3 +243,36 @@ fn test_06_graph_export_json_serialization_and_roundtrip() {
         serde_json::from_str(&json_str).expect("Deserialization must succeed");
     assert_eq!(deserialized, export);
 }
+
+#[test]
+fn test_07_blast_radius_excludes_containment_only_dependents() {
+    let mut graph = ArchitectureGraph::new();
+
+    // file_a contains fn_a; caller_fn (in another file) calls fn_a.
+    graph.add_node(GraphNode::new("file_a", "a.rs", NodeKind::File));
+    graph.add_node(GraphNode::new("fn_a", "fn_a", NodeKind::Function));
+    graph.add_node(GraphNode::new("caller_fn", "caller", NodeKind::Function));
+
+    graph.add_edge("file_a", "fn_a", GraphEdge::new(EdgeKind::Contains));
+    graph.add_edge("caller_fn", "fn_a", GraphEdge::new(EdgeKind::Calls));
+
+    // fn_a changes: caller is impacted; the containing file is not (not a code break).
+    let report = graph.blast_radius("fn_a", None).expect("Node should exist");
+    assert_eq!(report.direct_dependents, vec!["caller_fn"]);
+    assert!(!report.direct_dependents.contains(&"file_a".to_string()));
+    assert!(!report.transitive_dependents.contains(&"file_a".to_string()));
+    assert_eq!(report.total_impacted_nodes, 1);
+
+    // A node whose only incoming edge is Contains must never appear as a dependent.
+    // Class contains method_m; nothing else points at method_m.
+    let mut graph2 = ArchitectureGraph::new();
+    graph2.add_node(GraphNode::new("klass", "Klass", NodeKind::Class));
+    graph2.add_node(GraphNode::new("method_m", "method_m", NodeKind::Method));
+    graph2.add_edge("klass", "method_m", GraphEdge::new(EdgeKind::Contains));
+
+    let class_report = graph2
+        .blast_radius("klass", None)
+        .expect("Node should exist");
+    assert!(class_report.direct_dependents.is_empty());
+    assert_eq!(class_report.total_impacted_nodes, 0);
+}

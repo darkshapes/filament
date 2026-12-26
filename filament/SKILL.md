@@ -234,7 +234,7 @@ Terminal stage; no consumer requires it. Schema version `2` (integer).
 | `required_by` | array | Dependents (blast radius), union across all seeds  |
 | `depends_on` | array | Nodes reachable via dependency edges             |
 
-Each node: `node_id`, `name`, `kind`, `path`, `depth` (edges from the nearest seed).
+Each node: `node_id`, `name`, `kind`, `path`, `depth` (edges from the nearest seed), `via` (sorted edge kinds that reached the node; empty for seeds).
 
 ## Failure Contract
 

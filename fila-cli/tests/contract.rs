@@ -195,6 +195,7 @@ fn trace_products() -> TraceProducts {
         kind: "function".into(),
         path: Some("src/App.tsx".into()),
         depth: 1,
+        via: vec!["calls".into()],
     };
     TraceProducts {
         query: "header component".into(),
@@ -558,7 +559,7 @@ fn trace_document_pins_key_sets() {
             "total_impacted",
         ],
     );
-    let node_keys = &["node_id", "name", "kind", "path", "depth"];
+    let node_keys = &["node_id", "name", "kind", "path", "depth", "via"];
     assert_keys(&doc["seeds"][0]["direct_dependents"][0], node_keys);
     assert_keys(&doc["required_by"][0], node_keys);
     assert_keys(&doc["depends_on"][0], node_keys);

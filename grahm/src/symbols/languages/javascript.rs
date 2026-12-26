@@ -183,6 +183,7 @@ fn extract_function(
         return_type,
         parameters,
         parent_id: parent_id.map(|s| s.to_string()),
+        bases: Vec::new(),
         doc_comment: extract_jsdoc_comment(parsed, node),
         is_async,
         is_static: false,
@@ -212,6 +213,8 @@ fn extract_class(
         Visibility::Internal
     };
 
+    let bases = class_base_names(parsed, node);
+
     Some(Symbol {
         id,
         name: name.to_string(),
@@ -224,10 +227,30 @@ fn extract_class(
         return_type: None,
         parameters: Vec::new(),
         parent_id: None,
+        bases,
         doc_comment: extract_jsdoc_comment(parsed, node),
         is_async: false,
         is_static: false,
     })
+}
+
+/// Collect base names from a class's `class_heritage` field.
+/// For member expressions (`extends B.C`) the object identifier is taken;
+/// for TS generic bases (`extends Foo<T>`) the `type_arguments` subtree is skipped.
+fn class_base_names(parsed: &ParsedSource, node: &Node) -> Vec<String> {
+    // class_heritage is an anonymous child, not a named field, in both grammars.
+    let heritage = match find_child_by_kind(node, "class_heritage") {
+        Some(n) => n,
+        None => return Vec::new(),
+    };
+    let mut names = super::bases::collect_field_names(
+        parsed,
+        &[Some(heritage)],
+        &["identifier", "type_identifier"],
+        &["type_arguments", "type_parameters"],
+    );
+    names.retain(|n| !n.is_empty());
+    super::bases::dedup_keep_order(names)
 }
 
 fn extract_method(
@@ -290,6 +313,7 @@ fn extract_method(
         return_type,
         parameters,
         parent_id: parent_id.map(|s| s.to_string()),
+        bases: Vec::new(),
         doc_comment: extract_jsdoc_comment(parsed, node),
         is_async,
         is_static,
@@ -331,10 +355,45 @@ fn extract_interface(
         return_type: None,
         parameters: Vec::new(),
         parent_id: None,
+        bases: interface_base_names(parsed, node),
         doc_comment: extract_jsdoc_comment(parsed, node),
         is_async: false,
         is_static: false,
     })
+}
+
+/// Collect base names from an interface's `extends_type_clause` field,
+/// taking the last dotted segment of nested type identifiers.
+fn interface_base_names(parsed: &ParsedSource, node: &Node) -> Vec<String> {
+    let clause = match find_child_by_kind(node, "extends_type_clause") {
+        Some(n) => n,
+        None => return Vec::new(),
+    };
+    let mut names = super::bases::collect_field_names(
+        parsed,
+        &[Some(clause)],
+        &["type_identifier", "nested_type_identifier"],
+        &["type_arguments", "type_parameters"],
+    );
+    for name in names.iter_mut() {
+        if let Some((_, last)) = name.rsplit_once('.') {
+            *name = last.to_string();
+        }
+    }
+    names.retain(|n| !n.is_empty());
+    super::bases::dedup_keep_order(names)
+}
+
+fn find_child_by_kind<'a>(node: &Node<'a>, kind: &str) -> Option<Node<'a>> {
+    let count = node.child_count();
+    for i in 0..count {
+        if let Some(child) = node.child(i) {
+            if child.kind() == kind {
+                return Some(child);
+            }
+        }
+    }
+    None
 }
 
 fn extract_type_alias(
@@ -374,6 +433,7 @@ fn extract_type_alias(
             .map(|n| parsed.node_text(&n).trim().to_string()),
         parameters: Vec::new(),
         parent_id: None,
+        bases: Vec::new(),
         doc_comment: extract_jsdoc_comment(parsed, node),
         is_async: false,
         is_static: false,
@@ -415,6 +475,7 @@ fn extract_enum(
         return_type: None,
         parameters: Vec::new(),
         parent_id: None,
+        bases: Vec::new(),
         doc_comment: extract_jsdoc_comment(parsed, node),
         is_async: false,
         is_static: false,
@@ -481,6 +542,7 @@ fn extract_variable_declarations(
                     return_type,
                     parameters,
                     parent_id: parent_id.map(|s| s.to_string()),
+                    bases: Vec::new(),
                     doc_comment: extract_jsdoc_comment(parsed, node),
                     is_async,
                     is_static: false,
@@ -509,6 +571,7 @@ fn extract_variable_declarations(
                     }),
                     parameters: Vec::new(),
                     parent_id: parent_id.map(|s| s.to_string()),
+                    bases: Vec::new(),
                     doc_comment: extract_jsdoc_comment(parsed, node),
                     is_async: false,
                     is_static: false,
