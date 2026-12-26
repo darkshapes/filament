@@ -13,9 +13,9 @@
 //!   lines, converted once at the boundary in [`Location::from_search_result`].
 
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
-use anyhow::Result;
+use anyhow::{Context, Result};
 use serde::Serialize;
 
 // Leading `::` disambiguates the extern crates from the `crate::grahm` /
@@ -228,6 +228,9 @@ pub struct JoinedIndex {
     symbols_by_file: HashMap<String, Vec<Symbol>>,
     /// Symbol id -> symbols sharing the same parent (nesting siblings).
     siblings_by_parent: HashMap<String, Vec<Symbol>>,
+    /// Canonical repo root; chunk paths are absolute and must be relativized
+    /// against it before joining.
+    root: PathBuf,
 }
 
 impl std::fmt::Debug for JoinedIndex {
@@ -242,8 +245,11 @@ impl std::fmt::Debug for JoinedIndex {
 impl JoinedIndex {
     /// Run the grahm Stage 01+02 pipeline over `repo` and index its symbols.
     pub async fn load(repo: &Path) -> Result<Self> {
+        let root = repo
+            .canonicalize()
+            .with_context(|| format!("could not resolve '{}'", repo.display()))?;
         let req = ScanRequest {
-            repository: repo.to_path_buf(),
+            repository: root.clone(),
             arch: true,
             ..ScanRequest::new(repo)
         };
@@ -251,11 +257,12 @@ impl JoinedIndex {
         let bundle = products
             .architecture
             .ok_or_else(|| anyhow::anyhow!("architecture bundle missing despite arch=true"))?;
-        Self::from_bundle(bundle)
+        Self::from_bundle(bundle, &root)
     }
 
     /// Build the join from an already-analyzed bundle (tests, reuse).
-    pub fn from_bundle(bundle: ArchitectureAnalysisBundle) -> Result<Self> {
+    /// `root` canonicalizes chunk paths that are absolute.
+    pub fn from_bundle(bundle: ArchitectureAnalysisBundle, root: &Path) -> Result<Self> {
         let mut symbols_by_file: HashMap<String, Vec<Symbol>> = HashMap::new();
         let mut siblings_by_parent: HashMap<String, Vec<Symbol>> = HashMap::new();
         for sym in bundle.symbol_index.iter() {
@@ -272,7 +279,20 @@ impl JoinedIndex {
             bundle,
             symbols_by_file,
             siblings_by_parent,
+            root: root.to_path_buf(),
         })
+    }
+
+    /// Relativize a chunk path (absolute or repo-relative) onto the join key:
+    /// repo-relative, forward-slash.
+    fn rel(&self, path: &str) -> String {
+        let p = Path::new(path);
+        if p.is_absolute() {
+            if let Ok(rel) = p.strip_prefix(&self.root) {
+                return normalize_rel_path(&rel.to_string_lossy());
+            }
+        }
+        normalize_rel_path(path)
     }
 
     /// The underlying architecture bundle (graph, reports, parsed files).
@@ -283,14 +303,14 @@ impl JoinedIndex {
     /// Symbols declared in a repo-relative file path.
     pub fn symbols_in_file(&self, path: &str) -> &[Symbol] {
         self.symbols_by_file
-            .get(&normalize_rel_path(path))
+            .get(&self.rel(path))
             .map(Vec::as_slice)
             .unwrap_or(&[])
     }
 
     /// The innermost symbol containing a 1-based line of `path`.
     pub fn symbol_at(&self, path: &str, line: usize) -> Option<&Symbol> {
-        symbol_at(&self.bundle.symbol_index, path, line)
+        symbol_at(&self.bundle.symbol_index, &self.rel(path), line)
     }
 
     /// Join one search hit with its graph context.

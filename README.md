@@ -34,7 +34,6 @@ cp filament/SKILL.md ~/.agents/skills/filament/SKILL.md
 Detailed manual installation:
 
 <!-- BEGIN GENERATED: install-short | Auto-generated snippet. Do not edit between markers. -->
-
 `filament` runs on MacOS and Linux (Windows via WSL)
 
 Use your package manager (pacman, brew, rpm, apt, etc) to install `protobuf`, `rustup`, OpenSSL
@@ -46,7 +45,6 @@ cargo install just  # `just` command for build scripts
 just install        # `fila` standalone app will be in `~/.local/bin`
 fila model init     # Download embedding model for vector search to `~/.cache/huggingface/hub`
 ```
-
 <!-- END GENERATED: install-short | Auto-generated snippet. Do not edit between markers. -->
 
 ## Usage

@@ -5,6 +5,10 @@ library_name: filament
 license_name: MPL-2.0 + Commons Clause 1.0
 description: Command line help instructions
 ---
+ <!-- CAUTION
+> Document includes source-code generated content. Edit snippets in
+> `docs-gen/ref/`. Regenerate with `just docs`.
+-->
 
  <!-- CAUTION
 > Document includes source-code generated content. Edit snippets in
@@ -31,7 +35,6 @@ JSON shapes: [CLI.md](CLI.md)
 | `-q` or `-f json` | JSON documents only on stdout, no progress bar     |
 
 <!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
-
 ## Advanced Chaining
 
 - `search` output can feed `trace --attached`
@@ -84,5 +87,4 @@ fila report -o .fila -f json -q
 jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
   | fila search "auth" -n - -f json -q
 ```
-
 <!-- END GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
