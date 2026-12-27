@@ -121,6 +121,75 @@ impl std::fmt::Display for EdgeKind {
     }
 }
 
+impl EdgeKind {
+    /// Every kind, in declaration order.
+    pub const ALL: [EdgeKind; 6] = [
+        EdgeKind::Contains,
+        EdgeKind::Imports,
+        EdgeKind::Calls,
+        EdgeKind::RoutesTo,
+        EdgeKind::InheritsFrom,
+        EdgeKind::DependsOn,
+    ];
+
+    /// Kinds accepted by [`EdgeKind::from_str`]; containment is not a dependency.
+    pub const PARSEABLE: [EdgeKind; 5] = [
+        EdgeKind::Imports,
+        EdgeKind::Calls,
+        EdgeKind::RoutesTo,
+        EdgeKind::InheritsFrom,
+        EdgeKind::DependsOn,
+    ];
+}
+
+/// Reasons a string cannot be parsed as an [`EdgeKind`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EdgeKindParseError {
+    /// The input matches no kind accepted by [`EdgeKind::from_str`].
+    Unknown(String),
+    /// `contains` was requested; containment is hierarchy, not dependency.
+    Contains,
+}
+
+impl std::fmt::Display for EdgeKindParseError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let valid = EdgeKind::PARSEABLE
+            .iter()
+            .map(|k| k.to_string())
+            .collect::<Vec<_>>()
+            .join(", ");
+        match self {
+            EdgeKindParseError::Unknown(input) => {
+                write!(f, "unknown edge kind '{input}'; valid options: {valid}")
+            }
+            EdgeKindParseError::Contains => write!(
+                f,
+                "'contains' describes hierarchy, not dependency, so it is not a \
+                 valid edge kind filter; valid options: {valid}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for EdgeKindParseError {}
+
+/// Parse an edge kind from its snake_case [`Display`](std::fmt::Display) name,
+/// case-insensitively. `contains` is rejected: it is not a dependency kind.
+impl std::str::FromStr for EdgeKind {
+    type Err = EdgeKindParseError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        if s.eq_ignore_ascii_case("contains") {
+            return Err(EdgeKindParseError::Contains);
+        }
+        EdgeKind::PARSEABLE
+            .iter()
+            .copied()
+            .find(|k| k.to_string().eq_ignore_ascii_case(s))
+            .ok_or_else(|| EdgeKindParseError::Unknown(s.to_string()))
+    }
+}
+
 /// An edge representing a relationship between two nodes in the graph.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct GraphEdge {

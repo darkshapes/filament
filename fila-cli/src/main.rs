@@ -1,17 +1,20 @@
 //! `fila` binary entry point: parse args, call the library, render once.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context, Result};
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 
-use clap::Parser;
+use clap::{CommandFactory as _, Parser};
 use fila_cli::cli::{
     Cli, Command, ConfigAction, ConfigArgs, IndexAction, IndexArgs, IndexInitArgs, IndexShowArgs,
     ModelAction, ModelArgs, OutputFormat, ReportArgs, SearchArgs, TraceArgs,
 };
 use fila_cli::grahm::{self, ScanRequest};
+use std::collections::HashSet;
+use std::str::FromStr;
 // `dgrep` below is shadowed by `fila_cli::dgrep`; the crate path is explicit.
 use ::dgrep::embed::ModelType;
 use ::dgrep::output as dgrep_output;
@@ -268,12 +271,38 @@ async fn run_index_show(args: IndexShowArgs, paths: &Paths) -> Result<()> {
     }
 }
 
+/// Resolve `--via` into the set of edge kinds the traversal may follow.
+///
+/// `None` keeps the default (every kind except `contains`). An empty list is an
+/// error rather than "follow nothing", which would silently print empty results.
+fn parse_via(raw: Option<&str>) -> Result<Option<HashSet<::grahm::graph::EdgeKind>>> {
+    let Some(raw) = raw else {
+        return Ok(None);
+    };
+    let mut kinds = HashSet::new();
+    for part in raw.split(',') {
+        let name = part.trim();
+        if name.is_empty() {
+            anyhow::bail!("--via contains an empty entry; list comma-separated kinds");
+        }
+        kinds.insert(
+            ::grahm::graph::EdgeKind::from_str(name)
+                .with_context(|| format!("invalid --via entry '{name}'"))?,
+        );
+    }
+    if kinds.is_empty() {
+        anyhow::bail!("--via selected no edge kinds; the traversal would follow nothing");
+    }
+    Ok(Some(kinds))
+}
+
 async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
     let repo = args
         .path
         .clone()
         .unwrap_or_else(|| std::path::PathBuf::from("."));
     set_offline_flag();
+    let via = parse_via(args.via.as_deref())?;
     // Trace seeds via search; `[search]`/`[index].model` flow through the same
     // resolution as `fila search` (tuning keys beyond `max_results` land with
     // trace flag consolidation).
@@ -282,26 +311,38 @@ async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
         let attached = fila_cli::attached::from_stdin()?;
         let query = attached.query.clone();
         let results = attached.to_results();
-        unify::trace_from_results(&repo, &query, &results, args.depth, args.seed_entry).await?
+        unify::TraceQuery::new(&query, &repo)
+            .via(via.clone())
+            .depth(args.depth)
+            .seeds_at_entry_points(args.seed_entry)
+            .trace_results(&results)
+            .await?
     } else {
         let Some(query) = args.query.as_deref() else {
-            anyhow::bail!("a query is required unless --attached is given");
+            // Same contract as bare command groups: help, exit 2.
+            let mut cmd = Cli::command();
+            let trace = cmd
+                .find_subcommand_mut("trace")
+                .context("missing `trace` subcommand definition")?;
+            trace.print_help()?;
+            std::io::stdout().flush()?;
+            std::process::exit(2);
         };
         let effective = resolution::resolve_search(&cfg);
-        unify::trace(
-            &repo,
-            query,
-            args.max_results.unwrap_or(effective.max_results),
-            args.depth,
-            args.seed_entry,
-            resolution::resolve_search_model(None, &cfg.index)?,
-            paths,
-        )
-        .await?
+        unify::TraceQuery::new(query, &repo)
+            .via(via.clone())
+            .depth(args.depth)
+            .seeds_at_entry_points(args.seed_entry)
+            .trace(
+                args.max_results.unwrap_or(effective.max_results),
+                resolution::resolve_search_model(None, &cfg.index)?,
+                paths,
+            )
+            .await?
     };
     match args.format {
         OutputFormat::Json => render::trace_json(&products),
-        OutputFormat::Text => render::trace_text(&products),
+        OutputFormat::Text => render::trace_text(&products, via.as_ref()),
     }
 }
 

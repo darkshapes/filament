@@ -8,6 +8,9 @@ description: Kanban issue and todo list
 
 # TODO
 
+> [!NOTE]
+> Through 2026 it is safe to assume current usage of this software is zero. Resultingly, breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
+
 ## Issue Priority
 
 | --                            | _Impact_         | --            |                |
@@ -17,17 +20,16 @@ description: Kanban issue and todo list
 | Medium - Impaired, Workaround | High             | Moderate      | Low            |
 | Low - Inconvenient            | Moderate         | Low           | Low            |
 
-> [!IMPORTANT]
-> Through 2026 it is safe to assume current usage of this software is zero. Resultingly, breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
-
 ## High Priority
 
 > [!IMPORTANT]
 > The symbols + ~ and - are used to indicate whether changes are code addition, refactor, or removal.
 > Prefer - ➝ ~ ➝ + in descending desirability.
 
-- +: trace gets subcommands 'seed, required
+- +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
+- +: strengthen `--via` test fixtures: fixture_d_mixed lacks a seed with both an imports-reachable and a calls-only dependent (and fnA has no outgoing symbol-level imports edges), so via-filter tests only prove drops, not keeps-and-drops (.plans/trace-via-filter.md Stage 3)
 - +:`search` and `trace` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain (../.plans/chainable-pipes.md)
+- +: cache the grahm bundle (JoinedIndex) with moka, keyed on repo path + scan fingerprint, to cut `trace` latency; today every trace re-runs the full Stage 01+02 pipeline
 - ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap. Observable embedding difference.
 - ~: organize: modularize out provider architecture (drop model integration, outsource to llama or uni-xervo)
 
@@ -37,6 +39,7 @@ description: Kanban issue and todo list
 - +: store project-relative storage_key for portable DBs. instead of canonicalizing paths at walk time
 - ~: Apply "Keep the project license information in the header of `fila-...` Rust files" `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
 - +: find_identifier helper (resolves Foo::bar, destructors), C++ template_declaration unwrapping, record_declaration support in Java/C#, interface/type-alias splitting in Go.
+- +: module-path qualification for python/ts/js/go/java symbol extractors (rust done: file stem seeds the scope); needed before qualified call sites resolve in those languages
 - ~: regression test for the uncommitted-opening EINVAL (`dgrep/src/vectordb/store.rs:open_sub_dbs`, heed#183): one `ReadStore` serving several reads, plus an assertion that a real index is never reported "not built". heed's own test is a crate-internal `#[test]` covering only its `Env` contract, so it cannot be reused and would not see our call site
 
 ## Low Priority
@@ -52,6 +55,8 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~~calls edge heuristic: substring matching (`source.contains("name(")`) produced hub nodes; replaced with token scan in `grahm/src/graph/calls.rs` resolving `Receiver::name(` against `Symbol.qualified_name` (qualified + receiver-suffix keys) and unambiguous bare names only; definition sites skipped, self/duplicate edges suppressed. Rust extractor now qualifies top-level symbols by file module (`processor.rs` -> `processor::*`); `required_by` keeps direct dependents and node `via` uses outgoing (dependency-evidence) kinds; trace text always prints the active `Via:` line and inline `depth:`/`via:` per entry (.plans/calls-edge-qualified.md)~~
+- ~~trace `--via` filter: `--via imports,calls` allowlist restricts which edge kinds the traversal follows (traversal filter, not output filter); `EdgeKind::from_str` + `blast_radius_with_kinds` in grahm, `TraceQuery` builder in fila-cli, `Via:` header in text output, docs + tests (.plans/trace-via-filter.md)~~
 - ~~trace edge-kind tagging: `ImpactedNode.via` labels each `required_by`/`depends_on` entry with the reaching edge kind(s); `blast_radius` no longer traverses `Contains` edges; `InheritsFrom` edges now emitted (child -> base) from `Symbol.bases` (python/java/js extractors) (.plans/trace-edge-kinds.md)~~
 - ~~caution docs header being injected N times after N regenerations — `insert_blurb` only stripped an exact-match leading copy; whitespace-drifted copies accumulated. Now strips every leading copy whitespace-tolerantly (`docs-gen/src/compose.rs`), regression tests in `docs-gen/tests/blurb.rs`, docs regenerated with one header each (.plans/caution-header.md)~~
 - ~~Fix batch sizing — outer batch 32 (embed/batch.rs:97) < inner ORT batch 256 (embedder.rs:341), so ONNX Runtime never sees more than 32 texts. Raise or remove the outer cap. — outer cap removed; `FastEmbedder` owns ORT batch size via `embed/batching.rs`: `DGREP_BATCH_SIZE` env > `fila.toml [index] batching_size` > RAM-adaptive equation (dims-aware, `adaptive_batch_min=64`, `adaptive_batch_factor=2`); CONFIG.md/FILA-TOML.md updated~~
@@ -105,11 +110,6 @@ description: Kanban issue and todo list
 
 ??
 
-- +: granular model refusal embedding? vs prefix version efuses an index whose provider/model/fingerprint/dimensions disagree with the active config.
-- fragment sub-slicing: `ref:install` carry `<!-- ref:install:prereq -->` section markers compose subsets (install:prereq + install:model) vs separate summaries? may be over-engineering until the crate-README integration proves 2+ outputs need different subsets
-- grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
-  field came from. `fila report` keeps the layers separate within one document. mind the drift
-
 - emits 0-based start / exclusive end, the old 0-based leak made find_impact queries unresolvable. Subtle but correct: in the fallback and gap paths A does start + 1 but leaves end unshifted, since a 0-based exclusive bound equals a 1-based inclusive line number. Consumers were updated in lockstep (A mcp/get_chunk.rs:362 subtracts 1 before slicing).
   • GapTracker::mark_covered is off-by-one in both. B semantic.rs:334 / A semantic.rs:677 are identical:
   for i in start_line..=end_line.min(self.covered.len().saturating_sub(1)) {
@@ -127,3 +127,8 @@ description: Kanban issue and todo list
   inclusive-based start. Identical code in B (B semantic.rs:251-252), so this is a shared latent bug, not a regression. It only fires
   when split_if_needed actually splits (chunk > 100 lines or > 2000 chars), and test_chunk_splitting (A semantic.rs:1123) never asserts
   on the line numbers.
+
+- +: granular model refusal embedding? vs prefix version efuses an index whose provider/model/fingerprint/dimensions disagree with the active config.
+- fragment sub-slicing: `ref:install` carry `<!-- ref:install:prereq -->` section markers compose subsets (install:prereq + install:model) vs separate summaries? may be over-engineering until the crate-README integration proves 2+ outputs need different subsets
+- grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
+  field came from. `fila report` keeps the layers separate within one document. mind the drift

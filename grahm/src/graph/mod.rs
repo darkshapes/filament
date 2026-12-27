@@ -6,12 +6,14 @@
 //! Includes cycle detection, topological sorting, blast radius analysis, and JSON serialization.
 
 pub mod builder;
+pub mod calls;
 pub mod engine;
 pub mod export;
 pub mod types;
 
 // Convenient re-exports
 pub use builder::{normalize_file_id, GraphBuilder};
-pub use engine::{ArchitectureGraph, BlastRadiusReport};
+pub use calls::emit_calls_edges;
+pub use engine::{default_traversal_kinds, ArchitectureGraph, BlastRadiusReport};
 pub use export::{CentralNodeExport, GraphEdgeExport, GraphExport, GraphNodeExport, GraphSummary};
-pub use types::{EdgeKind, GraphEdge, GraphNode, NodeKind};
+pub use types::{EdgeKind, EdgeKindParseError, GraphEdge, GraphNode, NodeKind};

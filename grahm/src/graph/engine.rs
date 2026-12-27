@@ -33,6 +33,15 @@ pub struct ArchitectureGraph {
     node_map: HashMap<String, NodeIndex>,
 }
 
+/// Edge kinds followed by [`ArchitectureGraph::blast_radius`]: every kind except `Contains`.
+pub fn default_traversal_kinds() -> HashSet<EdgeKind> {
+    EdgeKind::ALL
+        .iter()
+        .copied()
+        .filter(|k| *k != EdgeKind::Contains)
+        .collect()
+}
+
 impl Default for ArchitectureGraph {
     fn default() -> Self {
         Self::new()
@@ -203,6 +212,19 @@ impl ArchitectureGraph {
     /// so `Contains` edges are never traversed and `Contains` is not counted as evidence
     /// that a node is a dependent.
     pub fn blast_radius(&self, id: &str, max_depth: Option<usize>) -> Option<BlastRadiusReport> {
+        self.blast_radius_with_kinds(id, max_depth, &default_traversal_kinds())
+    }
+
+    /// Compute the blast radius following only edges whose kind is in `allow`.
+    ///
+    /// Same traversal as [`blast_radius`](Self::blast_radius), but the allow set decides
+    /// which incoming edges count as dependency evidence.
+    pub fn blast_radius_with_kinds(
+        &self,
+        id: &str,
+        max_depth: Option<usize>,
+        allow: &HashSet<EdgeKind>,
+    ) -> Option<BlastRadiusReport> {
         let &start_idx = self.node_map.get(id)?;
         let max_d = max_depth.unwrap_or(usize::MAX);
 
@@ -221,7 +243,7 @@ impl ArchitectureGraph {
             }
 
             for edge in self.graph.edges_directed(curr_idx, Direction::Incoming) {
-                if edge.weight().kind == EdgeKind::Contains {
+                if !allow.contains(&edge.weight().kind) {
                     continue;
                 }
                 let neighbor_idx = edge.source();

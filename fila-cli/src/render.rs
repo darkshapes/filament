@@ -9,6 +9,7 @@
 //! and a thin stdout writer; the contract tests pin the cores without any subprocess.
 //! Any key-set change requires a `SCHEMA_VERSION` bump.
 
+use std::collections::HashSet;
 use std::io::{self, Write};
 
 use anyhow::Result;
@@ -18,8 +19,9 @@ use serde_json::{Map, Value};
 use crate::config::EnvSources;
 use crate::dgrep::{IndexProducts, SearchProducts, StatsProducts};
 use crate::model::{ModelEntry, ModelKind};
-use crate::unify::{ExpandedHit, TraceProducts};
+use crate::unify::{ExpandedHit, ImpactedNode, TraceProducts};
 use dgrep::SearchResult;
+use grahm::graph::{default_traversal_kinds, EdgeKind};
 
 use crate::config::FilaConfig;
 
@@ -808,6 +810,19 @@ fn join_list(items: &[String]) -> String {
     }
 }
 
+/// Comma-separated kind names for the trace header's `Via:` line, in
+/// [`EdgeKind::PARSEABLE`] order so output does not depend on hash iteration.
+/// The set is never empty (`parse_via` rejects an empty selection; the default
+/// traversal kinds always contain at least one parseable kind).
+fn via_list(via: &HashSet<EdgeKind>) -> String {
+    EdgeKind::PARSEABLE
+        .iter()
+        .filter(|k| via.contains(k))
+        .map(|k| k.to_string())
+        .collect::<Vec<_>>()
+        .join(",")
+}
+
 /// Render trace products as one JSON document.
 pub fn trace_json(products: &TraceProducts) -> Result<()> {
     write_json(&trace_json_value(products)?)
@@ -820,18 +835,23 @@ pub fn write_json(value: &Value) -> Result<()> {
     Ok(())
 }
 
-/// Render trace products for a human reader.
-pub fn trace_text(products: &TraceProducts) -> Result<()> {
+/// Render trace products as text for a human reader.
+///
+/// The active edge-kind filter is always printed: `via` when the user set one,
+/// otherwise the default traversal kinds the run actually follows. Pure core;
+/// [`trace_text`] writes it to stdout.
+pub fn trace_text_value(products: &TraceProducts, via: Option<&HashSet<EdgeKind>>) -> String {
     let mut out = String::new();
     out.push_str("Trace\n");
     out.push_str(&"=".repeat(60));
     out.push('\n');
     out.push_str(&format!("Query: \"{}\"\n\n", products.query));
+    let effective = via.cloned().unwrap_or_else(default_traversal_kinds);
+    out.push_str(&format!("Via: {}\n\n", via_list(&effective)));
 
     if products.seeds.is_empty() {
         out.push_str("No seeds resolved to graph nodes.\n");
-        io::stdout().write_all(out.as_bytes())?;
-        return Ok(());
+        return out;
     }
 
     out.push_str("Seeds:\n");
@@ -861,14 +881,15 @@ pub fn trace_text(products: &TraceProducts) -> Result<()> {
     ));
     for node in products.required_by.iter().take(20) {
         out.push_str(&format!(
-            "  d{} {} ({}){}\n",
+            "  depth:{} {} ({}){}{}\n",
             node.depth,
             node.name,
             node.kind,
             node.path
                 .as_ref()
                 .map(|p| format!(" [{p}]"))
-                .unwrap_or_default()
+                .unwrap_or_default(),
+            via_suffix(node)
         ));
     }
     if products.required_by.len() > 20 {
@@ -882,20 +903,39 @@ pub fn trace_text(products: &TraceProducts) -> Result<()> {
     ));
     for node in products.depends_on.iter().take(20) {
         out.push_str(&format!(
-            "  d{} {} ({}){}\n",
+            "  depth:{} {} ({}){}{}\n",
             node.depth,
             node.name,
             node.kind,
             node.path
                 .as_ref()
                 .map(|p| format!(" [{p}]"))
-                .unwrap_or_default()
+                .unwrap_or_default(),
+            via_suffix(node)
         ));
     }
     if products.depends_on.len() > 20 {
         out.push_str(&format!("  ... {} more\n", products.depends_on.len() - 20));
     }
 
+    out
+}
+
+/// Inline ` via: k1,k2` suffix for a traversal entry; empty when the node carries no via.
+fn via_suffix(node: &ImpactedNode) -> String {
+    if node.via.is_empty() {
+        String::new()
+    } else {
+        format!(" via: {}", node.via.join(","))
+    }
+}
+
+/// Render trace products for a human reader on stdout.
+///
+/// `via` is the active edge-kind filter; when `None` the default traversal kinds
+/// are printed, so the header always reflects what the traversal followed.
+pub fn trace_text(products: &TraceProducts, via: Option<&HashSet<EdgeKind>>) -> Result<()> {
+    let out = trace_text_value(products, via);
     io::stdout().write_all(out.as_bytes())?;
     Ok(())
 }

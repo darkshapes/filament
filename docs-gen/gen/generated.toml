@@ -96,6 +96,7 @@ Trace blast radius / dependencies using natural-language search
 | `-m`, `--max-results` | Search results used as seeds (default: `search.max_results` from fila.toml, else 10) | - |
 | `-d`, `--depth` | Maximum traversal depth (unbounded by default) | - |
 | `-s`, `--seed-entry` | Also seed from detected entry points | - |
+| `--via` | Comma-separated edge kinds to traverse (default: all but `contains`)  Valid kinds: imports — file imports file calls — function calls function routes_to — API route dispatches to handler inherits_from — class extends/implements base depends_on — general architectural dependency | - |
 | `-a`, `--attached` | Take seeds from a `fila search -f json` document on stdin instead of running a search | - |
 | `-p`, `--path` | Repository to search and analyze (defaults to the current directory) | - |
 | `--config` | Path to a specific fila.toml configuration | - |
