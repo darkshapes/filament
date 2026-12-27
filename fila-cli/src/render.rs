@@ -892,10 +892,10 @@ pub fn trace_text_value(products: &TraceProducts, via: Option<&HashSet<EdgeKind>
 }
 
 /// One line per reaching edge kind, capped at 20 nodes: `┌──` opens a kind
-/// group, `├──` continues an identical kind on the previous line. Nodes with no
-/// via kinds (seeds) print with the bare node marker.
+/// group, `├──` continues the previous line's kind at the same depth. Nodes
+/// with no via kinds (seeds) print with the bare node marker.
 fn write_trace_section(out: &mut String, nodes: &[ImpactedNode]) {
-    let mut prev_kind: Option<&str> = None;
+    let mut prev: Option<(&str, usize)> = None;
     for node in nodes.iter().take(20) {
         let result = match node.path.as_deref() {
             Some(p) => format!("{} [{}]", node.name, p),
@@ -903,11 +903,11 @@ fn write_trace_section(out: &mut String, nodes: &[ImpactedNode]) {
         };
         if node.via.is_empty() {
             out.push_str(&format!("  {} (depth:{})\n", result, node.depth));
-            prev_kind = None;
+            prev = None;
             continue;
         }
         for edge in &node.via {
-            let marker = if prev_kind == Some(edge.kind.as_str()) {
+            let marker = if prev == Some((edge.kind.as_str(), edge.depth)) {
                 "├──"
             } else {
                 "┌──"
@@ -916,7 +916,7 @@ fn write_trace_section(out: &mut String, nodes: &[ImpactedNode]) {
                 "{marker}{}:depth {} {}\n",
                 edge.kind, edge.depth, result
             ));
-            prev_kind = Some(edge.kind.as_str());
+            prev = Some((edge.kind.as_str(), edge.depth));
         }
     }
     if nodes.len() > 20 {
