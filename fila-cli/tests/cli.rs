@@ -59,6 +59,19 @@ fn bare_command_groups_print_help_and_exit_2() {
 }
 
 #[test]
+fn bare_trace_prints_trace_help_and_exits_2() {
+    // No query and no --attached: trace's own help on stdout, exit 2.
+    let out = fila(&["trace"]);
+    assert_eq!(out.status.code(), Some(2), "`fila trace` bare must exit 2");
+    let text = stdout_of(&out);
+    assert!(
+        text.contains("Usage: trace"),
+        "help must be trace's own: {text}"
+    );
+    assert!(text.contains("--attached"), "help must mention --attached");
+}
+
+#[test]
 fn model_list_is_removed() {
     let out = fila(&["model", "list"]);
     assert_ne!(

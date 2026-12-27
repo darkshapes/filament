@@ -1,12 +1,13 @@
 //! `fila` binary entry point: parse args, call the library, render once.
 
+use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context, Result};
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 
-use clap::Parser;
+use clap::{CommandFactory as _, Parser};
 use fila_cli::cli::{
     Cli, Command, ConfigAction, ConfigArgs, IndexAction, IndexArgs, IndexInitArgs, IndexShowArgs,
     ModelAction, ModelArgs, OutputFormat, ReportArgs, SearchArgs, TraceArgs,
@@ -318,7 +319,14 @@ async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
             .await?
     } else {
         let Some(query) = args.query.as_deref() else {
-            anyhow::bail!("a query is required unless --attached is given");
+            // Same contract as bare command groups: help, exit 2.
+            let mut cmd = Cli::command();
+            let trace = cmd
+                .find_subcommand_mut("trace")
+                .context("missing `trace` subcommand definition")?;
+            trace.print_help()?;
+            std::io::stdout().flush()?;
+            std::process::exit(2);
         };
         let effective = resolution::resolve_search(&cfg);
         unify::TraceQuery::new(query, &repo)
