@@ -283,7 +283,9 @@ async fn trace_entries_carry_via_edge_kinds() {
             continue;
         }
         assert!(
-            node.via.iter().any(|k| known.contains(&k.as_str())),
+            node.via
+                .iter()
+                .any(|e| known.contains(&e.kind.as_str()) && e.depth >= 1),
             "required_by {} (kind {}) has unexpected via {:?}",
             node.node_id,
             node.kind,
@@ -311,7 +313,9 @@ async fn trace_entries_carry_via_edge_kinds() {
     );
     for node in &ts_products.depends_on {
         assert!(
-            node.via.iter().any(|k| known.contains(&k.as_str())),
+            node.via
+                .iter()
+                .any(|e| known.contains(&e.kind.as_str()) && e.depth >= 1),
             "depends_on {} has unexpected via {:?}",
             node.node_id,
             node.via
@@ -392,7 +396,7 @@ fn seed_id<'a>(products: &'a unify::TraceProducts, name: &str) -> &'a str {
 }
 
 /// The `via` kinds on `required_by` entries other than the seed itself.
-fn non_seed_via(products: &unify::TraceProducts) -> Vec<Vec<String>> {
+fn non_seed_via(products: &unify::TraceProducts) -> Vec<Vec<unify::ViaEdge>> {
     let seed = seed_id(products, "process_batch");
     products
         .required_by
@@ -418,7 +422,11 @@ async fn via_imports_drops_calls_only_dependents_from_required_by() {
     let default = unify::trace_from_results(&repo, "q", &results, None, false, None)
         .await
         .unwrap();
-    let default_via: Vec<String> = non_seed_via(&default).into_iter().flatten().collect();
+    let default_via: Vec<String> = non_seed_via(&default)
+        .into_iter()
+        .flatten()
+        .map(|e| e.kind)
+        .collect();
     assert!(
         default_via.iter().any(|k| k == "calls"),
         "unfiltered trace must follow calls edges: {default_via:?}"

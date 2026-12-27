@@ -65,6 +65,7 @@ filament/
 ├── fila-syntax/  # Tree-sitter, grammars, AST parsing, tree helpers
 ├── grahm/        # Graphing and repo analysis library. Distilled from `DDharm007/brahm`
 ├── README.md     # <--  you are here
+
 ```
 
 External dependencies:
