@@ -2,21 +2,6 @@
 _default:
     @just --list
 
-# Format the workspace.
-[group('check')]
-fmt:
-    cargo fmt --all
-
-# Lint the workspace.
-[group('check')]
-clippy:
-    cargo clippy --workspace --all-targets -- -D warnings
-
-# Clear old build artifacts.
-[group('check')]
-clean:
-    -rm -rf target
-
 # Build the `fila` standalone release.
 [group('build')]
 build: clean
@@ -32,6 +17,25 @@ docs:
 [group('build')]
 install: clean build docs
     install -Dm755 target/release/fila $HOME/.local/bin/fila
+
+# Run CI, build `fila`, install to `~/.local/bin.`
+[group('build')]
+regen: ci install
+
+# Format the workspace.
+[group('check')]
+fmt:
+    cargo fmt --all
+
+# Lint the workspace.
+[group('check')]
+clippy:
+    cargo clippy --workspace --all-targets -- -D warnings
+
+# Clear old build artifacts.
+[group('check')]
+clean:
+    -rm -rf target
 
 # Run all workspace tests with backtracing.
 [group('test')]

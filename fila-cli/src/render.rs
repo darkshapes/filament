@@ -879,54 +879,48 @@ pub fn trace_text_value(products: &TraceProducts, via: Option<&HashSet<EdgeKind>
         "Required by ({} nodes):\n",
         products.required_by.len()
     ));
-    for node in products.required_by.iter().take(20) {
-        out.push_str(&format!(
-            "  depth:{} {} ({}){}{}\n",
-            node.depth,
-            node.name,
-            node.kind,
-            node.path
-                .as_ref()
-                .map(|p| format!(" [{p}]"))
-                .unwrap_or_default(),
-            via_suffix(node)
-        ));
-    }
-    if products.required_by.len() > 20 {
-        out.push_str(&format!("  ... {} more\n", products.required_by.len() - 20));
-    }
+    write_trace_section(&mut out, &products.required_by);
     out.push('\n');
 
     out.push_str(&format!(
         "Depends on ({} nodes):\n",
         products.depends_on.len()
     ));
-    for node in products.depends_on.iter().take(20) {
-        out.push_str(&format!(
-            "  depth:{} {} ({}){}{}\n",
-            node.depth,
-            node.name,
-            node.kind,
-            node.path
-                .as_ref()
-                .map(|p| format!(" [{p}]"))
-                .unwrap_or_default(),
-            via_suffix(node)
-        ));
-    }
-    if products.depends_on.len() > 20 {
-        out.push_str(&format!("  ... {} more\n", products.depends_on.len() - 20));
-    }
+    write_trace_section(&mut out, &products.depends_on);
 
     out
 }
 
-/// Inline ` via: k1,k2` suffix for a traversal entry; empty when the node carries no via.
-fn via_suffix(node: &ImpactedNode) -> String {
-    if node.via.is_empty() {
-        String::new()
-    } else {
-        format!(" via: {}", node.via.join(","))
+/// One line per reaching edge kind, capped at 20 nodes: `┌──` opens a kind
+/// group, `├──` continues the previous line's kind at the same depth. Nodes
+/// with no via kinds (seeds) print with the bare node marker.
+fn write_trace_section(out: &mut String, nodes: &[ImpactedNode]) {
+    let mut prev: Option<(&str, usize)> = None;
+    for node in nodes.iter().take(20) {
+        let result = match node.path.as_deref() {
+            Some(p) => format!("{} [{}]", node.name, p),
+            None => node.name.clone(),
+        };
+        if node.via.is_empty() {
+            out.push_str(&format!("  {} (depth:{})\n", result, node.depth));
+            prev = None;
+            continue;
+        }
+        for edge in &node.via {
+            let marker = if prev == Some((edge.kind.as_str(), edge.depth)) {
+                "├──"
+            } else {
+                "┌──"
+            };
+            out.push_str(&format!(
+                "{marker}{}:depth {} {}\n",
+                edge.kind, edge.depth, result
+            ));
+            prev = Some((edge.kind.as_str(), edge.depth));
+        }
+    }
+    if nodes.len() > 20 {
+        out.push_str(&format!("  ... {} more\n", nodes.len() - 20));
     }
 }
 

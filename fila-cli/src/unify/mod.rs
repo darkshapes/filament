@@ -488,8 +488,17 @@ pub struct ImpactedNode {
     pub path: Option<String>,
     /// Shortest distance (in edges) from any seed.
     pub depth: usize,
-    /// Sorted edge-kind strings of the edges that reached this node; empty for seeds.
-    pub via: Vec<String>,
+    /// Edges that reached this node, one entry per kind with its distance;
+    /// empty for seeds.
+    pub via: Vec<ViaEdge>,
+}
+
+/// One reaching edge kind with the distance it implies.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ViaEdge {
+    pub kind: String,
+    /// Distance (in edges) from the seed along this kind.
+    pub depth: usize,
 }
 
 /// Products of a search-seeded traversal.
@@ -684,7 +693,15 @@ impl<'a> TraceQuery<'a> {
                     if !allow.contains(&edge.kind) || !visited.insert(n.id.clone()) {
                         continue;
                     }
-                    merge_node(&mut depends_on, d + 1, n, &[edge.kind.to_string()]);
+                    merge_node(
+                        &mut depends_on,
+                        d + 1,
+                        n,
+                        &[ViaEdge {
+                            kind: edge.kind.to_string(),
+                            depth: d + 1,
+                        }],
+                    );
                     frontier.push((n.id.clone(), d + 1));
                 }
             }
@@ -736,12 +753,13 @@ fn nodes_at(
         .collect()
 }
 
-/// Sorted, deduplicated kinds of outgoing edges from `id` that `allow` admits.
+/// Sorted, deduplicated outgoing edges from `id` that `allow` admits, one entry
+/// per kind at the closure distance (1) used by the impacted traversal.
 ///
 /// For a `required_by` (dependent) node this is the dependency evidence: the edge by which
 /// the node reaches the seed's closure (e.g. `main -Calls-> process_batch`), not edges that
 /// merely point into the node.
-fn outgoing_kinds(graph: &ArchitectureGraph, id: &str, allow: &HashSet<EdgeKind>) -> Vec<String> {
+fn outgoing_kinds(graph: &ArchitectureGraph, id: &str, allow: &HashSet<EdgeKind>) -> Vec<ViaEdge> {
     let mut kinds: Vec<String> = graph
         .outgoing_edges(id)
         .into_iter()
@@ -751,9 +769,12 @@ fn outgoing_kinds(graph: &ArchitectureGraph, id: &str, allow: &HashSet<EdgeKind>
     kinds.sort();
     kinds.dedup();
     kinds
+        .into_iter()
+        .map(|kind| ViaEdge { kind, depth: 1 })
+        .collect()
 }
 
-fn impacted_node(node: &GraphNode, depth: usize, via: &[String]) -> ImpactedNode {
+fn impacted_node(node: &GraphNode, depth: usize, via: &[ViaEdge]) -> ImpactedNode {
     ImpactedNode {
         node_id: node.id.clone(),
         name: node.name.clone(),
@@ -771,18 +792,22 @@ fn merge_node(
     into: &mut HashMap<String, ImpactedNode>,
     depth: usize,
     node: &GraphNode,
-    via: &[String],
+    via: &[ViaEdge],
 ) {
     let entry = into
         .entry(node.id.clone())
         .or_insert_with(|| impacted_node(node, depth, via));
     entry.depth = entry.depth.min(depth);
     for k in via {
-        if !entry.via.contains(k) {
-            entry.via.push(k.clone());
+        // Keep the shallowest distance seen per kind.
+        match entry.via.iter_mut().find(|e| e.kind == k.kind) {
+            Some(existing) => existing.depth = existing.depth.min(k.depth),
+            None => entry.via.push(k.clone()),
         }
     }
-    entry.via.sort();
+    entry
+        .via
+        .sort_by(|a, b| (&a.kind, a.depth).cmp(&(&b.kind, b.depth)));
 }
 
 // ---------------------------------------------------------------------------

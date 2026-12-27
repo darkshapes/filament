@@ -15,7 +15,7 @@ use fila_cli::grahm::{AnalysisSummary, LanguageSummary};
 use fila_cli::render;
 use fila_cli::unify::{
     ExpandedHit, HitContext, HitResultJson, ImpactedNode, Neighbor, SymbolRef, TraceProducts,
-    TraceSeed,
+    TraceSeed, ViaEdge,
 };
 
 /// The pinned schema version; documents disagreeing with this fail every test below.
@@ -195,7 +195,10 @@ fn trace_products() -> TraceProducts {
         kind: "function".into(),
         path: Some("src/App.tsx".into()),
         depth: 1,
-        via: vec!["calls".into()],
+        via: vec![ViaEdge {
+            kind: "calls".into(),
+            depth: 1,
+        }],
     };
     TraceProducts {
         query: "header component".into(),
@@ -563,6 +566,7 @@ fn trace_document_pins_key_sets() {
     assert_keys(&doc["seeds"][0]["direct_dependents"][0], node_keys);
     assert_keys(&doc["required_by"][0], node_keys);
     assert_keys(&doc["depends_on"][0], node_keys);
+    assert_keys(&doc["required_by"][0]["via"][0], &["kind", "depth"]);
 }
 
 #[test]
@@ -616,17 +620,12 @@ fn trace_text_nodes_carry_their_via_kinds() {
     let _iso = hermetic::isolate();
     let products = trace_products();
     let text = render::trace_text_value(&products, None);
-    // The fixture node carries `via: ["calls"]`; both sections must surface it inline,
-    // on the entry's own line next to `depth:` and the path (not a flooded sub-line).
+    // The fixture node carries one `calls` edge at depth 1; both sections must
+    // render the tree line with kind, depth, name, and path.
     assert_eq!(
-        text.matches("depth:1 App (function) [src/App.tsx] via: calls")
-            .count(),
+        text.matches("┌──calls:depth 1 App [src/App.tsx]").count(),
         2,
-        "required_by and depends_on entries must each show depth and via inline: {text}"
-    );
-    assert!(
-        !text.contains("\n     via:"),
-        "via must not render on its own line: {text}"
+        "required_by and depends_on entries must each show the tree line: {text}"
     );
 }
 

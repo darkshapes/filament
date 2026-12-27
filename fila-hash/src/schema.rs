@@ -11,7 +11,8 @@ pub const CONFIG_SCHEMA_VERSION: &str = "3.0";
 /// Schema version of every `fila --format json` document (u32). Bump on any
 /// key-set change; `fila-cli/tests/contract.rs` is the enforcement.
 /// 2: `trace` renamed `impacted`/`dependencies` to `required_by`/`depends_on`.
-pub const DOCUMENT_SCHEMA_VERSION: u32 = 2;
+/// 3: `trace` node `via` entries became `{kind, depth}` objects.
+pub const DOCUMENT_SCHEMA_VERSION: u32 = 3;
 
 /// On-disk vector store schema version. Bumped to 2 when content hashing
 /// moved from raw SHA-256 to `fila-hash` domain-separated BLAKE3; stores
