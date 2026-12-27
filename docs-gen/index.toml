@@ -43,6 +43,7 @@ snippet = ["install-short"]
 
 [outputs.skill]
 path = "filament/SKILL.md"
+generate = ["cli-flags"]
 snippet = ["install", "chains", "json-contract"]
 
 [outputs.pipes]

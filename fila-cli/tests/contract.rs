@@ -581,6 +581,55 @@ fn trace_document_has_no_via_filter_key() {
     );
 }
 
+#[test]
+fn trace_text_header_always_shows_active_via_kinds() {
+    let _iso = hermetic::isolate();
+    let products = trace_products();
+
+    // No filter: the header must still state the default kinds the traversal follows.
+    let default = render::trace_text_value(&products, None);
+    assert!(
+        default.contains("Via: imports,calls,routes_to,inherits_from,depends_on"),
+        "default header must list the default traversal kinds: {default}"
+    );
+
+    // Explicit filter: the header reflects exactly what was selected, in parse order.
+    let via: std::collections::HashSet<grahm::graph::EdgeKind> = [
+        grahm::graph::EdgeKind::Calls,
+        grahm::graph::EdgeKind::Imports,
+    ]
+    .into_iter()
+    .collect();
+    let filtered = render::trace_text_value(&products, Some(&via));
+    assert!(
+        filtered.contains("Via: imports,calls"),
+        "filtered header must list the selected kinds: {filtered}"
+    );
+    assert!(
+        !filtered.contains("routes_to"),
+        "unselected kinds must not appear in the header: {filtered}"
+    );
+}
+
+#[test]
+fn trace_text_nodes_carry_their_via_kinds() {
+    let _iso = hermetic::isolate();
+    let products = trace_products();
+    let text = render::trace_text_value(&products, None);
+    // The fixture node carries `via: ["calls"]`; both sections must surface it inline,
+    // on the entry's own line next to `depth:` and the path (not a flooded sub-line).
+    assert_eq!(
+        text.matches("depth:1 App (function) [src/App.tsx] via: calls")
+            .count(),
+        2,
+        "required_by and depends_on entries must each show depth and via inline: {text}"
+    );
+    assert!(
+        !text.contains("\n     via:"),
+        "via must not render on its own line: {text}"
+    );
+}
+
 /// Recursively assert no object anywhere in `value` carries one of `forbidden`.
 fn assert_no_key(value: &serde_json::Value, forbidden: &[&str]) {
     match value {

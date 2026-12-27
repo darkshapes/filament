@@ -654,9 +654,17 @@ impl<'a> TraceQuery<'a> {
             // Impacted closure: the seed plus its transitive dependents.
             merge_node(&mut required_by, 0, node, &[]);
             if let Some(r) = &report {
+                // Direct dependents sit at depth 1; `blast_radius` reports them separately
+                // from `transitive_dependents`, so both must be merged or direct callers are
+                // silently dropped from `required_by`.
+                for id in &r.direct_dependents {
+                    if let Some(n) = graph.get_node(id) {
+                        merge_node(&mut required_by, 1, n, &outgoing_kinds(graph, id, &allow));
+                    }
+                }
                 for id in &r.transitive_dependents {
                     if let Some(n) = graph.get_node(id) {
-                        merge_node(&mut required_by, 1, n, &incoming_kinds(graph, id, &allow));
+                        merge_node(&mut required_by, 1, n, &outgoing_kinds(graph, id, &allow));
                     }
                 }
             }
@@ -724,14 +732,18 @@ fn nodes_at(
 ) -> Vec<ImpactedNode> {
     ids.iter()
         .filter_map(|id| graph.get_node(id))
-        .map(|n| impacted_node(n, depth, &incoming_kinds(graph, &n.id, allow)))
+        .map(|n| impacted_node(n, depth, &outgoing_kinds(graph, &n.id, allow)))
         .collect()
 }
 
-/// Sorted, deduplicated kinds of incoming edges into `id` that `allow` admits.
-fn incoming_kinds(graph: &ArchitectureGraph, id: &str, allow: &HashSet<EdgeKind>) -> Vec<String> {
+/// Sorted, deduplicated kinds of outgoing edges from `id` that `allow` admits.
+///
+/// For a `required_by` (dependent) node this is the dependency evidence: the edge by which
+/// the node reaches the seed's closure (e.g. `main -Calls-> process_batch`), not edges that
+/// merely point into the node.
+fn outgoing_kinds(graph: &ArchitectureGraph, id: &str, allow: &HashSet<EdgeKind>) -> Vec<String> {
     let mut kinds: Vec<String> = graph
-        .incoming_edges(id)
+        .outgoing_edges(id)
         .into_iter()
         .filter(|(_, e)| allow.contains(&e.kind))
         .map(|(_, e)| e.kind.to_string())

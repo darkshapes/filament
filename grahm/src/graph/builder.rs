@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use super::calls::emit_calls_edges;
 use super::engine::ArchitectureGraph;
 use super::types::{EdgeKind, GraphEdge, GraphNode, NodeKind};
 use crate::dependencies::analyzer::DependencyAnalysisResult;
@@ -222,48 +223,8 @@ impl GraphBuilder {
             }
         }
 
-        // 7. Calls / Invocation relationships: Heuristic matching
-        for parsed in parsed_files {
-            let file_symbols: Vec<_> = symbol_index
-                .iter()
-                .filter(|s| {
-                    parsed
-                        .path
-                        .as_ref()
-                        .map(|p| normalize_file_id(p) == normalize_file_id(&s.file_path))
-                        .unwrap_or(false)
-                })
-                .collect();
-
-            for caller in &file_symbols {
-                if caller.kind != SymbolKind::Function && caller.kind != SymbolKind::Method {
-                    continue;
-                }
-
-                let caller_node_id = format!("sym:{}", caller.id);
-
-                // Scan caller signature / doc / source context for known target symbol calls
-                for callee in symbol_index.iter() {
-                    if callee.id == caller.id {
-                        continue;
-                    }
-                    if callee.kind != SymbolKind::Function && callee.kind != SymbolKind::Method {
-                        continue;
-                    }
-
-                    let call_pattern = format!("{}(", callee.name);
-                    if parsed.source.contains(&call_pattern) {
-                        // Avoid adding duplicate edges
-                        let callee_node_id = format!("sym:{}", callee.id);
-                        graph.add_edge(
-                            &caller_node_id,
-                            &callee_node_id,
-                            GraphEdge::new(EdgeKind::Calls),
-                        );
-                    }
-                }
-            }
-        }
+        // 7. Calls / Invocation relationships: qualified call-site heuristic
+        emit_calls_edges(&mut graph, parsed_files, symbol_index);
 
         graph
     }

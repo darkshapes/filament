@@ -9,14 +9,46 @@ use crate::symbols::types::{ParameterInfo, Symbol, SymbolKind, Visibility};
 
 /// Extract all declarations and symbols from a parsed Rust source file.
 pub fn extract_rust_symbols(parsed: &ParsedSource) -> Vec<Symbol> {
-    let file_path = parsed.file_path().unwrap_or(Path::new("unknown.rs"));
+    let file_path = parsed.file_path();
     let mut symbols = Vec::new();
     let root = parsed.root_node();
 
+    // A file is its own module: `src/processor.rs` declares `processor::*`. Seed the
+    // scope from the file stem so top-level items are qualified (`processor::process_batch`)
+    // and qualified call sites resolve. Crate roots (`lib.rs`/`main.rs`) carry no module
+    // prefix. The scope is a *naming* scope only: top-level items stay `Function`/`Struct`
+    // kinds; only `impl`/inline-`mod` nesting (which passes a parent_id / type scope) makes
+    // something a `Method`. Inline `mod`/`impl` blocks layer onto this scope in `extract_nodes`.
+    let module_scope = file_path.and_then(module_name);
+
     // Track active impl blocks so methods can be associated with their target type
-    extract_nodes(parsed, file_path, &root, None, None, &mut symbols);
+    extract_nodes(
+        parsed,
+        file_path.unwrap_or(Path::new("unknown.rs")),
+        &root,
+        module_scope.as_deref(),
+        None,
+        &mut symbols,
+    );
 
     symbols
+}
+
+/// The module name a Rust source file declares, from its file stem.
+///
+/// `src/processor.rs` -> `Some("processor")`; crate roots `lib.rs`/`main.rs` and stemless
+/// paths -> `None` (no prefix). Paths without a `.rs` extension are in-memory sources with
+/// no declared module, so they stay unqualified. Only the immediate stem is used; nested
+/// module paths are built by `extract_nodes` as it descends into inline `mod` blocks.
+fn module_name(file_path: &Path) -> Option<String> {
+    if file_path.extension().and_then(|e| e.to_str()) != Some("rs") {
+        return None;
+    }
+    let stem = file_path.file_stem()?.to_str()?;
+    if stem == "lib" || stem == "main" {
+        return None;
+    }
+    Some(stem.to_string())
 }
 
 fn extract_nodes(
@@ -240,7 +272,9 @@ fn extract_function(
         None => name.to_string(),
     };
 
-    let kind = if current_scope.is_some() {
+    // A function is a method only when nested in a type (`impl` block, via parent_id);
+    // a bare module-naming scope does not demote it.
+    let kind = if parent_id.is_some() {
         SymbolKind::Method
     } else {
         SymbolKind::Function
