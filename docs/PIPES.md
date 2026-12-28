@@ -25,6 +25,10 @@ seam, the agent contract, and `jq` recipes.
 - `search` output can feed `trace --attached`
 - a `report` candidate document narrows `search` with `-n`
 
+`trace --interactive` (`-i`) browses the same results in a ratatui accordion —
+one collapsible section per traversal depth, collapsed by default past 20 entries
+instead of truncated. It needs a terminal and conflicts with `-f`.
+
 automated runs can generate compact documents with no diagnostics
 
 - `-f json -q` or `-j` for metadata-only hits

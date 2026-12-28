@@ -295,6 +295,10 @@ pub struct TraceArgs {
     #[arg(short = 'a', long, conflicts_with = "query")]
     pub attached: bool,
 
+    /// Browse results interactively in a ratatui accordion (requires a terminal)
+    #[arg(short = 'i', long, conflicts_with = "format")]
+    pub interactive: bool,
+
     // --- common flags ---
     /// Repository to search and analyze (defaults to the current directory)
     #[arg(short = 'p', long)]

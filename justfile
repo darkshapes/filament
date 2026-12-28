@@ -18,7 +18,7 @@ docs:
 install: clean build docs
     install -Dm755 target/release/fila $HOME/.local/bin/fila
 
-# Run CI, build `fila`, install to `~/.local/bin.`
+# Regenerate all artifacts. Generate docs, run CI, build `fila`, install to `~/.local/bin.`
 [group('build')]
 regen: ci install
 

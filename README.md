@@ -64,7 +64,7 @@ filament/
 ├── fila-hash/    # Domain-separated BLAKE3 hash fingerprinting
 ├── fila-syntax/  # Tree-sitter, grammars, AST parsing, tree helpers
 ├── grahm/        # Graphing and repo analysis library. Distilled from `DDharm007/brahm`
-├── README.md     # <--  you are here
+└─ README.md     # <--  you are here
 
 ```
 

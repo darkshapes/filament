@@ -26,6 +26,7 @@ description: Kanban issue and todo list
 > The symbols + ~ and - are used to indicate whether changes are code addition, refactor, or removal.
 > Prefer - ➝ ~ ➝ + in descending desirability.
 
+- +:Use ratatui to build an accordion for the trace results, one accordion for each depth collapsed by default if their contents exceed 20, so that the search results can be interactively browsed rather than truncated.
 - +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
 - +: strengthen `--via` test fixtures: fixture_d_mixed lacks a seed with both an imports-reachable and a calls-only dependent (and fnA has no outgoing symbol-level imports edges), so via-filter tests only prove drops, not keeps-and-drops (.plans/trace-via-filter.md Stage 3)
 - +:`search` and `trace` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain (../.plans/chainable-pipes.md)

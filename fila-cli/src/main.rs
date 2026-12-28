@@ -51,12 +51,17 @@ fn init_logging(verbose: bool, quiet: bool, format: OutputFormat) {
 /// offline mode), but a hard guarantee if a future hf-hub honors it. The real
 /// enforcement is the cache preflight inside the data layer
 /// (`dgrep::index`/`search`, which know the resolved model).
+///
+/// Set once at startup, before the async runtime spawns threads: mutating the
+/// environment after threads exist is unsafe on macOS and can corrupt the
+/// environment seen by child processes.
 fn set_offline_flag() {
     unsafe { std::env::set_var("HF_HUB_OFFLINE", "1") };
 }
 
 #[tokio::main]
 async fn main() -> ExitCode {
+    set_offline_flag();
     let cli = Cli::parse();
 
     match run(cli).await {
@@ -117,7 +122,6 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     }
     let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
     let effective = resolution::resolve_search(&cfg);
-    set_offline_flag();
     // Read the candidate document before the index is touched: a bad document or an
     // unreadable file should fail before any model work starts.
     let candidates = match args.narrow.as_deref() {
@@ -181,7 +185,6 @@ async fn run_index_init(args: IndexInitArgs, paths: &Paths) -> Result<()> {
         .unwrap_or_else(|| std::path::PathBuf::from("."));
     let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
     let effective = resolution::resolve_index(args.embedder.as_deref(), &cfg)?;
-    set_offline_flag();
     if args.force {
         wipe_existing_index(&repo, args.global, paths)?;
     } else if existing_index(&repo, args.global, paths)? {
@@ -301,7 +304,6 @@ async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
         .path
         .clone()
         .unwrap_or_else(|| std::path::PathBuf::from("."));
-    set_offline_flag();
     let via = parse_via(args.via.as_deref())?;
     // Trace seeds via search; `[search]`/`[index].model` flow through the same
     // resolution as `fila search` (tuning keys beyond `max_results` land with
@@ -340,6 +342,19 @@ async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
             )
             .await?
     };
+    if args.interactive {
+        if !std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+            // Same contract as bare `trace`: help, exit 2, never a broken terminal.
+            let mut cmd = Cli::command();
+            let trace = cmd
+                .find_subcommand_mut("trace")
+                .context("missing `trace` subcommand definition")?;
+            trace.print_help()?;
+            std::io::stdout().flush()?;
+            std::process::exit(2);
+        }
+        return fila_cli::tui::app::run(products);
+    }
     match args.format {
         OutputFormat::Json => render::trace_json(&products),
         OutputFormat::Text => render::trace_text(&products, via.as_ref()),

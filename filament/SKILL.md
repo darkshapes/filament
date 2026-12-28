@@ -118,6 +118,10 @@ diagnostics and timing breakdowns.
 - `search` output can feed `trace --attached`
 - a `report` candidate document narrows `search` with `-n`
 
+`trace --interactive` (`-i`) browses the same results in a ratatui accordion —
+one collapsible section per traversal depth, collapsed by default past 20 entries
+instead of truncated. It needs a terminal and conflicts with `-f`.
+
 automated runs can generate compact documents with no diagnostics
 
 - `-f json -q` or `-j` for metadata-only hits
@@ -402,6 +406,7 @@ Trace blast radius / dependencies using natural-language search
 | `-s`, `--seed-entry` | Also seed from detected entry points | - |
 | `--via` | Comma-separated edge kinds to traverse (default: all but `contains`)  Valid kinds: imports — file imports file calls — function calls function routes_to — API route dispatches to handler inherits_from — class extends/implements base depends_on — general architectural dependency | - |
 | `-a`, `--attached` | Take seeds from a `fila search -f json` document on stdin instead of running a search | - |
+| `-i`, `--interactive` | Browse results interactively in a ratatui accordion (requires a terminal) | - |
 | `-p`, `--path` | Repository to search and analyze (defaults to the current directory) | - |
 | `--config` | Path to a specific fila.toml configuration | - |
 | `-f`, `--format` | Output document format | `text` |

@@ -18,4 +18,5 @@ pub mod grahm;
 pub mod model;
 pub mod render;
 pub mod resolution;
+pub mod tui;
 pub mod unify;
