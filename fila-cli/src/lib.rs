@@ -19,3 +19,4 @@ pub mod model;
 pub mod render;
 pub mod resolution;
 pub mod unify;
+pub mod tui;

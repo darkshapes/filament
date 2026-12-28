@@ -38,6 +38,8 @@ toml_edit = { workspace = true }
 tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true, features = ["fmt"] }
+ratatui = "0.29.0"
+crossterm = "0.29.0"
 
 [dev-dependencies]
 tempfile = { workspace = true }

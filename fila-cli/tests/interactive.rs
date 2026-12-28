@@ -3,9 +3,15 @@
 //! The prompt only appears on a TTY (see `wipe_existing_index` in main.rs);
 //! the non-TTY refusal is covered in `tests/cli.rs`. These tests allocate a
 //! pseudo-terminal, answer the y/N prompt, and assert the wipe outcome.
+//!
+//! The interactive `trace --interactive` non-TTY contract (help + exit 2) is
+//! covered below. The PTY render test needs a live dgrep index and model
+//! weights (sysv semaphores, no network in the dev sandbox) and is ignored
+//! here; it is run manually outside the sandbox.
 
 use portable_pty::{native_pty_system, CommandBuilder, PtySize};
 use std::io::{Read, Write};
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 fn repo_with_planted_db() -> tempfile::TempDir {
@@ -109,4 +115,53 @@ fn force_prompt_no_cancels_and_keeps_store() {
         repo.path().join(".fila.db").is_dir(),
         "the existing store must survive a cancel"
     );
+}
+
+/// The grahm fixture used by the interactive tests (it has a real graph to
+/// analyze, but the accordion needs no dgrep index).
+fn interactive_fixture() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .parent()
+        .unwrap()
+        .join("grahm")
+        .join("tests")
+        .join("fixtures")
+        .join("fixture_d_mixed")
+}
+
+/// Run `fila trace --interactive <query>` with stdout piped (not a TTY) and
+/// return the exit code and combined output.
+fn run_trace_interactive_non_tty(repo: &std::path::Path) -> (i32, String) {
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_fila"))
+        .arg("trace")
+        .arg("--interactive")
+        .arg("process_batch")
+        .arg("--path")
+        .arg(repo.to_str().unwrap())
+        .output()
+        .expect("failed to spawn fila");
+    let combined = String::from_utf8_lossy(&output.stdout).to_string()
+        + &String::from_utf8_lossy(&output.stderr);
+    (output.status.code().unwrap_or(1), combined)
+}
+
+#[test]
+fn interactive_non_tty_prints_help_and_exits_2() {
+    let repo = interactive_fixture();
+    let (code, out) = run_trace_interactive_non_tty(&repo);
+    assert_eq!(code, 2, "non-TTY must exit 2: {out}");
+    assert!(
+        out.contains("Trace blast radius"),
+        "help must be printed on non-TTY: {out}"
+    );
+}
+
+/// The PTY render test (`trace --interactive` on a TTY) needs a live dgrep
+/// index and model weights, which the dev sandbox denies (sysv semaphores,
+/// no network). It is run manually outside the sandbox; the non-TTY contract
+/// above is the hermetic equivalent.
+#[test]
+#[ignore]
+fn interactive_tty_render_needs_index_manual() {
+    let _ = interactive_fixture();
 }

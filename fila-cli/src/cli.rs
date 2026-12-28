@@ -295,6 +295,11 @@ pub struct TraceArgs {
     #[arg(short = 'a', long, conflicts_with = "query")]
     pub attached: bool,
 
+    /// Open an interactive ratatui accordion over the trace results (TTY only;
+    /// conflicts with `--format json`)
+    #[arg(short = 'i', long)]
+    pub interactive: bool,
+
     // --- common flags ---
     /// Repository to search and analyze (defaults to the current directory)
     #[arg(short = 'p', long)]

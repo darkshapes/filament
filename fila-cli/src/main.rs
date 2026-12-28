@@ -1,6 +1,7 @@
 //! `fila` binary entry point: parse args, call the library, render once.
 
 use std::io::Write as _;
+use std::io::IsTerminal as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -301,6 +302,17 @@ async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
         .path
         .clone()
         .unwrap_or_else(|| std::path::PathBuf::from("."));
+    // Non-TTY interactive runs print help and exit 2 before any search work,
+    // mirroring the bare-`trace` contract.
+    if args.interactive && !std::io::stdout().is_terminal() {
+        let mut cmd = Cli::command();
+        let trace = cmd
+            .find_subcommand_mut("trace")
+            .context("missing `trace` subcommand definition")?;
+        trace.print_help()?;
+        std::io::stdout().flush()?;
+        std::process::exit(2);
+    }
     set_offline_flag();
     let via = parse_via(args.via.as_deref())?;
     // Trace seeds via search; `[search]`/`[index].model` flow through the same
@@ -340,10 +352,37 @@ async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
             )
             .await?
     };
+    if args.interactive {
+        if args.format == OutputFormat::Json {
+            anyhow::bail!("--interactive conflicts with `--format json`");
+        }
+        return run_trace_interactive(args, products);
+    }
     match args.format {
         OutputFormat::Json => render::trace_json(&products),
         OutputFormat::Text => render::trace_text(&products, via.as_ref()),
     }
+}
+
+/// Launch the interactive trace accordion, or print help and exit 2 on a
+/// non-TTY stdout (mirrors the bare-`trace` contract).
+fn run_trace_interactive(_args: &TraceArgs, products: unify::TraceProducts) -> Result<()> {
+    if !std::io::stdout().is_terminal() {
+        let mut cmd = Cli::command();
+        let trace = cmd
+            .find_subcommand_mut("trace")
+            .context("missing `trace` subcommand definition")?;
+        trace.print_help()?;
+        std::io::stdout().flush()?;
+        std::process::exit(2);
+    }
+    let acc = fila_cli::tui::Accordion::from_products(&products);
+    let app = fila_cli::tui::app::App::new(acc);
+    let (guard, terminal) = fila_cli::tui::app::TerminalGuard::new()?;
+    let result = app.run(terminal);
+    drop(guard);
+    result?;
+    Ok(())
 }
 
 fn run_config(args: ConfigArgs, paths: &Paths) -> Result<()> {
