@@ -268,9 +268,9 @@ pub struct TraceArgs {
     #[arg(short = 'm', long)]
     pub max_results: Option<usize>,
 
-    /// Maximum traversal depth (unbounded by default)
-    #[arg(short = 'd', long)]
-    pub depth: Option<usize>,
+    /// Maximum traversal depth (`-1` walks every depth)
+    #[arg(short = 'd', long, default_value_t = 1)]
+    pub depth: i64,
 
     /// Also seed from detected entry points
     #[arg(short = 's', long)]

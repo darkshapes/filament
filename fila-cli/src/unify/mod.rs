@@ -529,7 +529,7 @@ pub struct TraceQuery<'a> {
     repo: &'a Path,
     /// Also seed from the repository's detected entry points.
     seed_entry_points: bool,
-    /// Maximum traversal depth; unbounded when `None`.
+    /// Maximum traversal depth; `None` walks every depth.
     depth: Option<usize>,
     /// Edge kinds the traversal may follow; default (all but `contains`) when `None`.
     via: Option<HashSet<EdgeKind>>,
@@ -555,7 +555,7 @@ impl<'a> TraceQuery<'a> {
         self
     }
 
-    /// Cap the traversal depth; `None` walks without a limit.
+    /// Cap the traversal depth; `None` walks every depth.
     pub fn depth(mut self, depth: Option<usize>) -> Self {
         self.depth = depth;
         self

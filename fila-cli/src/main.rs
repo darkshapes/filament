@@ -296,6 +296,9 @@ fn parse_via(raw: Option<&str>) -> Result<Option<HashSet<::grahm::graph::EdgeKin
     Ok(Some(kinds))
 }
 
+/// Trace depth flag value: `-1` means walk every depth.
+const DEPTH_UNBOUNDED: i64 = -1;
+
 async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
     let repo = args
         .path
@@ -303,6 +306,17 @@ async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
         .unwrap_or_else(|| std::path::PathBuf::from("."));
     set_offline_flag();
     let via = parse_via(args.via.as_deref())?;
+    if args.depth < DEPTH_UNBOUNDED {
+        anyhow::bail!(
+            "--depth must be -1 (all depths) or a non-negative number, got {}",
+            args.depth
+        );
+    }
+    let depth = if args.depth == DEPTH_UNBOUNDED {
+        None
+    } else {
+        Some(args.depth as usize)
+    };
     // Trace seeds via search; `[search]`/`[index].model` flow through the same
     // resolution as `fila search` (tuning keys beyond `max_results` land with
     // trace flag consolidation).
@@ -313,7 +327,7 @@ async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
         let results = attached.to_results();
         unify::TraceQuery::new(&query, &repo)
             .via(via.clone())
-            .depth(args.depth)
+            .depth(depth)
             .seeds_at_entry_points(args.seed_entry)
             .trace_results(&results)
             .await?
@@ -331,7 +345,7 @@ async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
         let effective = resolution::resolve_search(&cfg);
         unify::TraceQuery::new(query, &repo)
             .via(via.clone())
-            .depth(args.depth)
+            .depth(depth)
             .seeds_at_entry_points(args.seed_entry)
             .trace(
                 args.max_results.unwrap_or(effective.max_results),
