@@ -238,7 +238,7 @@ pub fn index_json(products: &IndexProducts) -> Result<()> {
 pub fn index_text(products: &IndexProducts) -> Result<()> {
     let mut out = String::new();
     out.push_str("Index\n");
-    out.push_str(&"=".repeat(60));
+    out.push_str(&"─".repeat(60));
     out.push('\n');
     out.push_str(&format!("Database: {}\n", products.database_path.display()));
     out.push_str(&format!(
@@ -282,7 +282,7 @@ pub fn stats_json(products: &StatsProducts) -> Result<()> {
 pub fn index_stats_text(products: &StatsProducts) -> Result<()> {
     let mut out = String::new();
     out.push_str("Index Statistics\n");
-    out.push_str(&"=".repeat(60));
+    out.push_str(&"─".repeat(60));
     out.push('\n');
     out.push_str(&format!(
         "Database:   {}\n",
@@ -443,7 +443,7 @@ pub fn model_list_json(
 pub fn model_list_text(cache_dir: &std::path::Path, entries: &[ModelEntry]) -> Result<()> {
     let mut out = String::new();
     out.push_str("Models\n");
-    out.push_str(&"=".repeat(60));
+    out.push_str(&"─".repeat(60));
     out.push('\n');
     out.push_str(&format!("Cache: {}\n\n", cache_dir.display()));
     out.push_str(&format!(
@@ -682,7 +682,7 @@ pub fn config_show_text(
 ) -> Result<()> {
     let mut out = String::new();
     out.push_str("Configuration\n");
-    out.push_str(&"=".repeat(60));
+    out.push_str(&"─".repeat(60));
     out.push('\n');
     match config_file {
         Some(path) => out.push_str(&format!("Source: {}\n\n", path.display())),
@@ -856,7 +856,7 @@ pub fn write_json(value: &Value) -> Result<()> {
 pub fn trace_text_value(products: &TraceProducts, via: Option<&HashSet<EdgeKind>>) -> String {
     let mut out = String::new();
     out.push_str("Trace\n");
-    out.push_str(&"=".repeat(60));
+    out.push_str(&"─".repeat(60));
     out.push('\n');
     out.push_str(&format!("Query: \"{}\"\n\n", products.query));
     let effective = via.cloned().unwrap_or_else(default_traversal_kinds);

@@ -702,7 +702,7 @@ pub async fn index(
     // Show final stats
     let db_stats = store.stats()?;
     info_print!("\n{}", " Final Statistics".bright_green().bold());
-    info_print!("{}", "=".repeat(60));
+    info_print!("{}", "─".repeat(60));
     info_print!("   Total chunks: {}", db_stats.total_chunks);
     info_print!("   Total files: {}", db_stats.total_files);
     info_print!(
@@ -752,7 +752,7 @@ pub async fn index(
 /// List all indexed repositories
 pub async fn list(paths: &Paths) -> Result<()> {
     info_print!("{}", " Indexed Repositories".bright_cyan().bold());
-    info_print!("{}", "=".repeat(60));
+    info_print!("{}", "─".repeat(60));
 
     // Check current directory
     let current_dir = std::env::current_dir()?;
@@ -821,7 +821,7 @@ pub async fn stats(paths: &Paths, path: Option<PathBuf>) -> Result<()> {
 
     // Print combined statistics
     info_print!("{}", " Combined Statistics".bright_cyan().bold());
-    info_print!("{}", "=".repeat(60));
+    info_print!("{}", "─".repeat(60));
     info_print!("\n{}", "Overall:".bright_green());
     info_print!("   Total chunks: {}", combined.total_chunks);
     info_print!("   Total files: {}", combined.total_files);
@@ -906,7 +906,7 @@ pub async fn clear(
     }
 
     info_print!("{}", "  Clear Database".bright_yellow().bold());
-    info_print!("{}", "=".repeat(60));
+    info_print!("{}", "─".repeat(60));
 
     for db_path in &db_paths {
         let db_type = if crate::paths::is_local_db_path(db_path) {
