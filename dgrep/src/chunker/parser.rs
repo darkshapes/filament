@@ -155,7 +155,7 @@ mod tests {
         let parser = CodeParser::new();
         let source = r#"
 fn main() {
-    println!("Hello, world!");
+    println!("Hello, 世界!");
 }
         "#;
 
@@ -172,7 +172,7 @@ fn main() {
         let parser = CodeParser::new();
         let source = r#"
 def hello():
-    print("Hello, world!")
+    print("Hello, 世界!")
         "#;
 
         let result = parser.parse(Language::Python, source);
@@ -188,7 +188,7 @@ def hello():
         let parser = CodeParser::new();
         let source = r#"
 function hello() {
-    console.log("Hello, world!");
+    console.log("Hello, 世界!");
 }
         "#;
 

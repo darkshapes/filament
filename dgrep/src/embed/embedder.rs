@@ -7,6 +7,7 @@ use std::str::FromStr;
 use crate::embed::providers;
 use crate::paths::Paths;
 
+use super::announce;
 use super::batching::{self, BatchPlan, BatchTuning};
 
 /// Available embedding models
@@ -300,20 +301,27 @@ impl FastEmbedder {
         paths: &Paths,
         tuning: &BatchTuning,
     ) -> Result<Self> {
-        info_print!("⧖ Loading embedding model: {}", model_type.name());
-        info_print!("   Dimensions: {}", model_type.dimensions());
+        // One process, one session: the banner announces the first load only, so a
+        // command that shares one service across search and sync prints it once.
+        let announce = announce::first_load();
+        if announce {
+            info_print!("⧖ Loading embedding model: {}", model_type.name());
+            info_print!("   Dimensions: {}", model_type.dimensions());
+        }
 
         // Accelerator EPs from build features; CPU-with-arena only when none are
         // configured (ort falls back to CPU silently otherwise).
         let eps = providers::execution_providers();
-        let names = providers::provider_names();
-        if names.is_empty() {
-            info_print!("   Execution provider: CPU (arena allocator)");
-        } else {
-            info_print!(
-                "   Attempting execution providers: {} (falling back to CPU if unavailable)",
-                names.join(", ")
-            );
+        if announce {
+            let names = providers::provider_names();
+            if names.is_empty() {
+                info_print!("   Execution provider: CPU (arena allocator)");
+            } else {
+                info_print!(
+                    "   Attempting execution providers: {} (falling back to CPU if unavailable)",
+                    names.join(", ")
+                );
+            }
         }
         let eps = if eps.is_empty() {
             vec![CPUExecutionProvider::default()
@@ -331,7 +339,9 @@ impl FastEmbedder {
         )
         .map_err(|e| anyhow!("Failed to initialize embedding model: {}", e))?;
 
-        info_print!("Model loaded successfully!");
+        if announce {
+            info_print!("Model loaded successfully");
+        }
 
         // The `///` line is picked up by docs-gen as the env-var purpose
         // (nearest preceding doc line); rustdoc ignores it inside the block.
@@ -346,7 +356,9 @@ impl FastEmbedder {
             env_size.as_deref(),
             batching::available_memory_mb(),
         );
-        info_print!("   Batch size: {} ({})", batch_plan.size, batch_plan.source);
+        if announce {
+            info_print!("   Batch size: {} ({})", batch_plan.size, batch_plan.source);
+        }
 
         Ok(Self {
             model,
@@ -414,6 +426,13 @@ impl FastEmbedder {
     /// Get the model type
     pub fn model_type(&self) -> ModelType {
         self.model_type
+    }
+
+    /// The resolved batch plan this embedder was built with. The batch layer owns
+    /// its mini-batch slicing, so it takes the size from here instead of keeping
+    /// its own constant.
+    pub fn batch_plan(&self) -> BatchPlan {
+        self.batch_plan
     }
 }
 
@@ -562,7 +581,7 @@ mod tests {
     #[ignore] // Requires model
     fn test_embed_single_text() {
         let mut embedder = FastEmbedder::new().unwrap();
-        let embedding = embedder.embed_one("Hello, world!").unwrap();
+        let embedding = embedder.embed_one("Hello, 世界!").unwrap();
 
         assert_eq!(embedding.len(), 384);
         // Check embedding is normalized (roughly unit length)
@@ -575,7 +594,7 @@ mod tests {
     fn test_embed_batch() {
         let mut embedder = FastEmbedder::new().unwrap();
         let texts = vec![
-            "Hello, world!".to_string(),
+            "Hello, 世界!".to_string(),
             "Rust is awesome".to_string(),
             "Code search with AI".to_string(),
         ];

@@ -90,20 +90,24 @@ pub struct BatchEmbedder {
 }
 
 impl BatchEmbedder {
-    /// Create a new batch embedder
-    pub fn new(embedder: Arc<Mutex<FastEmbedder>>) -> Self {
-        Self {
-            embedder,
-            batch_size: 32, // Default batch size
-        }
-    }
-
-    /// Create with custom batch size
-    pub fn with_batch_size(embedder: Arc<Mutex<FastEmbedder>>, batch_size: usize) -> Self {
+    /// Create a batch embedder that slices chunks at `batch_size`.
+    ///
+    /// The size is required and comes from the resolved [`super::BatchPlan`]: a
+    /// hard-coded default here would cap the ORT batch below what the config, the
+    /// environment, or the adaptive equation asked for.
+    ///
+    /// [`super::BatchPlan`]: super::batching::BatchPlan
+    pub fn new(embedder: Arc<Mutex<FastEmbedder>>, batch_size: usize) -> Self {
+        assert!(batch_size >= 1, "batch size must be at least 1");
         Self {
             embedder,
             batch_size,
         }
+    }
+
+    /// The mini-batch size this embedder slices chunks at.
+    pub fn batch_size(&self) -> usize {
+        self.batch_size
     }
 
     /// Embed a batch of chunks, advancing the shared progress bar per batch
@@ -208,44 +212,13 @@ impl BatchEmbedder {
     /// - Docstring (if available)
     /// - Content
     fn prepare_text(&self, chunk: &Chunk) -> String {
-        let mut parts = Vec::new();
-
-        // Model-specific document prefix (e.g. "search_document: " for Nomic)
         let prefix = self
             .embedder
             .lock()
             .expect("embedder mutex poisoned")
             .model_type()
             .document_prefix();
-
-        // Add context breadcrumbs (e.g., "File: main.rs > Class: Server")
-        if !chunk.context.is_empty() {
-            let context = chunk.context.join(" > ");
-            parts.push(format!("Context: {}", context));
-        }
-
-        // Add signature if available (e.g., "fn process(data: Vec<T>) -> Result<T>")
-        if let Some(sig) = &chunk.signature {
-            parts.push(format!("Signature: {}", sig));
-        }
-
-        // Add docstring if available
-        if let Some(doc) = &chunk.docstring {
-            // Clean up docstring
-            let cleaned = clean_docstring(doc);
-            if !cleaned.is_empty() {
-                parts.push(format!("Documentation: {}", cleaned));
-            }
-        }
-
-        // Add main content
-        parts.push(format!("Code:\n{}", chunk.content));
-
-        truncate_to_bytes(
-            &format!("{}{}", prefix, parts.join("\n")),
-            DEFAULT_MAX_INPUT_BYTES,
-        )
-        .to_string()
+        prepare_text_with_prefix(chunk, prefix)
     }
 
     /// Get embedding dimensions
@@ -261,6 +234,38 @@ impl BatchEmbedder {
         let embedder = self.embedder.lock().expect("embedder mutex poisoned");
         (embedder.model_name().to_string(), embedder.dimensions())
     }
+}
+
+/// Prepare chunk text for embedding with a model-specific document prefix.
+///
+/// Combines context breadcrumbs, signature, docstring, and content into a
+/// single string capped at [`DEFAULT_MAX_INPUT_BYTES`].
+fn prepare_text_with_prefix(chunk: &Chunk, prefix: &str) -> String {
+    let mut parts = Vec::new();
+
+    if !chunk.context.is_empty() {
+        let context = chunk.context.join(" > ");
+        parts.push(format!("Context: {}", context));
+    }
+
+    if let Some(sig) = &chunk.signature {
+        parts.push(format!("Signature: {}", sig));
+    }
+
+    if let Some(doc) = &chunk.docstring {
+        let cleaned = clean_docstring(doc);
+        if !cleaned.is_empty() {
+            parts.push(format!("Documentation: {}", cleaned));
+        }
+    }
+
+    parts.push(format!("Code:\n{}", chunk.content));
+
+    truncate_to_bytes(
+        &format!("{}{}", prefix, parts.join("\n")),
+        DEFAULT_MAX_INPUT_BYTES,
+    )
+    .to_string()
 }
 
 /// Clean docstring by removing comment markers
@@ -386,13 +391,6 @@ mod tests {
 
     #[test]
     fn test_prepare_text() {
-        let embedder = Arc::new(Mutex::new(FastEmbedder::new().unwrap_or_else(|_| {
-            // For tests, create a mock if real embedder fails
-            panic!("Cannot create embedder in test");
-        })));
-
-        let batch = BatchEmbedder::new(embedder);
-
         let mut chunk = Chunk::new(
             "fn test() { println!(\"test\"); }".to_string(),
             0,
@@ -404,7 +402,7 @@ mod tests {
         chunk.signature = Some("fn test()".to_string());
         chunk.docstring = Some("/// Test function".to_string());
 
-        let text = batch.prepare_text(&chunk);
+        let text = prepare_text_with_prefix(&chunk, "");
 
         assert!(text.contains("Context: File: test.rs > Function: test"));
         assert!(text.contains("Signature: fn test()"));
@@ -436,7 +434,7 @@ mod tests {
             eprintln!("skipping: embedding model not available");
             return;
         };
-        let mut batch = BatchEmbedder::with_batch_size(Arc::new(Mutex::new(embedder)), 2);
+        let mut batch = BatchEmbedder::new(Arc::new(Mutex::new(embedder)), 2);
 
         let chunks: Vec<Chunk> = (0..5)
             .map(|i| {
@@ -465,7 +463,7 @@ mod tests {
     #[ignore] // Requires model
     fn test_batch_embedder() {
         let embedder = Arc::new(Mutex::new(FastEmbedder::new().unwrap()));
-        let mut batch = BatchEmbedder::new(embedder);
+        let mut batch = BatchEmbedder::new(embedder, 2);
 
         let chunks = vec![
             Chunk::new(

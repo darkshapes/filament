@@ -54,7 +54,7 @@ impl NeuralReranker {
 
         let reranker = TextRerank::try_new(options)?;
 
-        info_print!("Reranker model loaded successfully!");
+        info_print!("Reranker model loaded successfully");
 
         Ok(Self {
             reranker,

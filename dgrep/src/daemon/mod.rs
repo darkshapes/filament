@@ -3,7 +3,8 @@
 //! Picks a single writable database (local if present, else global), debounces
 //! filesystem events, then batch-applies them via [`crate::sync`]. The store is
 //! only held open for the duration of a sync, so other processes can index or
-//! search between batches.
+//! search between batches. The embedding service is built once, before the loop:
+//! every batch reuses that one ONNX session.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -15,7 +16,7 @@ use colored::Colorize;
 
 use crate::chunker::DEFAULT_MAX_FILE_SIZE;
 use crate::database::DatabaseManager;
-use crate::embed::ModelType;
+use crate::embed::EmbeddingService;
 use crate::info_print;
 use crate::paths::Paths;
 use crate::sync;
@@ -71,8 +72,11 @@ pub async fn run_with_signal(
         stats.total_files
     );
 
+    // One session for the daemon's whole life; sync only borrows it.
+    let mut embedding_service = EmbeddingService::with_model(model_type)?;
+
     info_print!("\n{}", " Watching for file changes...".dimmed());
-    watch_loop(db_path, root, model_type, paths, watching).await
+    watch_loop(db_path, root, &mut embedding_service, watching).await
 }
 
 /// Run the watch daemon over the project at `path` (default: cwd).
@@ -83,8 +87,7 @@ pub async fn run(paths: &Paths, path: Option<PathBuf>) -> Result<()> {
 async fn watch_loop(
     db_path: PathBuf,
     root: PathBuf,
-    model_type: ModelType,
-    paths: &Paths,
+    embedding_service: &mut EmbeddingService,
     watching: Arc<AtomicBool>,
 ) -> Result<()> {
     let mut watcher = FileWatcher::new(root);
@@ -115,7 +118,7 @@ async fn watch_loop(
             }
         }
 
-        match sync::sync(&db_path, model_type, paths, DEFAULT_MAX_FILE_SIZE) {
+        match sync::sync(&db_path, embedding_service, DEFAULT_MAX_FILE_SIZE) {
             Ok(report) if !report.is_empty() => {
                 info_print!(
                     "   Index updated ({} changed, {} deleted)",

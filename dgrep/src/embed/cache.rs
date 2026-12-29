@@ -5,6 +5,7 @@ use crate::info_print;
 use anyhow::Result;
 use dashmap::DashMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 /// Cache for embeddings keyed by chunk hash
 ///
@@ -204,6 +205,16 @@ impl CachedBatchEmbedder {
         self.batch_embedder.dimensions()
     }
 
+    /// The mini-batch size the underlying batch embedder slices at.
+    pub fn batch_size(&self) -> usize {
+        self.batch_embedder.batch_size()
+    }
+
+    /// The shared embedder handle (query embedding bypasses the chunk cache).
+    pub fn embedder(&self) -> &Arc<Mutex<super::embedder::FastEmbedder>> {
+        &self.batch_embedder.embedder
+    }
+
     /// Get cache reference
     pub fn cache(&self) -> &EmbeddingCache {
         &self.cache
@@ -388,7 +399,7 @@ mod tests {
                 return;
             }
         };
-        let mut cached = CachedBatchEmbedder::new(BatchEmbedder::new(embedder));
+        let mut cached = CachedBatchEmbedder::new(BatchEmbedder::new(embedder, 2));
         cached.cache.put(&chunk, vec![0.0; 4]);
 
         let embedded = cached.embed_chunks(chunks).unwrap();
