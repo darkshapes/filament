@@ -111,7 +111,7 @@ Trace blast radius / dependencies using natural-language search
 | ------ | ----------- | ------- |
 | query | Natural-language query whose hits seed the traversal (required unless `--attached`) | - |
 | `-m`, `--max-results` | Search results used as seeds (default: `search.max_results` from fila.toml, else 10) | - |
-| `-d`, `--depth` | Maximum traversal depth (unbounded by default) | - |
+| `-d`, `--depth` | Maximum traversal depth (`-1` walks every depth) | `1` |
 | `-s`, `--seed-entry` | Also seed from detected entry points | - |
 | `--via` | Comma-separated edge kinds to traverse (default: all but `contains`)  Valid kinds: imports — file imports file calls — function calls function routes_to — API route dispatches to handler inherits_from — class extends/implements base depends_on — general architectural dependency | - |
 | `-a`, `--attached` | Take seeds from a `fila search -f json` document on stdin instead of running a search | - |

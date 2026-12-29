@@ -296,9 +296,6 @@ fn parse_via(raw: Option<&str>) -> Result<Option<HashSet<::grahm::graph::EdgeKin
     Ok(Some(kinds))
 }
 
-/// Trace depth flag value: `-1` means walk every depth.
-const DEPTH_UNBOUNDED: i64 = -1;
-
 async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
     let repo = args
         .path
@@ -306,6 +303,10 @@ async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
         .unwrap_or_else(|| std::path::PathBuf::from("."));
     set_offline_flag();
     let via = parse_via(args.via.as_deref())?;
+
+    // `-1` walks every depth; any other value is the bound.
+    const DEPTH_UNBOUNDED: i64 = -1;
+
     if args.depth < DEPTH_UNBOUNDED {
         anyhow::bail!(
             "--depth must be -1 (all depths) or a non-negative number, got {}",
@@ -406,6 +407,7 @@ fn run_model(args: &ModelArgs, paths: &Paths) -> Result<()> {
         }
         ModelAction::Show => {
             let entries = model::list(paths)?;
+            // Set by `set_offline_flag` for hub
             match format {
                 OutputFormat::Json => render::model_list_json(
                     &model::effective_cache_dir(paths),

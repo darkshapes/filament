@@ -500,8 +500,9 @@ pub async fn search(
     };
 
     let total_start = Instant::now();
-    // Search only embeds a single query; the default tuning suffices (the env
-    // override still applies inside the embedder).
+    // One service, one ONNX session for the whole command: the query embed and any
+    // per-database sync below share it. Default tuning suffices for search (the env
+    // override still applies inside the embedder); `--update` inherits the same plan.
     let mut embedding_service =
         EmbeddingService::with_model_and_paths(model_type, paths, &BatchTuning::default())?;
     let embed_start = Instant::now();
@@ -514,7 +515,7 @@ pub async fn search(
     for db_path in &db_paths {
         let db_start = Instant::now();
         if req.sync {
-            dgrep::sync::sync(db_path, model_type, paths, req.max_file_size)?;
+            dgrep::sync::sync(db_path, &mut embedding_service, req.max_file_size)?;
         }
 
         // Read-only open: search must not take the LMDB write lock.

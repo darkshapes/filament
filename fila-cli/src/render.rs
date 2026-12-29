@@ -876,14 +876,14 @@ pub fn trace_text_value(products: &TraceProducts, via: Option<&HashSet<EdgeKind>
     out.push('\n');
 
     out.push_str(&format!(
-        "Required by ({} nodes):\n",
+        "Required by ({} nodes) :\n",
         products.required_by.len()
     ));
     write_trace_section(&mut out, &products.required_by);
     out.push('\n');
 
     out.push_str(&format!(
-        "Depends on ({} nodes):\n",
+        "Depends on ({} nodes) :\n",
         products.depends_on.len()
     ));
     write_trace_section(&mut out, &products.depends_on);
@@ -891,32 +891,48 @@ pub fn trace_text_value(products: &TraceProducts, via: Option<&HashSet<EdgeKind>
     out
 }
 
-/// One line per reaching edge kind, capped at 20 nodes: `┌──` opens a kind
-/// group, `├──` continues the previous line's kind at the same depth. Nodes
-/// with no via kinds (seeds) print with the bare node marker.
+/// Flat table, capped at 20 nodes: one line per reaching edge kind, columns
+/// `kind depth name [path]`. Nodes with no via kinds (seeds) print a blank
+/// kind and depth column.
 fn write_trace_section(out: &mut String, nodes: &[ImpactedNode]) {
-    let mut prev: Option<(&str, usize)> = None;
-    for node in nodes.iter().take(20) {
+    let shown = &nodes[..nodes.len().min(20)];
+    let kind_w = shown
+        .iter()
+        .flat_map(|n| n.via.iter())
+        .map(|e| e.kind.len())
+        .max()
+        .unwrap_or(4)
+        .max("kind".len());
+    let depth_w = shown
+        .iter()
+        .map(|n| n.depth.to_string().len())
+        .max()
+        .unwrap_or(5)
+        .max("depth".len());
+    out.push_str(&format!(
+        "  {kind:<kind_w$}  {depth:<depth_w$} name [path]\n",
+        kind = "kind",
+        depth = "depth",
+    ));
+    for node in shown {
         let result = match node.path.as_deref() {
             Some(p) => format!("{} [{}]", node.name, p),
             None => node.name.clone(),
         };
         if node.via.is_empty() {
-            out.push_str(&format!("  {} (depth:{})\n", result, node.depth));
-            prev = None;
+            out.push_str(&format!(
+                "  {kind:<kind_w$}  {depth:<depth_w$} {result}\n",
+                kind = "",
+                depth = "",
+            ));
             continue;
         }
         for edge in &node.via {
-            let marker = if prev == Some((edge.kind.as_str(), edge.depth)) {
-                "├──"
-            } else {
-                "┌──"
-            };
             out.push_str(&format!(
-                "{marker}{}:depth {} {}\n",
-                edge.kind, edge.depth, result
+                "  {kind:<kind_w$}  {depth:<depth_w$} {result}\n",
+                kind = edge.kind,
+                depth = edge.depth,
             ));
-            prev = Some((edge.kind.as_str(), edge.depth));
         }
     }
     if nodes.len() > 20 {

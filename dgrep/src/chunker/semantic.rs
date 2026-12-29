@@ -486,7 +486,7 @@ mod tests {
         let rust_code = r#"
 /// This is a doc comment
 fn hello_world() {
-    println!("Hello, world!");
+    println!("Hello, 世界!");
 }
 
 fn add(a: i32, b: i32) -> i32 {

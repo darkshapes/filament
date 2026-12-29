@@ -10,9 +10,8 @@ use std::path::Path;
 use anyhow::Result;
 
 use crate::chunker::SemanticChunker;
-use crate::embed::{BatchTuning, EmbeddingService, ModelType};
+use crate::embed::EmbeddingService;
 use crate::file::FileWalker;
-use crate::paths::Paths;
 use crate::vectordb::VectorStore;
 
 /// Number of files touched by a sync: updated, added, or removed.
@@ -33,19 +32,21 @@ impl SyncReport {
 /// bytes are skipped (not read) with a warning.
 ///
 /// Errors without touching the database when its recorded model differs from
-/// `model`: stored embeddings came from a different model/dimension set and
-/// cannot be compared against new queries, and erasing them is never automatic.
+/// the service's model: stored embeddings came from a different model/dimension
+/// set and cannot be compared against new queries, and erasing them is never
+/// automatic.
+///
+/// The caller owns `embedding_service` so one process loads one ONNX session and
+/// shares it across search and every sync.
 pub fn sync(
     db_path: &Path,
-    model_type: ModelType,
-    paths: &Paths,
+    embedding_service: &mut EmbeddingService,
     max_file_size: usize,
 ) -> Result<SyncReport> {
+    let model_type = embedding_service.model_type();
     let project_root = db_path.parent().unwrap_or(Path::new("."));
     let (files, _) = FileWalker::new(project_root.to_path_buf()).walk()?;
 
-    let mut embedding_service =
-        EmbeddingService::with_model_and_paths(model_type, paths, &BatchTuning::default())?;
     let mut chunker = SemanticChunker::new(100, 2000, 10).with_max_file_size(max_file_size);
     let mut store = VectorStore::new(db_path, model_type.dimensions())?;
 
@@ -123,9 +124,20 @@ pub fn sync(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::embed::FastEmbedder;
+    use crate::embed::{BatchTuning, EmbeddingService, ModelType};
     use crate::paths::Paths;
     use tempfile::tempdir;
+
+    /// Build a service, or `None` when the model is not cached (tests skip).
+    fn service(model: ModelType, paths: &Paths) -> Option<EmbeddingService> {
+        match EmbeddingService::with_model_and_paths(model, paths, &BatchTuning::default()) {
+            Ok(service) => Some(service),
+            Err(e) => {
+                eprintln!("skipping: embedding model unavailable: {e}");
+                None
+            }
+        }
+    }
 
     // End-to-end: sync persists the model record so the mismatch check above can
     // fire on a later run with a different model. Skipped when the model is absent.
@@ -137,11 +149,9 @@ mod tests {
             Paths::from_env().model_cache().to_path_buf(),
         );
         let model = ModelType::AllMiniLML6V2Q;
-        // Model load failure => the model is not cached; skip (sync would fail too).
-        if FastEmbedder::with_model_and_paths(model, &paths, &BatchTuning::default()).is_err() {
-            eprintln!("skipping: embedding model not available");
+        let Some(mut service) = service(model, &paths) else {
             return;
-        }
+        };
 
         std::fs::write(
             dir.path().join("sample.rs"),
@@ -150,7 +160,7 @@ mod tests {
         .unwrap();
         let db_path = dir.path().join(".fila.db");
 
-        let Ok(report) = sync(&db_path, model, &paths, 1_000_000)
+        let Ok(report) = sync(&db_path, &mut service, 1_000_000)
             .inspect_err(|e| eprintln!("skipping: LMDB unavailable in this environment: {e}"))
         else {
             return;
@@ -217,17 +227,10 @@ mod tests {
             dir.path().join("state"),
             Paths::from_env().model_cache().to_path_buf(),
         );
-        // Model load failure => the model is not cached; skip (sync would fail too).
-        if FastEmbedder::with_model_and_paths(
-            ModelType::AllMiniLML6V2Q,
-            &paths,
-            &BatchTuning::default(),
-        )
-        .is_err()
-        {
-            eprintln!("skipping: embedding model not available");
+        let model = ModelType::AllMiniLML6V2Q;
+        let Some(mut service) = service(model, &paths) else {
             return;
-        }
+        };
 
         let db_path = dir.path().join(".fila.db");
         let Ok(mut store) = VectorStore::new(&db_path, 384)
@@ -241,7 +244,7 @@ mod tests {
             .unwrap();
         drop(store);
 
-        let err = sync(&db_path, ModelType::AllMiniLML6V2Q, &paths, 1_000_000)
+        let err = sync(&db_path, &mut service, 1_000_000)
             .expect_err("model mismatch must error, not wipe");
         let msg = format!("{err:#}");
         assert!(

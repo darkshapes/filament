@@ -90,20 +90,24 @@ pub struct BatchEmbedder {
 }
 
 impl BatchEmbedder {
-    /// Create a new batch embedder
-    pub fn new(embedder: Arc<Mutex<FastEmbedder>>) -> Self {
-        Self {
-            embedder,
-            batch_size: 32, // Default batch size
-        }
-    }
-
-    /// Create with custom batch size
-    pub fn with_batch_size(embedder: Arc<Mutex<FastEmbedder>>, batch_size: usize) -> Self {
+    /// Create a batch embedder that slices chunks at `batch_size`.
+    ///
+    /// The size is required and comes from the resolved [`super::BatchPlan`]: a
+    /// hard-coded default here would cap the ORT batch below what the config, the
+    /// environment, or the adaptive equation asked for.
+    ///
+    /// [`super::BatchPlan`]: super::batching::BatchPlan
+    pub fn new(embedder: Arc<Mutex<FastEmbedder>>, batch_size: usize) -> Self {
+        assert!(batch_size >= 1, "batch size must be at least 1");
         Self {
             embedder,
             batch_size,
         }
+    }
+
+    /// The mini-batch size this embedder slices chunks at.
+    pub fn batch_size(&self) -> usize {
+        self.batch_size
     }
 
     /// Embed a batch of chunks, advancing the shared progress bar per batch
@@ -391,7 +395,7 @@ mod tests {
             panic!("Cannot create embedder in test");
         })));
 
-        let batch = BatchEmbedder::new(embedder);
+        let batch = BatchEmbedder::new(embedder, 32);
 
         let mut chunk = Chunk::new(
             "fn test() { println!(\"test\"); }".to_string(),
@@ -436,7 +440,7 @@ mod tests {
             eprintln!("skipping: embedding model not available");
             return;
         };
-        let mut batch = BatchEmbedder::with_batch_size(Arc::new(Mutex::new(embedder)), 2);
+        let mut batch = BatchEmbedder::new(Arc::new(Mutex::new(embedder)), 2);
 
         let chunks: Vec<Chunk> = (0..5)
             .map(|i| {
@@ -465,7 +469,7 @@ mod tests {
     #[ignore] // Requires model
     fn test_batch_embedder() {
         let embedder = Arc::new(Mutex::new(FastEmbedder::new().unwrap()));
-        let mut batch = BatchEmbedder::new(embedder);
+        let mut batch = BatchEmbedder::new(embedder, 2);
 
         let chunks = vec![
             Chunk::new(

@@ -621,11 +621,67 @@ fn trace_text_nodes_carry_their_via_kinds() {
     let products = trace_products();
     let text = render::trace_text_value(&products, None);
     // The fixture node carries one `calls` edge at depth 1; both sections must
-    // render the tree line with kind, depth, name, and path.
+    // render a flat table row carrying kind, depth, name, and path columns.
+    let rows: Vec<_> = text
+        .lines()
+        .filter(|l| l.contains("App [src/App.tsx]"))
+        .collect();
     assert_eq!(
-        text.matches("┌──calls:depth 1 App [src/App.tsx]").count(),
+        rows.len(),
         2,
-        "required_by and depends_on entries must each show the tree line: {text}"
+        "required_by and depends_on entries must each show the row: {text}"
+    );
+    for line in &rows {
+        // Padded to uniform width: kind and depth occupy their columns.
+        assert!(
+            line.starts_with("  calls ") && line.contains(" 1     App "),
+            "row must carry kind and depth columns: {line}"
+        );
+    }
+}
+
+#[test]
+fn trace_text_section_uses_flat_uniform_table() {
+    let _iso = hermetic::isolate();
+    // Seed-like node: no via kinds -> blank kind and depth columns.
+    let seed_node = ImpactedNode {
+        node_id: "sym:s0".into(),
+        name: "stats".into(),
+        kind: "function".into(),
+        path: Some("dgrep/src/fts/tantivy_store.rs".into()),
+        depth: 0,
+        via: vec![],
+    };
+    let mut products = trace_products();
+    products.required_by.insert(0, seed_node);
+    let text = render::trace_text_value(&products, None);
+
+    // No box-drawing characters or the old `depth:` word anywhere.
+    assert!(
+        !text.contains('┌') && !text.contains('├') && !text.contains("depth:"),
+        "output must be a flat table with no box drawing or 'depth:': {text}"
+    );
+    // Column header row and combined section header (columns padded to width).
+    let header_row = text
+        .lines()
+        .find(|l| l.contains("name [path]"))
+        .expect("column header row");
+    assert!(
+        header_row == "  kind   depth name [path]",
+        "unexpected column header: {header_row:?}"
+    );
+    assert!(
+        text.contains("Required by (2 nodes) :"),
+        "missing section header: {text}"
+    );
+    // Depth-0 node: kind and depth columns blank.
+    let blank_row = text
+        .lines()
+        .find(|l| l.contains("stats [dgrep/src/fts/tantivy_store.rs]"))
+        .expect("depth-0 node row");
+    assert!(
+        blank_row == "               stats [dgrep/src/fts/tantivy_store.rs]",
+        "depth-0 node must have blank kind/depth columns: {blank_row:?}"
     );
 }
 
