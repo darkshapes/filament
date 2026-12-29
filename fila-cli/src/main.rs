@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: blessing
 //! `fila` binary entry point: parse args, call the library, render once.
 
-use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use anyhow::{Context, Result};
 use tracing_subscriber::{fmt, prelude::*, EnvFilter};
 
-use clap::{CommandFactory as _, Parser};
+use clap::Parser;
 use fila_cli::cli::{
     Cli, Command, ConfigAction, ConfigArgs, IndexAction, IndexArgs, IndexInitArgs, IndexShowArgs,
-    ModelAction, ModelArgs, OutputFormat, ReportArgs, SearchArgs, TraceArgs,
+    ModelAction, ModelArgs, OutputFormat, ReportArgs, SearchArgs,
 };
 use fila_cli::grahm::{self, ScanRequest};
 use std::collections::HashSet;
@@ -74,7 +73,6 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Search(a) => a.format,
         Command::Index(a) => a.format(),
         Command::Report(a) => a.format,
-        Command::Trace(a) => a.format,
         Command::Config(a) => a.format(),
         Command::Model(a) => a.format,
     };
@@ -82,7 +80,6 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Search(a) => &a.logging,
         Command::Index(a) => &a.logging,
         Command::Report(a) => &a.logging,
-        Command::Trace(a) => &a.logging,
         Command::Config(a) => &a.logging,
         Command::Model(a) => &a.logging,
     };
@@ -97,7 +94,6 @@ async fn run(cli: Cli) -> Result<()> {
         Command::Search(args) => run_search(&args, &paths).await,
         Command::Index(args) => run_index(args, &paths).await,
         Command::Report(args) => run_report(&args, &paths).await,
-        Command::Trace(args) => run_trace(&args, &paths).await,
         Command::Config(args) => run_config(args, &paths),
         Command::Model(args) => run_model(&args, &paths),
     }
@@ -116,6 +112,10 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
             anyhow::bail!("--max-bytes applies to `--format json` only");
         }
     }
+    // Validate the blast options before the index is touched: a bad `--via` or
+    // `--depth` should fail before any model load or query embedding.
+    let via = parse_via(args.via.as_deref())?;
+    let depth = blast_depth(args.depth)?;
     let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
     let effective = resolution::resolve_search(&cfg);
     set_offline_flag();
@@ -142,30 +142,71 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     req.max_file_size = resolution::max_file_size_bytes(cfg.index.max_file_size_mb);
 
     let products = dgrep::search(&req, paths, args.scores).await?;
-    if args.expand {
-        let joined = unify::JoinedIndex::load(&repo).await?;
-        let expanded = joined.expand_all(&products.results);
-        match args.format {
-            OutputFormat::Json => render::expanded_search_json(&products.query, &expanded),
-            OutputFormat::Text => render::expanded_search_text(&expanded, args.scores),
+    match args.format {
+        OutputFormat::Json => {
+            let blast = blast_for(args, &repo, &products, depth, via.clone()).await?;
+            let mut doc = render::search_json_value(&products, blast.as_ref());
+            if args.json_metadata {
+                fila_cli::budget::keep_metadata_only(&mut doc);
+            }
+            if let Some(max) = args.max_bytes {
+                fila_cli::budget::apply(&mut doc, max);
+            }
+            render::write_json(&doc)
         }
-    } else {
-        match args.format {
-            OutputFormat::Json => {
-                let mut doc = render::search_json_value(&products);
-                if args.json_metadata {
-                    fila_cli::budget::keep_metadata_only(&mut doc);
-                }
-                if let Some(max) = args.max_bytes {
-                    fila_cli::budget::apply(&mut doc, max);
-                }
-                render::write_json(&doc)
-            }
-            OutputFormat::Text => {
-                render::search_text(&products, args.content, args.locate, args.scores)
-            }
+        OutputFormat::Text => {
+            let blast = blast_for(args, &repo, &products, depth, via.clone()).await?;
+            render::search_text(
+                &products,
+                args.content,
+                args.locate,
+                args.scores,
+                blast.as_ref(),
+                via.as_ref(),
+            )
         }
     }
+}
+
+/// `-1` walks every depth; any other value is the bound.
+const DEPTH_UNBOUNDED: i64 = -1;
+
+/// Resolve `--depth`: `None` walks every depth, any other value is the bound.
+fn blast_depth(depth: i64) -> Result<Option<usize>> {
+    if depth < DEPTH_UNBOUNDED {
+        anyhow::bail!("--depth must be -1 (all depths) or a non-negative number, got {depth}");
+    }
+    Ok(if depth == DEPTH_UNBOUNDED {
+        None
+    } else {
+        Some(depth as usize)
+    })
+}
+
+/// The `--blast` traversal over `products`, or `None` without the flag.
+///
+/// `--depth`/`--via`/`--seed-entry` require `--blast`; clap rejects them alone.
+/// `depth`/`via` arrive pre-validated so a bad value fails before the search runs.
+async fn blast_for(
+    args: &SearchArgs,
+    repo: &Path,
+    products: &dgrep::SearchProducts,
+    depth: Option<usize>,
+    via: Option<HashSet<::grahm::graph::EdgeKind>>,
+) -> Result<Option<unify::TraceProducts>> {
+    if !args.blast {
+        return Ok(None);
+    }
+    let products = unify::trace_from_results(
+        repo,
+        &products.query,
+        &products.results,
+        depth,
+        args.seed_entry,
+        via,
+    )
+    .await?;
+    Ok(Some(products))
 }
 
 async fn run_index(args: IndexArgs, paths: &Paths) -> Result<()> {
@@ -295,71 +336,6 @@ fn parse_via(raw: Option<&str>) -> Result<Option<HashSet<::grahm::graph::EdgeKin
         anyhow::bail!("--via selected no edge kinds; the traversal would follow nothing");
     }
     Ok(Some(kinds))
-}
-
-async fn run_trace(args: &TraceArgs, paths: &Paths) -> Result<()> {
-    let repo = args
-        .path
-        .clone()
-        .unwrap_or_else(|| std::path::PathBuf::from("."));
-    set_offline_flag();
-    let via = parse_via(args.via.as_deref())?;
-
-    // `-1` walks every depth; any other value is the bound.
-    const DEPTH_UNBOUNDED: i64 = -1;
-
-    if args.depth < DEPTH_UNBOUNDED {
-        anyhow::bail!(
-            "--depth must be -1 (all depths) or a non-negative number, got {}",
-            args.depth
-        );
-    }
-    let depth = if args.depth == DEPTH_UNBOUNDED {
-        None
-    } else {
-        Some(args.depth as usize)
-    };
-    // Trace seeds via search; `[search]`/`[index].model` flow through the same
-    // resolution as `fila search` (tuning keys beyond `max_results` land with
-    // trace flag consolidation).
-    let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
-    let products = if args.attached {
-        let attached = fila_cli::attached::from_stdin()?;
-        let query = attached.query.clone();
-        let results = attached.to_results();
-        unify::TraceQuery::new(&query, &repo)
-            .via(via.clone())
-            .depth(depth)
-            .seeds_at_entry_points(args.seed_entry)
-            .trace_results(&results)
-            .await?
-    } else {
-        let Some(query) = args.query.as_deref() else {
-            // Same contract as bare command groups: help, exit 2.
-            let mut cmd = Cli::command();
-            let trace = cmd
-                .find_subcommand_mut("trace")
-                .context("missing `trace` subcommand definition")?;
-            trace.print_help()?;
-            std::io::stdout().flush()?;
-            std::process::exit(2);
-        };
-        let effective = resolution::resolve_search(&cfg);
-        unify::TraceQuery::new(query, &repo)
-            .via(via.clone())
-            .depth(depth)
-            .seeds_at_entry_points(args.seed_entry)
-            .trace(
-                args.max_results.unwrap_or(effective.max_results),
-                resolution::resolve_search_model(None, &cfg.index)?,
-                paths,
-            )
-            .await?
-    };
-    match args.format {
-        OutputFormat::Json => render::trace_json(&products),
-        OutputFormat::Text => render::trace_text(&products, via.as_ref()),
-    }
 }
 
 fn run_config(args: ConfigArgs, paths: &Paths) -> Result<()> {

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: blessing
 //! In-memory mediation between dgrep's chunk-level hits and grahm's symbol graph.
 //!
-//! This module is the Stage 2 join: it maps search-hit locations (`path` + line
-//! range) onto grahm symbols and architecture-graph nodes, and expands hits with
-//! graph neighbors (callers, callees, siblings, module context). Nothing here
-//! prints; rendering lives in `crate::render`.
+//! This module maps search-hit locations (`path` + line range) onto grahm symbols
+//! and architecture-graph nodes, feeds that context into index enrichment, and runs
+//! the blast traversal `search --blast` reports. Nothing here prints; rendering
+//! lives in `crate::render`.
 //!
 //! Line conventions (deliberately kept apart, never mixed):
 //!
@@ -22,14 +22,13 @@ use serde::Serialize;
 // Leading `::` disambiguates the extern crates from the `crate::grahm` /
 // `crate::dgrep` wrapper modules imported below (same names).
 use ::dgrep::chunker::Chunk;
-use ::dgrep::paths::Paths;
 use ::grahm::architecture::ArchitectureAnalysisBundle;
 use ::grahm::graph::{
     default_traversal_kinds, normalize_file_id, ArchitectureGraph, EdgeKind, GraphNode,
 };
 use ::grahm::symbols::{Symbol, SymbolIndex};
 
-use crate::dgrep::{self, SearchRequest, SearchResult};
+use crate::dgrep::SearchResult;
 use crate::grahm::{self, ScanRequest};
 
 #[cfg(test)]
@@ -110,131 +109,11 @@ pub fn file_node_id(path: &str) -> String {
     normalize_file_id(Path::new(path))
 }
 
-/// A caller, callee, or sibling discovered around a search hit.
-#[derive(Debug, Clone, Serialize)]
-pub struct Neighbor {
-    /// Symbol name.
-    pub name: String,
-    /// `calls`, `called_by`, or `sibling`.
-    pub relation: &'static str,
-    /// File the neighbor is declared in, repo-relative.
-    pub path: String,
-    /// 1-based declaration line, when resolvable.
-    pub line: Option<usize>,
-    /// Graph node kind (`function`, `class`, ...).
-    pub kind: String,
-    /// Graph node id (`sym:...`), stable for follow-up traversal.
-    pub node_id: String,
-}
-
-/// Lightweight reference to a grahm symbol.
-#[derive(Debug, Clone, Serialize)]
-pub struct SymbolRef {
-    pub id: String,
-    pub name: String,
-    pub qualified_name: String,
-    pub kind: String,
-    pub path: String,
-    pub start_line: usize,
-    pub end_line: usize,
-    pub signature: Option<String>,
-    /// Transitively impacted node count (graph blast radius).
-    pub blast_radius: usize,
-}
-
-impl SymbolRef {
-    fn from_symbol(sym: &Symbol, graph: &ArchitectureGraph) -> Self {
-        let blast_radius = graph
-            .blast_radius(&symbol_node_id(sym), None)
-            .map(|r| r.total_impacted_nodes)
-            .unwrap_or(0);
-        Self {
-            id: sym.id.clone(),
-            name: sym.name.clone(),
-            qualified_name: sym.qualified_name.clone(),
-            kind: sym.kind.as_str().to_string(),
-            path: normalize_rel_path(&sym.file_path.to_string_lossy()),
-            start_line: sym.span.start_line,
-            end_line: sym.span.end_line,
-            signature: sym.signature.clone(),
-            blast_radius,
-        }
-    }
-}
-
-/// Reference to a file-level graph node.
-#[derive(Debug, Clone, Serialize)]
-pub struct FileRef {
-    pub node_id: String,
-    pub name: String,
-    pub path: String,
-    /// Modules/packages this file imports (outgoing `Imports` edges).
-    pub imports: Vec<String>,
-}
-
-/// Graph context attached to one search hit.
-#[derive(Debug, Clone, Serialize)]
-pub struct HitContext {
-    /// Unified 1-based location of the hit.
-    pub location: Location,
-    /// Innermost symbol the hit overlaps.
-    pub symbol: SymbolRef,
-    /// Symbols called by the hit's symbol (heuristic `Calls` edges).
-    pub callees: Vec<Neighbor>,
-    /// Symbols that call the hit's symbol (incoming `Calls` edges).
-    pub callers: Vec<Neighbor>,
-    /// Symbols sharing the hit's parent (class/module) or file.
-    pub siblings: Vec<Neighbor>,
-    /// Top-level container symbol (e.g. the enclosing class or module), if nested.
-    pub parent: Option<SymbolRef>,
-    /// File node the hit lives in.
-    pub file: Option<FileRef>,
-}
-
-/// JSON shape of a search hit (mirrors `render::search_json`'s result schema).
-#[derive(Debug, Clone, Serialize)]
-pub struct HitResultJson {
-    pub path: String,
-    pub start_line: usize,
-    pub end_line: usize,
-    pub kind: String,
-    pub content: String,
-    pub score: f32,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub signature: Option<String>,
-}
-
-impl From<&SearchResult> for HitResultJson {
-    fn from(r: &SearchResult) -> Self {
-        Self {
-            path: r.path.clone(),
-            start_line: r.start_line,
-            end_line: r.end_line,
-            kind: r.kind.clone(),
-            content: r.content.clone(),
-            score: r.score,
-            signature: r.signature.clone(),
-        }
-    }
-}
-
-/// A search hit joined with its graph context.
-#[derive(Debug, Clone, Serialize)]
-pub struct ExpandedHit {
-    /// The underlying dgrep hit.
-    #[serde(flatten)]
-    pub result: HitResultJson,
-    /// Joined graph context; `None` when no symbol covers this location.
-    pub context: Option<HitContext>,
-}
-
 /// Holds both product sets and performs the joins.
 pub struct JoinedIndex {
     bundle: ArchitectureAnalysisBundle,
     /// Normalized repo-relative path -> symbols declared in that file.
     symbols_by_file: HashMap<String, Vec<Symbol>>,
-    /// Symbol id -> symbols sharing the same parent (nesting siblings).
-    siblings_by_parent: HashMap<String, Vec<Symbol>>,
     /// Canonical repo root; chunk paths are absolute and must be relativized
     /// against it before joining.
     root: PathBuf,
@@ -271,21 +150,13 @@ impl JoinedIndex {
     /// `root` canonicalizes chunk paths that are absolute.
     pub fn from_bundle(bundle: ArchitectureAnalysisBundle, root: &Path) -> Result<Self> {
         let mut symbols_by_file: HashMap<String, Vec<Symbol>> = HashMap::new();
-        let mut siblings_by_parent: HashMap<String, Vec<Symbol>> = HashMap::new();
         for sym in bundle.symbol_index.iter() {
             let key = normalize_rel_path(&sym.file_path.to_string_lossy());
             symbols_by_file.entry(key).or_default().push(sym.clone());
-            if let Some(parent) = &sym.parent_id {
-                siblings_by_parent
-                    .entry(parent.clone())
-                    .or_default()
-                    .push(sym.clone());
-            }
         }
         Ok(Self {
             bundle,
             symbols_by_file,
-            siblings_by_parent,
             root: root.to_path_buf(),
         })
     }
@@ -318,147 +189,6 @@ impl JoinedIndex {
     /// The innermost symbol containing a 1-based line of `path`.
     pub fn symbol_at(&self, path: &str, line: usize) -> Option<&Symbol> {
         symbol_at(&self.bundle.symbol_index, &self.rel(path), line)
-    }
-
-    /// Join one search hit with its graph context.
-    pub fn expand_hit(&self, result: &SearchResult) -> ExpandedHit {
-        let location = Location::from_search_result(result);
-        let context = self.build_hit_context(&location);
-        ExpandedHit {
-            result: HitResultJson::from(result),
-            context,
-        }
-    }
-
-    /// Join every search hit, preserving order.
-    pub fn expand_all(&self, results: &[SearchResult]) -> Vec<ExpandedHit> {
-        results.iter().map(|r| self.expand_hit(r)).collect()
-    }
-
-    /// Build the graph context for a location: innermost symbol, callers,
-    /// callees, siblings, parent, and file node.
-    fn build_hit_context(&self, location: &Location) -> Option<HitContext> {
-        let sym = self.symbol_at(&location.path, location.start_line)?;
-        let node_id = symbol_node_id(sym);
-
-        let callees = self.call_neighbors(&node_id, false, "calls");
-        let callers = self.call_neighbors(&node_id, true, "called_by");
-        let siblings = self.sibling_neighbors(sym);
-        let parent = sym.parent_id.as_deref().and_then(|pid| {
-            self.bundle
-                .symbol_index
-                .get_by_id(pid)
-                .map(|p| SymbolRef::from_symbol(p, &self.bundle.graph))
-        });
-        let file = self.file_ref(&location.path);
-
-        Some(HitContext {
-            location: location.clone(),
-            symbol: SymbolRef::from_symbol(sym, &self.bundle.graph),
-            callees,
-            callers,
-            siblings,
-            parent,
-            file,
-        })
-    }
-
-    /// Callers (`incoming = true`) or callees of a symbol via `Calls` edges.
-    fn call_neighbors(
-        &self,
-        node_id: &str,
-        incoming: bool,
-        relation: &'static str,
-    ) -> Vec<Neighbor> {
-        let edges = if incoming {
-            self.bundle.graph.incoming_edges(node_id)
-        } else {
-            self.bundle.graph.outgoing_edges(node_id)
-        };
-        let mut out = Vec::new();
-        let mut seen = HashSet::new();
-        for (node, edge) in edges {
-            if edge.kind != EdgeKind::Calls || !seen.insert(node.id.clone()) {
-                continue;
-            }
-            out.push(self.neighbor(node, relation));
-        }
-        out.sort_by(|a, b| a.node_id.cmp(&b.node_id));
-        out
-    }
-
-    /// Siblings of a symbol: same parent when nested, otherwise same file.
-    fn sibling_neighbors(&self, sym: &Symbol) -> Vec<Neighbor> {
-        let mut out = Vec::new();
-        let mut seen = HashSet::new();
-        let candidates: &[Symbol] = match sym.parent_id {
-            Some(ref parent) => self
-                .siblings_by_parent
-                .get(parent)
-                .map(Vec::as_slice)
-                .unwrap_or(&[]),
-            None => self.symbols_in_file(&sym.file_path.to_string_lossy()),
-        };
-        for other in candidates {
-            if other.id == sym.id || !seen.insert(other.id.clone()) {
-                continue;
-            }
-            out.push(Neighbor {
-                name: other.name.clone(),
-                relation: "sibling",
-                path: normalize_rel_path(&other.file_path.to_string_lossy()),
-                line: Some(other.span.start_line),
-                kind: other.kind.as_str().to_string(),
-                node_id: symbol_node_id(other),
-            });
-        }
-        out.sort_by(|a, b| a.node_id.cmp(&b.node_id));
-        out
-    }
-
-    /// File-level graph node with its outgoing `Imports` neighbors.
-    fn file_ref(&self, path: &str) -> Option<FileRef> {
-        let node = self.bundle.graph.get_node(&file_node_id(path))?;
-        let mut imports: Vec<String> = self
-            .bundle
-            .graph
-            .outgoing_edges(&node.id)
-            .into_iter()
-            .filter(|(_, edge)| edge.kind == EdgeKind::Imports)
-            .map(|(n, _)| n.name.clone())
-            .collect();
-        imports.sort();
-        imports.dedup();
-        Some(FileRef {
-            node_id: node.id.clone(),
-            name: node.name.clone(),
-            path: normalize_rel_path(path),
-            imports,
-        })
-    }
-
-    fn neighbor(&self, node: &GraphNode, relation: &'static str) -> Neighbor {
-        Neighbor {
-            name: node.name.clone(),
-            relation,
-            path: node
-                .file_path
-                .as_ref()
-                .map(|p| normalize_rel_path(&p.to_string_lossy()))
-                .unwrap_or_default(),
-            line: self.node_line(node),
-            kind: node.kind.to_string(),
-            node_id: node.id.clone(),
-        }
-    }
-
-    /// Declared line of a graph node, resolved back through the symbol index.
-    fn node_line(&self, node: &GraphNode) -> Option<usize> {
-        let sym_id = node.id.strip_prefix("sym:")?;
-        self.bundle
-            .symbol_index
-            .get_by_id(sym_id)
-            .map(|s| s.span.start_line)
     }
 }
 
@@ -524,8 +254,8 @@ pub struct TraceProducts {
 /// How a traversal is seeded and how far it walks.
 ///
 /// Build one with [`TraceQuery::new`] plus the consuming setters, then run it with
-/// [`TraceQuery::trace`] (search-seeded) or [`TraceQuery::trace_results`] (results
-/// already in hand).
+/// [`TraceQuery::trace_results`]; the search that produced the seeds happens
+/// upstream (`search --blast`).
 #[derive(Debug, Clone)]
 pub struct TraceQuery<'a> {
     /// The natural-language query the seeds came from.
@@ -572,29 +302,12 @@ impl<'a> TraceQuery<'a> {
         self
     }
 
-    /// Trace the blast radius of graph seeds derived from a search (Stage 2.3).
+    /// Trace the blast radius of `results`.
     ///
-    /// Seeds come from two places: the symbols matched by the `self.query` search hits,
-    /// and the repository's detected entry points when [`seeds_at_entry_points`] is set.
-    /// The `required_by` traversal follows incoming edges (dependents): "what breaks if
-    /// this changes"; the `depends_on` traversal follows outgoing edges.
-    pub async fn trace(
-        &self,
-        max_results: usize,
-        model: Option<::dgrep::embed::ModelType>,
-        paths: &Paths,
-    ) -> Result<TraceProducts> {
-        let req = SearchRequest {
-            query: self.query.to_string(),
-            max_results,
-            model,
-            ..SearchRequest::new(self.query)
-        };
-        let products = dgrep::search(&req, paths, false).await?;
-        self.trace_results(&products.results).await
-    }
-
-    /// Trace the blast radius of `results`, skipping the search step.
+    /// Seeds come from the symbols the hits overlap, plus the repository's
+    /// detected entry points when [`seeds_at_entry_points`] is set. The
+    /// `required_by` traversal follows incoming edges (dependents): "what breaks
+    /// if this changes"; the `depends_on` traversal follows outgoing edges.
     pub async fn trace_results(&self, results: &[SearchResult]) -> Result<TraceProducts> {
         // `None` means "every kind that can express a dependency".
         let allow = self.via.clone().unwrap_or_else(default_traversal_kinds);

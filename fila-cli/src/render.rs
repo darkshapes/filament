@@ -20,7 +20,7 @@ use serde_json::{Map, Value};
 use crate::config::EnvSources;
 use crate::dgrep::{IndexProducts, SearchProducts, StatsProducts};
 use crate::model::{ModelEntry, ModelKind};
-use crate::unify::{ExpandedHit, ImpactedNode, TraceProducts};
+use crate::unify::{ImpactedNode, TraceProducts};
 use dgrep::SearchResult;
 use grahm::graph::{default_traversal_kinds, EdgeKind};
 
@@ -84,7 +84,10 @@ impl From<&SearchResult> for SearchResultJson {
 }
 
 /// Build the search JSON document (pure; no stdout).
-pub fn search_json_value(products: &SearchProducts) -> Value {
+///
+/// `blast` appends the `seeds`/`required_by`/`depends_on` sections of a
+/// `--blast` traversal; without it those keys are absent, not null.
+pub fn search_json_value(products: &SearchProducts, blast: Option<&TraceProducts>) -> Value {
     let mut doc = versioned([
         ("query", Value::from(products.query.clone())),
         (
@@ -105,6 +108,19 @@ pub fn search_json_value(products: &SearchProducts) -> Value {
             serde_json::to_value(products.timings.as_ref()).unwrap_or(Value::Null),
         ),
     ]);
+    // Trace sections ride on the search document only under `--blast`; the three
+    // keys are absent (never null) otherwise.
+    if let Some(blast) = blast {
+        let value = serde_json::to_value(blast).expect("TraceProducts is plain data");
+        let sections = value
+            .as_object()
+            .expect("TraceProducts serializes to an object");
+        for key in ["seeds", "required_by", "depends_on"] {
+            doc.as_object_mut()
+                .expect("versioned returns an object")
+                .insert(key.into(), sections[key].clone());
+        }
+    }
     // Only when a candidate allowlist was requested: `false` means it shared no files
     // with the index and the search ran unfiltered instead.
     if let Some(applied) = products.candidates_applied {
@@ -117,15 +133,19 @@ pub fn search_json_value(products: &SearchProducts) -> Value {
 
 /// Render a search result set as one compact JSON document on stdout.
 pub fn search_json(products: &SearchProducts) -> Result<()> {
-    write_json(&search_json_value(products))
+    write_json(&search_json_value(products, None))
 }
 
 /// Build the human-readable search text (pure; no stdout).
+///
+/// `blast` appends the traversal sections of a `--blast` run.
 pub fn search_text_value(
     products: &SearchProducts,
     content: bool,
     compact: bool,
     show_scores: bool,
+    blast: Option<&TraceProducts>,
+    via: Option<&HashSet<EdgeKind>>,
 ) -> String {
     let mut out = String::new();
 
@@ -197,6 +217,11 @@ pub fn search_text_value(
         out.push('\n');
     }
 
+    if let Some(blast) = blast {
+        out.push('\n');
+        write_blast(&mut out, blast, via);
+    }
+
     out
 }
 
@@ -206,8 +231,10 @@ pub fn search_text(
     content: bool,
     compact: bool,
     show_scores: bool,
+    blast: Option<&TraceProducts>,
+    via: Option<&HashSet<EdgeKind>>,
 ) -> Result<()> {
-    let out = search_text_value(products, content, compact, show_scores);
+    let out = search_text_value(products, content, compact, show_scores, blast, via);
     io::stdout().write_all(out.as_bytes())?;
     Ok(())
 }
@@ -321,87 +348,6 @@ pub fn report_json(
 ) -> Result<()> {
     write_json(&report_json_value(summary, index)?)
 }
-
-/// Build the expanded-search JSON document (pure; no stdout).
-pub fn expanded_search_json_value(query: &str, hits: &[ExpandedHit]) -> Result<Value> {
-    Ok(versioned([
-        ("query", Value::from(query)),
-        ("results", serde_json::to_value(hits)?),
-    ]))
-}
-
-/// Render expanded search hits (`fila search --expand`) as one JSON document.
-pub fn expanded_search_json(query: &str, hits: &[ExpandedHit]) -> Result<()> {
-    write_json(&expanded_search_json_value(query, hits)?)
-}
-
-/// Build the human-readable expanded-search text (pure; no stdout).
-pub fn expanded_search_text_value(hits: &[ExpandedHit], show_scores: bool) -> String {
-    let mut out = String::new();
-    out.push_str(&format!("({} results) :\n\n", hits.len()));
-
-    for hit in hits {
-        out.push_str(&"─".repeat(60));
-        out.push('\n');
-        out.push_str(&format!("{}\n", hit.result.path));
-        out.push_str(&format!(
-            "   Lines {}-{} • {}\n",
-            hit.result.start_line, hit.result.end_line, hit.result.kind
-        ));
-        if show_scores {
-            out.push_str(&format!("   Score: {:.3}\n", hit.result.score));
-        }
-
-        match &hit.context {
-            None => out.push_str("   (no graph context for this location)\n"),
-            Some(ctx) => {
-                out.push_str(&format!(
-                    "   Symbol: {} [{}] (blast radius {})\n",
-                    ctx.symbol.qualified_name, ctx.symbol.kind, ctx.symbol.blast_radius
-                ));
-                if !ctx.callers.is_empty() {
-                    let names: Vec<_> = ctx.callers.iter().map(|n| n.name.as_str()).collect();
-                    out.push_str(&format!("   Called by: {}\n", names.join(", ")));
-                }
-                if !ctx.callees.is_empty() {
-                    let names: Vec<_> = ctx.callees.iter().map(|n| n.name.as_str()).collect();
-                    out.push_str(&format!("   Calls: {}\n", names.join(", ")));
-                }
-                if !ctx.siblings.is_empty() {
-                    let names: Vec<_> = ctx.siblings.iter().map(|n| n.name.as_str()).collect();
-                    out.push_str(&format!("   Siblings: {}\n", names.join(", ")));
-                }
-                if let Some(parent) = &ctx.parent {
-                    out.push_str(&format!("   In: {}\n", parent.qualified_name));
-                }
-                if let Some(file) = &ctx.file {
-                    if !file.imports.is_empty() {
-                        out.push_str(&format!("   File imports: {}\n", file.imports.join(", ")));
-                    }
-                }
-            }
-        }
-        out.push('\n');
-    }
-
-    out
-}
-
-/// Render expanded search hits for a human reader.
-pub fn expanded_search_text(hits: &[ExpandedHit], show_scores: bool) -> Result<()> {
-    let out = expanded_search_text_value(hits, show_scores);
-    io::stdout().write_all(out.as_bytes())?;
-    Ok(())
-}
-
-/// Build the trace JSON document (pure; no stdout).
-pub fn trace_json_value(products: &TraceProducts) -> Result<Value> {
-    Ok(prepend_schema_version(serde_json::to_value(products)?))
-}
-
-// ---------------------------------------------------------------------------
-// Model documents (`fila model`)
-// ---------------------------------------------------------------------------
 
 /// Build the model-list JSON document (pure; no stdout).
 pub fn model_list_json_value(
@@ -836,11 +782,6 @@ fn via_list(via: &HashSet<EdgeKind>) -> String {
         .join(",")
 }
 
-/// Render trace products as one JSON document.
-pub fn trace_json(products: &TraceProducts) -> Result<()> {
-    write_json(&trace_json_value(products)?)
-}
-
 /// Write one JSON document as a single line on stdout.
 pub fn write_json(value: &Value) -> Result<()> {
     let mut stdout = io::stdout().lock();
@@ -848,21 +789,18 @@ pub fn write_json(value: &Value) -> Result<()> {
     Ok(())
 }
 
-/// Render trace products as text for a human reader.
+/// The blast sections of a traversal: the active edge-kind filter, the resolved
+/// seeds, and the `required_by`/`depends_on` tables.
 ///
-/// The active edge-kind filter is always printed: `via` when the user set one,
-/// otherwise the default traversal kinds the run actually follows. Pure core;
-/// [`trace_text`] writes it to stdout.
-pub fn trace_text_value(products: &TraceProducts, via: Option<&HashSet<EdgeKind>>) -> String {
-    let mut out = String::new();
-    out.push_str(&format!("Trace \"{}\"\n\n", products.query));
-    out.push_str(&"─".repeat(60));
+/// The filter is always printed — `via` when the caller set one, otherwise the
+/// default traversal kinds the run actually follows.
+fn write_blast(out: &mut String, products: &TraceProducts, via: Option<&HashSet<EdgeKind>>) {
     let effective = via.cloned().unwrap_or_else(default_traversal_kinds);
     out.push_str(&format!("\nVia: {}\n\n", via_list(&effective)));
 
     if products.seeds.is_empty() {
         out.push_str("No seeds resolved to graph nodes.\n");
-        return out;
+        return;
     }
 
     out.push_str("Seeds:\n");
@@ -890,16 +828,14 @@ pub fn trace_text_value(products: &TraceProducts, via: Option<&HashSet<EdgeKind>
         "Required by ({} nodes) :\n",
         products.required_by.len()
     ));
-    write_trace_section(&mut out, &products.required_by);
+    write_trace_section(out, &products.required_by);
     out.push('\n');
 
     out.push_str(&format!(
         "Depends on ({} nodes) :\n",
         products.depends_on.len()
     ));
-    write_trace_section(&mut out, &products.depends_on);
-
-    out
+    write_trace_section(out, &products.depends_on);
 }
 
 /// Flat table, capped at 20 nodes: one line per reaching edge kind, columns
@@ -949,14 +885,4 @@ fn write_trace_section(out: &mut String, nodes: &[ImpactedNode]) {
     if nodes.len() > 20 {
         out.push_str(&format!("  ... {} more\n", nodes.len() - 20));
     }
-}
-
-/// Render trace products for a human reader on stdout.
-///
-/// `via` is the active edge-kind filter; when `None` the default traversal kinds
-/// are printed, so the header always reflects what the traversal followed.
-pub fn trace_text(products: &TraceProducts, via: Option<&HashSet<EdgeKind>>) -> Result<()> {
-    let out = trace_text_value(products, via);
-    io::stdout().write_all(out.as_bytes())?;
-    Ok(())
 }

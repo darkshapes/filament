@@ -44,7 +44,10 @@ Search an indexed codebase using natural language. Vector → BM25 → RRF Fusio
 | `-t`, `--rerank-top` | Number of top results to rerank (default: `search.rerank_top` from fila.toml, else 50) | - |
 | `--filter-path` | Filter results to files under this path (e.g. "src/") | - |
 | `-n`, `--narrow` | Narrow results to files named by a candidate document: `ARCHITECTURE.json` from `fila report -o DIR -f json`, a bare `{"paths": [...]}`, or `-` for stdin | - |
-| `-x`, `--expand` | Expand each hit with graph neighbors (callers, callees, siblings) via grahm | - |
+| `--blast` | Analyze the blast radius of each hit's symbol via the grahm graph | - |
+| `--via` | Comma-separated edge kinds the blast traversal may follow (requires `--blast`) | - |
+| `-d`, `--depth` | Maximum traversal depth (`-1` walks every depth; requires `--blast`) | `1` |
+| `-s`, `--seed-entry` | Also seed from detected entry points (requires `--blast`) | - |
 | `-e`, `--embedder` | Embedding model override (must match the index's model; default: `index.model` from fila.toml, else the index's own model) | - |
 | `-p`, `--path` | Repository to search (defaults to the current directory) | - |
 | `--config` | Path to a specific fila.toml configuration | - |
@@ -98,24 +101,6 @@ Repository report: structure, architecture graph, and index statistics
 | `--follow-symlinks` | Follow symlinks during the scan (off by default for security) | - |
 | `--no-index` | Skip the dgrep index statistics section | - |
 | repository | Repository to report on (defaults to the current directory) | - |
-| `--config` | Path to a specific fila.toml configuration | - |
-| `-f`, `--format` | Output document format | `text` |
-| `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |
-| `-q`, `--quiet` | Suppress non-essential output (always on if `--format json`) | - |
-
-### `fila trace`
-
-Trace blast radius / dependencies using natural-language search
-
-| Option | Description | Default |
-| ------ | ----------- | ------- |
-| query | Natural-language query whose hits seed the traversal (required unless `--attached`) | - |
-| `-m`, `--max-results` | Search results used as seeds (default: `search.max_results` from fila.toml, else 10) | - |
-| `-d`, `--depth` | Maximum traversal depth (`-1` walks every depth) | `1` |
-| `-s`, `--seed-entry` | Also seed from detected entry points | - |
-| `--via` | Comma-separated edge kinds to traverse (default: all but `contains`)  Valid kinds: imports — file imports file calls — function calls function routes_to — API route dispatches to handler inherits_from — class extends/implements base depends_on — general architectural dependency | - |
-| `-a`, `--attached` | Take seeds from a `fila search -f json` document on stdin instead of running a search | - |
-| `-p`, `--path` | Repository to search and analyze (defaults to the current directory) | - |
 | `--config` | Path to a specific fila.toml configuration | - |
 | `-f`, `--format` | Output document format | `text` |
 | `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |

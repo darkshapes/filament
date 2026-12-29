@@ -43,9 +43,6 @@ pub enum Command {
     /// Repository report: structure, architecture graph, and index statistics
     Report(ReportArgs),
 
-    /// Trace blast radius / dependencies using natural-language search
-    Trace(TraceArgs),
-
     /// Manage filament configuration (see `docs/FILA-TOML.md`)
     Config(ConfigArgs),
 
@@ -118,9 +115,37 @@ pub struct SearchArgs {
     #[arg(short = 'n', long, value_name = "FILE|-")]
     pub narrow: Option<String>,
 
-    /// Expand each hit with graph neighbors (callers, callees, siblings) via grahm
-    #[arg(short = 'x', long)]
-    pub expand: bool,
+    /// Analyze the blast radius of each hit's symbol via the grahm graph.
+    ///
+    /// The traversal runs on the hits already in hand: no second search, no
+    /// separate command.
+    #[arg(long)]
+    pub blast: bool,
+
+    /// Comma-separated edge kinds the blast traversal may follow (requires `--blast`)
+    #[arg(
+        long,
+        value_name = "KINDS",
+        requires = "blast",
+        long_help = concat!(
+            "Comma-separated edge kinds to traverse (default: all but `contains`)\n",
+            "\nValid kinds:\n",
+            "imports — file imports file\n",
+            "calls — function calls function\n",
+            "routes_to — API route dispatches to handler\n",
+            "inherits_from — class extends/implements base\n",
+            "depends_on — general architectural dependency",
+        )
+    )]
+    pub via: Option<String>,
+
+    /// Maximum traversal depth (`-1` walks every depth; requires `--blast`)
+    #[arg(short = 'd', long, default_value_t = 1, requires = "blast")]
+    pub depth: i64,
+
+    /// Also seed from detected entry points (requires `--blast`)
+    #[arg(short = 's', long, requires = "blast")]
+    pub seed_entry: bool,
 
     /// Embedding model override (must match the index's model; default:
     /// `index.model` from fila.toml, else the index's own model)
@@ -247,59 +272,6 @@ pub struct ReportArgs {
     // --- common flags ---
     /// Repository to report on (defaults to the current directory)
     pub repository: Option<PathBuf>,
-
-    /// Path to a specific fila.toml configuration
-    #[arg(long)]
-    pub config: Option<PathBuf>,
-
-    /// Output document format
-    #[arg(short, long, value_enum, default_value = "text")]
-    pub format: OutputFormat,
-
-    #[command(flatten)]
-    pub logging: LoggingArgs,
-}
-
-#[derive(Args, Debug)]
-pub struct TraceArgs {
-    /// Natural-language query whose hits seed the traversal (required unless `--attached`)
-    pub query: Option<String>,
-
-    /// Search results used as seeds (default: `search.max_results` from fila.toml, else 10)
-    #[arg(short = 'm', long)]
-    pub max_results: Option<usize>,
-
-    /// Maximum traversal depth (`-1` walks every depth)
-    #[arg(short = 'd', long, default_value_t = 1)]
-    pub depth: i64,
-
-    /// Also seed from detected entry points
-    #[arg(short = 's', long)]
-    pub seed_entry: bool,
-
-    #[arg(
-        long,
-        value_name = "KINDS",
-        long_help = concat!(
-            "Comma-separated edge kinds to traverse (default: all but `contains`)\n",
-            "\nValid kinds:\n",
-            "imports — file imports file\n",
-            "calls — function calls function\n",
-            "routes_to — API route dispatches to handler\n",
-            "inherits_from — class extends/implements base\n",
-            "depends_on — general architectural dependency",
-        )
-    )]
-    pub via: Option<String>,
-
-    /// Take seeds from a `fila search -f json` document on stdin instead of running a search
-    #[arg(short = 'a', long, conflicts_with = "query")]
-    pub attached: bool,
-
-    // --- common flags ---
-    /// Repository to search and analyze (defaults to the current directory)
-    #[arg(short = 'p', long)]
-    pub path: Option<PathBuf>,
 
     /// Path to a specific fila.toml configuration
     #[arg(long)]

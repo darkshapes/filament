@@ -19,10 +19,11 @@ Some files contain no source-generated content markers. This includes:
 - WHY.md
 - This Document
 
-All other files are spliced at marked positions with snippets derived from source code. Hand-written files must never be edited between GENERATED markers. To regenerate content from source, run:
+All other files are spliced at marked positions with snippets derived from source code. Hand-written files must never be edited between GENERATED markers. To regenerate content from source, run both steps:
 
 ```sh
-just docs
+just facts   # extract machine-derived facts from source,  writes `docs-gen/gen/generated.toml
+just docs    # splice facts and snippets into the outputs, writes the composed outputs from generated.toml
 ```
 
 Snippets are located in `docs-gen/ref/*.md` (first line `# ref:<id>`). Outputs are composed per `docs-gen/index.toml`
@@ -66,7 +67,7 @@ Where `<name>` is a snippet id (from `docs-gen/ref/`) or a fact key (from `gener
    snippet = ["example-description"]
    ```
 
-5. Run `just docs` to splice everything together. `just verify-docs` enforces marker areas and freshness.
+5. Run `just facts && just docs` to splice everything together. `just verify-docs` enforces marker areas and freshness.
 
 ## Building A Fact Extractor
 
@@ -93,18 +94,18 @@ facts.insert("my-fact".to_string(), my_fact::render(root)?);
 
 3. Generate:
 
-`cargo run -p docs-gen --bin gen-docs -- --facts --root .`
+`just facts`
 
 This rewrites `docs-gen/gen/generated.toml`. `just docs` then splices the my-fact key into any target with generate = ["my-fact"] markers.
 
 4. Test:
 
-`cargo test -p docs-gen, just docs && just verify-docs`
+`cargo test -p docs-gen, just facts docs && just verify-docs`
 
 Commit the new `generated.toml`. `just test` creates a fresh `generated.toml`, splices docs with its contents, and runs the test suite. `just test-auto` runs tests on the docs without modifying them, ensuring they match the `toml` facts by using `verify-docs` to compare rendered outputs against committed files.
 
 > [!WARNING]
-> `test-auto` and `verify-docs` are **read-only** commands towards doc files and facts. Only `just test` or `cargo run -p docs-gen --bin gen-docs -- --facts --root .` commands will refresh documentation content.
+> `test-auto` and `verify-docs` are **read-only** commands towards doc files and facts. Only `just facts`, `just docs`, and the recipes that chain them (`test`, `ci`) refresh documentation content. `ci-auto` — the post-push workflow — regenerates nothing.
 
 ## Docs Format
 

@@ -13,7 +13,9 @@ pub const CONFIG_SCHEMA_VERSION: &str = "3.0";
 /// key-set change; `fila-cli/tests/contract.rs` is the enforcement.
 /// 2: `trace` renamed `impacted`/`dependencies` to `required_by`/`depends_on`.
 /// 3: `trace` node `via` entries became `{kind, depth}` objects.
-pub const DOCUMENT_SCHEMA_VERSION: u32 = 3;
+/// 4: `trace` folded into `search --blast`; the search document carries
+/// `seeds`/`required_by`/`depends_on` and the standalone trace document is gone.
+pub const DOCUMENT_SCHEMA_VERSION: u32 = 4;
 
 /// On-disk vector store schema version. Bumped to 2 when content hashing
 /// moved from raw SHA-256 to `fila-hash` domain-separated BLAKE3; stores

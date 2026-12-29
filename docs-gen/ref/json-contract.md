@@ -6,20 +6,23 @@ build.
 
 ### `search -f json`
 
-Consumed by `trace --attached` and by `jq`. Schema version `2` (integer).
+Consumed by `jq` and by any downstream document builder. Schema version `4`
+(integer).
 
 | Key                  | Type   | Meaning                                                        |
 | -------------------- | ------ | -------------------------------------------------------------- |
-| `schema_version`     | int    | Always `2`                                                      |
+| `schema_version`     | int    | Always `4`                                                      |
 | `query`              | string | The query that produced the results                             |
 | `results`            | array  | Hits, sorted by score descending                                |
 | `timing`             | object | Present only with `--scores`; otherwise `null`                  |
 | `candidates_applied` | bool   | Present only with `-n`; `false` means the search ran unfiltered |
+| `seeds`              | array  | Present only with `--blast`; graph nodes the hits resolved to   |
+| `required_by`        | array  | Present only with `--blast`; dependents (blast radius)          |
+| `depends_on`         | array  | Present only with `--blast`; nodes the seeds require            |
 
 Each `results[]` entry: `path`, `start_line`, `end_line`, `kind`, `content`,
 `score`, plus `signature`, `context_prev`, `context_next` when the index carries
-them. Line numbers are 0-based and `end_line` is exclusive. `trace --attached`
-requires `query`, `results` (non-empty), and `schema_version`; the rest is ignored.
+them. Line numbers are 0-based and `end_line` is exclusive.
 
 ### `ARCHITECTURE.json` (from `report -o DIR -f json`)
 
@@ -38,20 +41,17 @@ or a top-level JSON array of strings. Entries are files or directory prefixes,
 relative to the repository root; a hit matches an entry when it is the entry or
 sits under it. Build these with `jq` from any source.
 
-### `trace -f json`
+### `search --blast` sections
 
-Terminal stage; no consumer requires it. Schema version `2` (integer).
+Terminal stage; no consumer requires them. Each node: `node_id`, `name`, `kind`,
+`path`, `depth` (edges from the nearest seed), `via` (sorted edge kinds that reached
+the node; empty for seeds). Each `seeds[]` entry: `origin`, `label`, `node_id`,
+`name`, `kind`, `direct_dependents`, `total_impacted`.
 
-| Key          | Type  | Meaning                                            |
-| ------------ | ----- | -------------------------------------------------- |
-| `query`      | string | The seed query                                     |
-| `seeds`      | array | Seeds resolved to graph nodes, with `total_impacted` |
-| `required_by` | array | Dependents (blast radius), union across all seeds  |
-| `depends_on` | array | Nodes reachable via dependency edges             |
+The three keys are absent without `--blast`, never null, so a plain search document
+is unchanged.
 
-Each node: `node_id`, `name`, `kind`, `path`, `depth` (edges from the nearest seed), `via` (sorted edge kinds that reached the node; empty for seeds).
-
-`trace` also takes `--via KINDS`, a comma-separated allowlist of edge kinds the
+`--blast` takes `--via KINDS`, a comma-separated allowlist of edge kinds the
 traversal follows (default: all but `contains`). It is a traversal filter, not an
 output filter: an excluded kind is never followed, so a node reachable by both a
 `calls` and an `imports` edge survives `--via imports`. `contains` is rejected
@@ -62,6 +62,9 @@ because containment is never a dependency. Valid kinds:
 - `routes_to` — API route dispatches to handler
 - `inherits_from` — class extends/implements base
 - `depends_on` — general architectural dependency (no producer yet; accepted for round-trip)
+
+`--depth N` bounds the traversal (`-1` walks every depth; default `1`). `--seed-entry`
+also seeds from the repository's detected entry points. All three require `--blast`.
 
 ## Failure Contract
 
@@ -83,12 +86,14 @@ fila search "<query>" -f json -q
 - `-n` preflights the allowlist against the index: zero overlap means the search
   runs unfiltered and the document says so (`candidates_applied: false`) rather
   than failing or silently narrowing.
+- `--via`, `--depth`, and `--seed-entry` are validated before the index is opened,
+  so a bad value fails without a model load.
 - Missing model: `fila model init` (or `fila model download <name>`).
 - Missing index: `fila index init`.
 - Destructive operations (`index init --force`, `config init --force`) require
   confirmation.
 
 Flag convention: single-letter shorts are hot-path tuning (`-m`, `-q`, `-b`,
-`-j`, `-n`, `-a`); structural options stay spelled out (`--narrow`,
-`--attached`, `--max-bytes`). Model overrides use `-e` / `--embedder`
+`-j`, `-n`, `-d`, `-s`); structural options stay spelled out (`--narrow`, `--blast`,
+`--via`, `--max-bytes`). Model overrides use `-e` / `--embedder`
 (`-c` means `--content` on `search`).

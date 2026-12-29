@@ -145,73 +145,6 @@ async fn innermost_symbol_wins_for_nested_spans() {
 }
 
 // ---------------------------------------------------------------------------
-// 2.2 graph-guided expansion
-// ---------------------------------------------------------------------------
-
-#[tokio::test]
-async fn expand_hit_attaches_symbol_and_file_context() {
-    let _iso = hermetic::isolate();
-    let joined = joined("fixture_d_mixed").await;
-    let r = hit("api/app.py", 6, 8); // health_check
-    let expanded = joined.expand_hit(&r);
-
-    let ctx = expanded
-        .context
-        .expect("health_check should have graph context");
-    assert_eq!(ctx.symbol.name, "health_check");
-    assert_eq!(ctx.location.start_line, 7);
-    // The file node exists and carries the hit's path.
-    let file = ctx.file.expect("file node");
-    assert_eq!(file.path, "api/app.py");
-}
-
-#[tokio::test]
-async fn expand_hit_without_graph_context_is_none() {
-    let _iso = hermetic::isolate();
-    let joined = joined("fixture_d_mixed").await;
-    let r = hit("api/app.py", 0, 1); // the import line: no symbol
-    let expanded = joined.expand_hit(&r);
-    assert!(expanded.context.is_none());
-    // The hit itself is still present.
-    assert_eq!(expanded.result.path, "api/app.py");
-}
-
-#[tokio::test]
-async fn expansion_finds_callers_via_calls_edges() {
-    let _iso = hermetic::isolate();
-    let joined = joined("fixture_d_mixed").await;
-    // ts_service: fnA (a.ts) calls fnB (b.ts) and vice versa (fixture's
-    // intentional circular pair). The heuristic Calls edges must connect them.
-    let r = hit("ts_service/src/b.ts", 2, 4); // fnB, 0-based [2,4) -> line 3
-    let expanded = joined.expand_hit(&r);
-    let ctx = expanded.context.expect("fnB context");
-    assert_eq!(ctx.symbol.name, "fnB");
-
-    let caller_names: Vec<_> = ctx.callers.iter().map(|n| n.name.as_str()).collect();
-    let callee_names: Vec<_> = ctx.callees.iter().map(|n| n.name.as_str()).collect();
-    assert!(
-        caller_names.contains(&"fnA") || callee_names.contains(&"fnA"),
-        "expected fnA↔fnB edge, callers={caller_names:?} callees={callee_names:?}"
-    );
-}
-
-#[tokio::test]
-async fn expansion_lists_file_siblings() {
-    let _iso = hermetic::isolate();
-    let joined = joined("fixture_d_mixed").await;
-    // worker/src/main.rs declares `main`; processor.rs declares `process_batch`.
-    // Siblings of `main` are other symbols in the same file (none here), so the
-    // check is structural: the call must not error and relations must be tagged.
-    let r = hit("worker/src/main.rs", 2, 4); // main, 0-based [2,4)
-    let expanded = joined.expand_hit(&r);
-    let ctx = expanded.context.expect("main context");
-    assert_eq!(ctx.symbol.name, "main");
-    for sibling in &ctx.siblings {
-        assert_eq!(sibling.relation, "sibling");
-    }
-}
-
-// ---------------------------------------------------------------------------
 // 2.3 search-seeded traversal
 // ---------------------------------------------------------------------------
 
@@ -588,32 +521,6 @@ async fn enrichment_is_idempotent_per_field() {
         "second enrichment must not duplicate breadcrumbs"
     );
 }
-// ---------------------------------------------------------------------------
-// JSON contract shape (Stage 3.1 will freeze this; pin the essentials now)
-// ---------------------------------------------------------------------------
-
-#[tokio::test]
-async fn expanded_hit_serializes_with_flat_result_and_context() {
-    let _iso = hermetic::isolate();
-    let joined = joined("fixture_d_mixed").await;
-    let r = hit("api/app.py", 6, 8);
-    let expanded = joined.expand_hit(&r);
-
-    let value = serde_json::to_value(&expanded).unwrap();
-    // Flattened hit fields are at the top level.
-    assert_eq!(value["path"], "api/app.py");
-    assert_eq!(value["start_line"], 6);
-    assert_eq!(value["end_line"], 8);
-    assert_eq!(value["score"], 0.5);
-    // Graph context nests under `context`.
-    let ctx = &value["context"];
-    assert_eq!(ctx["symbol"]["name"], "health_check");
-    assert_eq!(ctx["location"]["start_line"], 7);
-    assert!(ctx["callees"].is_array());
-    assert!(ctx["callers"].is_array());
-    assert!(ctx["siblings"].is_array());
-}
-
 #[tokio::test]
 async fn trace_products_serialize() {
     let _iso = hermetic::isolate();

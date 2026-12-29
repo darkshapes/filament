@@ -16,15 +16,20 @@ build feat='cpu': clean
     #!/usr/bin/env bash
     set -euo pipefail
     just accel_check "{{feat}}"
-    cargo run -p docs-gen --bin gen-docs -- --root {{justfile_directory()}}
+    cargo run --release -p docs-gen --bin gen-docs -- --root {{justfile_directory()}}
     feature=
     [ "{{feat}}" = cpu ] || feature="--features {{feat}}"
     cargo build --workspace --release $feature
 
-# Regenerate all documentation files.
+# Extract machine-derived facts from source into docs-gen/gen/generated.toml.
+[group('build')]
+facts:
+    cargo run --release -p docs-gen --bin gen-docs -- --facts --root {{justfile_directory()}}
+
+# Compose documentation files from facts and docs-gen/ref snippets.
 [group('build')]
 docs:
-    cargo run -p docs-gen --bin gen-docs -- --root {{justfile_directory()}}
+    cargo run --release -p docs-gen --bin gen-docs -- --root {{justfile_directory()}}
 
 # Build release and install the `fila` binary into ~/.local/bin.
 [group('build')]
@@ -57,18 +62,17 @@ clean:
 # Run all workspace tests with backtracing.
 [group('test')]
 test-auto:
-    RUST_BACKTRACE=full cargo test --workspace
+    RUST_BACKTRACE=full cargo test --workspace --release
 
 # Regenerate facts and docs, then run all workspace tests with backtracing.
 [group('test')]
 test: clean
-    cargo run -p docs-gen --bin gen-docs -- --facts --root {{justfile_directory()}}
-    just docs
-    RUST_BACKTRACE=full cargo test --workspace
+    just facts docs
+    RUST_BACKTRACE=full cargo test --workspace --release
 
-# Interactive CI check: doc-gen, fmt, clippy, test, verify-ci, verify-docs
+# Interactive CI check: regenerate facts and docs, then verify everything.
 [group('test')]
-ci: clean docs fmt clippy test verify-cli verify-docs
+ci: clean facts docs fmt clippy test verify-cli verify-docs
 
 # Full CI check with interactive tests
 [group('test')]
@@ -81,14 +85,14 @@ ci-auto: fmt clippy test-auto verify-docs
 # Verify LMDB index build/erase/recreate and confirmation.
 [group('test')]
 verify-cli:
-    cargo build -p fila-cli
+    cargo build --release -p fila-cli
     ROOT="$PWD" && \
     T=$(mktemp -d) && \
     mkdir -p "$T/repo/src" && \
     printf 'pub fn hello() -> u32 { 42 }\n' > "$T/repo/src/a.rs" && \
     printf '[index]\nmodel = "minilm-l6-q"\n' > "$T/repo/fila.toml" && \
     cd "$T/repo" && \
-    BIN="$ROOT/target/debug/fila" && \
+    BIN="$ROOT/target/release/fila" && \
     echo "== 1. fresh init builds the index ==" && \
     "$BIN" index init -f json && \
     test -d .fila.db && echo "PASS: db created" && \
@@ -102,13 +106,13 @@ verify-cli:
 # Verify committed documentation outputs match generated output.
 [group('test')]
 verify-docs:
-    cargo run -p docs-gen --bin gen-docs -- --check --root {{justfile_directory()}}
+    cargo run --release -p docs-gen --bin gen-docs -- --check --root {{justfile_directory()}}
 
 # Verify model build/erase/recreate and confirmation.
 [group('test')]
 verify-model:
-    cargo build -p fila-cli
-    BIN="$PWD/target/debug/fila" && \
+    cargo build --release -p fila-cli
+    BIN="$PWD/target/release/fila" && \
     echo "== model init downloads default model ==" && \
     "$BIN" model init && \
     echo "== model init --force redownloads ==" && \
