@@ -855,12 +855,10 @@ pub fn write_json(value: &Value) -> Result<()> {
 /// [`trace_text`] writes it to stdout.
 pub fn trace_text_value(products: &TraceProducts, via: Option<&HashSet<EdgeKind>>) -> String {
     let mut out = String::new();
-    out.push_str("Trace\n");
+    out.push_str(&format!("Trace \"{}\"\n\n", products.query));
     out.push_str(&"─".repeat(60));
-    out.push('\n');
-    out.push_str(&format!("Query: \"{}\"\n\n", products.query));
     let effective = via.cloned().unwrap_or_else(default_traversal_kinds);
-    out.push_str(&format!("Via: {}\n\n", via_list(&effective)));
+    out.push_str(&format!("\nVia: {}\n\n", via_list(&effective)));
 
     if products.seeds.is_empty() {
         out.push_str("No seeds resolved to graph nodes.\n");

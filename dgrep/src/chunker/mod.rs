@@ -9,6 +9,10 @@ mod fallback;
 mod parser;
 mod semantic;
 
+#[cfg(test)]
+#[path = "../../tests/internal/chunker_tests.rs"]
+mod tests;
+
 pub use parser::{CodeParser, ParsedCode, DEFAULT_MAX_FILE_SIZE};
 pub use semantic::SemanticChunker;
 
@@ -176,52 +180,4 @@ pub trait Chunker: Send + Sync {
 /// when overlap_lines >= max_chunk_lines.
 pub(crate) fn window_stride(max_chunk_lines: usize, overlap_lines: usize) -> usize {
     max_chunk_lines.max(1).saturating_sub(overlap_lines).max(1)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_chunker() {
-        // TODO: Add tests
-    }
-
-    #[test]
-    fn test_window_stride() {
-        assert_eq!(window_stride(10, 3), 7);
-        assert_eq!(window_stride(10, 10), 1);
-        assert_eq!(window_stride(5, 100), 1);
-        assert_eq!(window_stride(0, 0), 1);
-    }
-
-    #[test]
-    fn test_extract_string_literals() {
-        let code = r#"
-            let x = "hello";
-            let y = 'world';
-            let headers = [("API-VERSION", "2")];
-            let msg = `template string`;
-        "#;
-
-        let literals = Chunk::extract_string_literals(code);
-
-        assert!(literals.contains(&"hello".to_string()));
-        assert!(literals.contains(&"world".to_string()));
-        assert!(literals.contains(&"API-VERSION".to_string()));
-        assert!(literals.contains(&"2".to_string()));
-        assert!(literals.contains(&"template string".to_string()));
-
-        assert_eq!(literals.len(), 5);
-    }
-
-    #[test]
-    fn test_extract_string_literals_with_escapes() {
-        let code = "let msg = \"Hello \\\"World\\\"!\";";
-
-        let literals = Chunk::extract_string_literals(code);
-
-        assert_eq!(literals.len(), 1);
-        assert_eq!(literals[0], "Hello \"World\"!");
-    }
 }

@@ -89,6 +89,16 @@ pub fn slot_is_empty_for_test() -> bool {
     slot().lock().expect("progress slot poisoned").is_none()
 }
 
+/// Test-only accessor into the installed slot, mirroring `slot_is_empty_for_test`.
+#[cfg(test)]
+pub fn slot_state_for_test() -> Option<()> {
+    slot()
+        .lock()
+        .expect("progress slot poisoned")
+        .as_ref()
+        .map(|_| ())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -99,14 +109,14 @@ mod tests {
         assert!(start_with(true, false, true, 10).is_none()); // quiet
         assert!(start_with(false, true, true, 10).is_none()); // verbose
         assert!(start_with(false, false, false, 10).is_none()); // non-TTY
-        assert!(slot().lock().unwrap().is_none());
+        assert!(slot_state_for_test().is_none());
 
         assert!(start_with(false, false, true, 10).is_some());
         set_position(1);
         set_message("working");
         finish("done");
         stop();
-        assert!(slot().lock().unwrap().is_none());
+        assert!(slot_state_for_test().is_none());
     }
 
     #[test]
@@ -116,6 +126,6 @@ mod tests {
         set_message("ignored");
         finish("ignored");
         stop();
-        assert!(slot().lock().unwrap().is_none());
+        assert!(slot_state_for_test().is_none());
     }
 }

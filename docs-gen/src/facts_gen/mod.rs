@@ -7,6 +7,12 @@ pub mod cli_flags;
 pub mod env_vars;
 pub mod schema;
 
+// Tests live in a `#[path]`-included file so this module stays under the
+// repo's 200-line source-file budget.
+#[cfg(test)]
+#[path = "../../tests/internal/facts_gen_tests.rs"]
+mod tests;
+
 use std::collections::BTreeMap;
 use std::path::Path;
 

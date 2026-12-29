@@ -11,6 +11,12 @@ pub mod engine;
 pub mod export;
 pub mod types;
 
+// Tests live in a `#[path]`-included file so this module stays under the
+// repo's 200-line source-file budget.
+#[cfg(test)]
+#[path = "../../tests/internal/graph_tests.rs"]
+mod tests;
+
 // Convenient re-exports
 pub use builder::{normalize_file_id, GraphBuilder};
 pub use calls::emit_calls_edges;

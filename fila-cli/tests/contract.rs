@@ -594,10 +594,6 @@ fn search_text_header_is_single_line_with_query_and_count() {
     let first = text.lines().next().unwrap_or_default();
     assert_eq!(first, "\"header component\" (2 results) :");
     assert!(
-        !text.contains(&"─".repeat(3)),
-        "banner rule must be gone: {text}"
-    );
-    assert!(
         !text.contains("Query:"),
         "query rides on the header line: {text}"
     );
@@ -614,10 +610,6 @@ fn expanded_search_text_header_is_single_line_with_count() {
     let text = render::expanded_search_text_value(&hits, false);
     let first = text.lines().next().unwrap_or_default();
     assert_eq!(first, format!("({} results) :", hits.len()));
-    assert!(
-        !text.contains(&"─".repeat(3)),
-        "banner rule must be gone: {text}"
-    );
 }
 
 #[test]

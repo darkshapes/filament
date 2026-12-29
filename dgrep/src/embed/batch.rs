@@ -240,7 +240,7 @@ impl BatchEmbedder {
 ///
 /// Combines context breadcrumbs, signature, docstring, and content into a
 /// single string capped at [`DEFAULT_MAX_INPUT_BYTES`].
-fn prepare_text_with_prefix(chunk: &Chunk, prefix: &str) -> String {
+pub(crate) fn prepare_text_with_prefix(chunk: &Chunk, prefix: &str) -> String {
     let mut parts = Vec::new();
 
     if !chunk.context.is_empty() {
@@ -269,7 +269,7 @@ fn prepare_text_with_prefix(chunk: &Chunk, prefix: &str) -> String {
 }
 
 /// Clean docstring by removing comment markers
-fn clean_docstring(doc: &str) -> String {
+pub(crate) fn clean_docstring(doc: &str) -> String {
     // First handle triple-quoted strings and JSDoc as special cases
     let cleaned = if let Some(stripped) = doc
         .strip_prefix("\"\"\"")
@@ -318,175 +318,4 @@ pub fn cosine_similarity(a: &[f32], b: &[f32]) -> f32 {
     }
 
     dot / (mag_a * mag_b)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::chunker::ChunkKind;
-
-    #[test]
-    fn test_embedding_stats() {
-        let stats = EmbeddingStats {
-            total_chunks: 100,
-            embedded_chunks: 80,
-            cached_chunks: 20,
-            failed_chunks: 0,
-            total_time_ms: 1000,
-        };
-
-        assert_eq!(stats.cache_hit_rate(), 0.2);
-        assert_eq!(stats.success_rate(), 0.8);
-        assert_eq!(stats.chunks_per_second(), 80.0);
-    }
-
-    #[test]
-    fn test_truncate_short_input_untouched() {
-        let s = "fn short() {}";
-        assert_eq!(truncate_to_bytes(s, DEFAULT_MAX_INPUT_BYTES), s);
-    }
-
-    #[test]
-    fn test_truncate_caps_oversized_input_on_char_boundary() {
-        let s = "a".repeat(30_000);
-        let t = truncate_to_bytes(&s, DEFAULT_MAX_INPUT_BYTES);
-        assert!(t.len() <= DEFAULT_MAX_INPUT_BYTES);
-        assert_eq!(t.len(), DEFAULT_MAX_INPUT_BYTES);
-        assert!(s.is_char_boundary(DEFAULT_MAX_INPUT_BYTES));
-    }
-
-    #[test]
-    fn test_truncate_multibyte_char_straddling_boundary_is_not_split() {
-        // 2-byte chars fill up to the cap exactly, then a 3-byte char straddles it.
-        let mut s = String::new();
-        while s.len() < DEFAULT_MAX_INPUT_BYTES - 2 {
-            s.push('é');
-        }
-        s.push('世'); // 3 bytes; straddles the 24000-byte boundary
-        s.push_str(&"x".repeat(100));
-        let t = truncate_to_bytes(&s, DEFAULT_MAX_INPUT_BYTES);
-        assert!(t.len() <= DEFAULT_MAX_INPUT_BYTES);
-        assert!(s.is_char_boundary(t.len()));
-        assert!(
-            !t.contains('世'),
-            "cut must land before the straddling char"
-        );
-        assert_eq!(t, &s[..DEFAULT_MAX_INPUT_BYTES - 2]);
-    }
-
-    #[test]
-    fn test_clean_docstring() {
-        let rust_doc = "/// This is a doc comment\n/// with multiple lines";
-        assert_eq!(
-            clean_docstring(rust_doc),
-            "This is a doc comment with multiple lines"
-        );
-
-        let python_doc = "\"\"\"This is a Python docstring\"\"\"";
-        assert_eq!(clean_docstring(python_doc), "This is a Python docstring");
-
-        let jsdoc = "/**\n * JSDoc comment\n * with multiple lines\n */";
-        assert_eq!(clean_docstring(jsdoc), "JSDoc comment with multiple lines");
-    }
-
-    #[test]
-    fn test_prepare_text() {
-        let mut chunk = Chunk::new(
-            "fn test() { println!(\"test\"); }".to_string(),
-            0,
-            1,
-            ChunkKind::Function,
-            "test.rs".to_string(),
-        );
-        chunk.context = vec!["File: test.rs".to_string(), "Function: test".to_string()];
-        chunk.signature = Some("fn test()".to_string());
-        chunk.docstring = Some("/// Test function".to_string());
-
-        let text = prepare_text_with_prefix(&chunk, "");
-
-        assert!(text.contains("Context: File: test.rs > Function: test"));
-        assert!(text.contains("Signature: fn test()"));
-        assert!(text.contains("Documentation: Test function"));
-        assert!(text.contains("Code:"));
-    }
-
-    #[test]
-    fn test_cosine_similarity() {
-        let a = vec![1.0, 0.0, 0.0];
-        let b = vec![1.0, 0.0, 0.0];
-        assert!((cosine_similarity(&a, &b) - 1.0).abs() < 0.001);
-
-        let c = vec![1.0, 0.0, 0.0];
-        let d = vec![0.0, 1.0, 0.0];
-        assert!((cosine_similarity(&c, &d) - 0.0).abs() < 0.001);
-
-        let e = vec![1.0, 1.0, 0.0];
-        let f = vec![1.0, 0.0, 0.0];
-        let sim = cosine_similarity(&e, &f);
-        assert!(sim > 0.7 && sim < 0.72); // Should be ~1/sqrt(2)
-    }
-
-    #[test]
-    // Uses the real (cached) default model; skipped when the model is absent.
-    fn test_embed_chunks_preserves_order_without_bar() {
-        progress::stop(); // no bar installed; progress calls must be no-ops
-        let Ok(embedder) = FastEmbedder::new() else {
-            eprintln!("skipping: embedding model not available");
-            return;
-        };
-        let mut batch = BatchEmbedder::new(Arc::new(Mutex::new(embedder)), 2);
-
-        let chunks: Vec<Chunk> = (0..5)
-            .map(|i| {
-                Chunk::new(
-                    format!("fn marker_{i}() {{ {i} }}"),
-                    i,
-                    i + 1,
-                    ChunkKind::Function,
-                    "order.rs".to_string(),
-                )
-            })
-            .collect();
-
-        let embedded = batch.embed_chunks(chunks).unwrap();
-        assert_eq!(embedded.len(), 5);
-        for (i, ec) in embedded.iter().enumerate() {
-            assert!(
-                ec.chunk.content.contains(&format!("marker_{i}")),
-                "chunk {i} out of order: {}",
-                ec.chunk.content
-            );
-        }
-    }
-
-    #[test]
-    #[ignore] // Requires model
-    fn test_batch_embedder() {
-        let embedder = Arc::new(Mutex::new(FastEmbedder::new().unwrap()));
-        let mut batch = BatchEmbedder::new(embedder, 2);
-
-        let chunks = vec![
-            Chunk::new(
-                "fn main() {}".to_string(),
-                0,
-                1,
-                ChunkKind::Function,
-                "test.rs".to_string(),
-            ),
-            Chunk::new(
-                "struct Point { x: i32, y: i32 }".to_string(),
-                2,
-                3,
-                ChunkKind::Struct,
-                "test.rs".to_string(),
-            ),
-        ];
-
-        let embedded = batch.embed_chunks(chunks).unwrap();
-        assert_eq!(embedded.len(), 2);
-
-        for emb_chunk in &embedded {
-            assert_eq!(emb_chunk.embedding.len(), 384);
-        }
-    }
 }

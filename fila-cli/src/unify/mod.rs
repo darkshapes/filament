@@ -32,6 +32,10 @@ use ::grahm::symbols::{Symbol, SymbolIndex};
 use crate::dgrep::{self, SearchRequest, SearchResult};
 use crate::grahm::{self, ScanRequest};
 
+#[cfg(test)]
+#[path = "../../tests/internal/unify_tests.rs"]
+mod tests;
+
 /// A source location on a 1-based, end-inclusive line range.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct Location {
@@ -895,47 +899,4 @@ fn enrich_chunk(chunk: &mut Chunk, index: &JoinedIndex) -> Option<bool> {
     }
 
     Some(nested)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn normalizes_chunk_paths() {
-        assert_eq!(normalize_rel_path("./src/main.rs"), "src/main.rs");
-        assert_eq!(normalize_rel_path("src\\main.rs"), "src/main.rs");
-        assert_eq!(normalize_rel_path("src/main.rs"), "src/main.rs");
-    }
-
-    #[test]
-    fn search_result_lines_become_1_based_inclusive() {
-        let r = test_result("./src/auth.py", 6, 8);
-        let loc = Location::from_search_result(&r);
-        assert_eq!(loc.path, "src/auth.py");
-        assert_eq!(loc.start_line, 7);
-        assert_eq!(loc.end_line, 8);
-        assert!(loc.contains_line(7));
-        assert!(loc.contains_line(8));
-        assert!(!loc.contains_line(9));
-    }
-
-    fn test_result(path: &str, start_line: usize, end_line: usize) -> SearchResult {
-        SearchResult {
-            id: 0,
-            content: String::new(),
-            path: path.to_string(),
-            start_line,
-            end_line,
-            kind: "Function".to_string(),
-            signature: None,
-            docstring: None,
-            context: None,
-            hash: String::new(),
-            distance: 0.0,
-            score: 0.5,
-            context_prev: None,
-            context_next: None,
-        }
-    }
 }
