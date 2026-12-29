@@ -346,8 +346,11 @@ async fn trace_depth_limits_traversal() {
         .await
         .unwrap();
 
-    // depth 0 still reports the seed; the closure may be larger when unbounded.
+    // depth 0 still reports the seed but traverses nothing; the unbounded
+    // closure may be larger.
     assert_eq!(shallow.seeds.len(), 1);
+    assert!(shallow.depends_on.is_empty());
+    assert!(shallow.required_by.iter().all(|n| n.depth == 0));
     assert!(deep.seeds.len() >= shallow.seeds.len());
 }
 
