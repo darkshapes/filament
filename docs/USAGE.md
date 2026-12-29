@@ -32,7 +32,7 @@ JSON shapes: [CLI.md](CLI.md)
 <!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
 ## Advanced Chaining
 
-- `search` output can feed `trace --attached`
+- `search --blast` analyzes the hits it just found: one command, no pipe
 - a `report` candidate document narrows `search` with `-n`
 
 automated runs can generate compact documents with no diagnostics
@@ -44,16 +44,15 @@ An example chain to narrow retrieval to graph-relevant files, then report blast 
 
 ```sh
 fila report -o .fila -f json
-fila search "auth middleware" -n .fila/ARCHITECTURE.json -m 10 -f json -q \
-  | fila trace --attached -d 2 -f json -q \
+fila search "auth middleware" -n .fila/ARCHITECTURE.json -m 10 --blast -d 2 -f json -q \
   | jq -c '{required_by: [.required_by[].name]}'
 ```
 
 Shorter variants:
 
 ```sh
-# search into trace, no candidate document
-fila search "auth middleware" -f json -q | fila trace --attached -f json -q
+# blast radius of the top hits, no candidate document
+fila search "auth middleware" --blast -f json -q
 
 # candidate document from stdin
 jq -c '{paths: ["src/auth", "src/middleware"]}' \
@@ -71,10 +70,10 @@ fila search "auth" -j -f json -q \
   | jq -r '.results[] | "\(.path):\(.start_line)-\(.end_line)"'
 
 # names of everything that requires the seeds
-fila trace --attached -f json -q | jq -r '.required_by[].name'
+fila search "auth" --blast -f json -q | jq -r '.required_by[].name'
 
 # nodes that require the seeds, grouped by file
-fila trace --attached -f json -q \
+fila search "auth" --blast -f json -q \
   | jq -r '.required_by | group_by(.path)[] | "\(.[0].path): \(length)"'
 
 # candidate allowlist from hotspots, piped straight into search

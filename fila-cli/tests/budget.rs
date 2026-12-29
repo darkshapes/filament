@@ -46,7 +46,7 @@ fn products_with(results: Vec<dgrep::SearchResult>) -> SearchProducts {
 #[test]
 fn unbounded_document_has_no_truncated_key() {
     let _iso = hermetic::isolate();
-    let doc = render::search_json_value(&products_with(vec![big_result("hello", 0.9)]));
+    let doc = render::search_json_value(&products_with(vec![big_result("hello", 0.9)]), None);
     let mut doc = doc;
     let record = budget::apply(&mut doc, usize::MAX);
     assert!(record.is_none());
@@ -68,7 +68,7 @@ fn json_metadata_keeps_triage_fields_only() {
     result.context_prev = Some("// before".into());
     result.context_next = Some("// after".into());
 
-    let mut doc = render::search_json_value(&products_with(vec![result]));
+    let mut doc = render::search_json_value(&products_with(vec![result]), None);
     budget::keep_metadata_only(&mut doc);
 
     let keys: Vec<&str> = doc["results"][0]
@@ -93,7 +93,7 @@ fn json_metadata_keeps_every_result() {
     let results: Vec<_> = (0..5)
         .map(|i| big_result(&format!("chunk {i}"), 0.5))
         .collect();
-    let mut doc = render::search_json_value(&products_with(results));
+    let mut doc = render::search_json_value(&products_with(results), None);
     budget::keep_metadata_only(&mut doc);
     let kept = doc["results"].as_array().unwrap().len();
     assert_eq!(kept, 5, "compaction never drops results, only fields");
@@ -103,7 +103,7 @@ fn json_metadata_keeps_every_result() {
 fn bound_holds_for_oversized_content() {
     let _iso = hermetic::isolate();
     let huge = "a".repeat(100_000);
-    let mut doc = render::search_json_value(&products_with(vec![big_result(&huge, 0.9)]));
+    let mut doc = render::search_json_value(&products_with(vec![big_result(&huge, 0.9)]), None);
 
     let bound = 2_000;
     let record = budget::apply(&mut doc, bound);
@@ -125,13 +125,13 @@ fn content_is_trimmed_before_results_are_dropped() {
         .map(|i| big_result(&"a".repeat(50_000), 0.9 - i as f32 / 10.0))
         .collect();
 
-    let mut generous = render::search_json_value(&products_with(fat.clone()));
+    let mut generous = render::search_json_value(&products_with(fat.clone()), None);
     let record = budget::apply(&mut generous, 4_000);
     assert!(record.content);
     assert_eq!(record.results, 0, "all three fit once content is trimmed");
     assert_eq!(generous["results"].as_array().unwrap().len(), 3);
 
-    let mut tight = render::search_json_value(&products_with(fat));
+    let mut tight = render::search_json_value(&products_with(fat), None);
     // Content halving bottoms out at 1 byte per result; only a sub-skeleton
     // bound forces result drops.
     let record = budget::apply(&mut tight, 300);
@@ -143,10 +143,13 @@ fn content_is_trimmed_before_results_are_dropped() {
 #[test]
 fn truncated_key_reports_what_was_cut() {
     let _iso = hermetic::isolate();
-    let mut doc = render::search_json_value(&products_with(vec![
-        big_result(&"a".repeat(50_000), 0.9),
-        big_result(&"a".repeat(50_000), 0.4),
-    ]));
+    let mut doc = render::search_json_value(
+        &products_with(vec![
+            big_result(&"a".repeat(50_000), 0.9),
+            big_result(&"a".repeat(50_000), 0.4),
+        ]),
+        None,
+    );
     budget::apply(&mut doc, 300);
 
     let truncated = doc["truncated"]
@@ -168,7 +171,7 @@ fn dropped_results_are_trailing_by_score() {
     let results: Vec<dgrep::SearchResult> = (0..10)
         .map(|i| big_result(&"a".repeat(20_000), 1.0 - i as f32 / 10.0))
         .collect();
-    let mut doc = render::search_json_value(&products_with(results));
+    let mut doc = render::search_json_value(&products_with(results), None);
     budget::apply(&mut doc, 1_000);
 
     let kept = doc["results"].as_array().unwrap();
@@ -183,7 +186,7 @@ fn dropped_results_are_trailing_by_score() {
 #[test]
 fn already_fitting_document_is_untouched() {
     let _iso = hermetic::isolate();
-    let doc = render::search_json_value(&products_with(vec![big_result("tiny", 0.9)]));
+    let doc = render::search_json_value(&products_with(vec![big_result("tiny", 0.9)]), None);
     let before = doc.to_string();
     let mut doc = doc;
     let bound = before.len() + 1; // exactly the emitted size
@@ -202,10 +205,13 @@ fn bound_below_the_skeleton_keeps_nothing_but_stays_honest() {
     // A bound under the document skeleton (schema_version, query, timing): every
     // result is dropped and the record says so; the CLI must not pretend the
     // bound was met when the envelope alone exceeds it.
-    let mut doc = render::search_json_value(&products_with(vec![
-        big_result(&"a".repeat(1_000), 0.9),
-        big_result(&"a".repeat(1_000), 0.5),
-    ]));
+    let mut doc = render::search_json_value(
+        &products_with(vec![
+            big_result(&"a".repeat(1_000), 0.9),
+            big_result(&"a".repeat(1_000), 0.5),
+        ]),
+        None,
+    );
     let record = budget::apply(&mut doc, 10);
     assert_eq!(doc["results"].as_array().unwrap().len(), 0);
     assert_eq!(record.results, 2);

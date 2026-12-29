@@ -60,19 +60,6 @@ fn bare_command_groups_print_help_and_exit_2() {
 }
 
 #[test]
-fn bare_trace_prints_trace_help_and_exits_2() {
-    // No query and no --attached: trace's own help on stdout, exit 2.
-    let out = fila(&["trace"]);
-    assert_eq!(out.status.code(), Some(2), "`fila trace` bare must exit 2");
-    let text = stdout_of(&out);
-    assert!(
-        text.contains("Usage: trace"),
-        "help must be trace's own: {text}"
-    );
-    assert!(text.contains("--attached"), "help must mention --attached");
-}
-
-#[test]
 fn model_list_is_removed() {
     let out = fila(&["model", "list"]);
     assert_ne!(
@@ -140,32 +127,70 @@ fn index_show_without_index_errors_clearly() {
 }
 
 // ---------------------------------------------------------------------------
-// `trace --via` validation (fails before any index/model access)
+// `search --blast` flag contract (fails before any index/model access)
 // ---------------------------------------------------------------------------
 
+/// Every edge kind `--via` accepts; an error naming a bad entry must list them.
+const VIA_KINDS: [&str; 5] = [
+    "imports",
+    "calls",
+    "routes_to",
+    "inherits_from",
+    "depends_on",
+];
+
 #[test]
-fn trace_via_unknown_kind_errors_listing_valid_options() {
-    let out = fila(&["trace", "--via", "bogus", "q"]);
+fn trace_subcommand_is_removed() {
+    let out = fila(&["trace", "q"]);
+    assert_ne!(
+        out.status.code(),
+        Some(0),
+        "`fila trace` must be gone: blast rides on `search --blast`"
+    );
+    let text = format!("{}{}", stderr_of(&out), stdout_of(&out));
+    assert!(
+        text.contains("unrecognized subcommand"),
+        "unexpected error: {text}"
+    );
+}
+
+#[test]
+fn blast_tuning_flags_require_the_blast_flag() {
+    // clap `requires`: each tuning flag alone is a hard error, not a silent no-op.
+    let lone: [&[&str]; 3] = [&["--depth", "2"], &["--seed-entry"], &["--via", "calls"]];
+    for flag in lone {
+        let mut args = vec!["search"];
+        args.extend_from_slice(flag);
+        args.push("q");
+        let out = fila(&args);
+        let label = flag[0];
+        assert_ne!(
+            out.status.code(),
+            Some(0),
+            "`{label}` without --blast must error"
+        );
+        let text = format!("{}{}", stderr_of(&out), stdout_of(&out));
+        assert!(text.contains("--blast"), "error must name --blast: {text}");
+    }
+}
+
+#[test]
+fn search_via_unknown_kind_errors_listing_valid_options() {
+    let out = fila(&["search", "--blast", "--via", "bogus", "q"]);
     assert_ne!(out.status.code(), Some(0));
     let err = stderr_of(&out);
     assert!(
         err.contains("bogus"),
         "error must echo the bad entry: {err}"
     );
-    for kind in [
-        "imports",
-        "calls",
-        "routes_to",
-        "inherits_from",
-        "depends_on",
-    ] {
+    for kind in VIA_KINDS {
         assert!(err.contains(kind), "error omits valid kind {kind}: {err}");
     }
 }
 
 #[test]
-fn trace_via_contains_errors_with_distinct_message() {
-    let out = fila(&["trace", "--via", "contains", "q"]);
+fn search_via_contains_errors_with_distinct_message() {
+    let out = fila(&["search", "--blast", "--via", "contains", "q"]);
     assert_ne!(out.status.code(), Some(0));
     let err = stderr_of(&out);
     assert!(
@@ -173,21 +198,14 @@ fn trace_via_contains_errors_with_distinct_message() {
         "contains must not read as an unknown kind: {err}"
     );
     assert!(err.contains("contains"), "error must echo the entry: {err}");
-    // The valid options are still listed.
-    for kind in [
-        "imports",
-        "calls",
-        "routes_to",
-        "inherits_from",
-        "depends_on",
-    ] {
+    for kind in VIA_KINDS {
         assert!(err.contains(kind), "error omits valid kind {kind}: {err}");
     }
 }
 
 #[test]
-fn trace_via_empty_entry_errors() {
-    let out = fila(&["trace", "--via", "imports,,calls", "q"]);
+fn search_via_empty_entry_errors() {
+    let out = fila(&["search", "--blast", "--via", "imports,,calls", "q"]);
     assert_ne!(out.status.code(), Some(0));
     let err = stderr_of(&out);
     assert!(

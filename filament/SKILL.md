@@ -1,6 +1,6 @@
 ---
 name: filament
-description: Use the `fila` command to search, index, and trace a codebase
+description: Use the `fila` command to search, index, and analyze a codebase
 ---
  <!-- CAUTION
 > Document includes source-code generated content. Edit snippets in
@@ -36,28 +36,21 @@ telemetry, no MCP server, harness agnostic.
 `filament` supports MacOS and Linux. Windows users should use Windows Subsystem for Linux.
 
 ```sh
-# Prerequisites (Ubuntu/Debian)
-sudo apt-get update
+sudo apt-get update # Prerequisites (Ubuntu/Debian)
 sudo apt-get install -y build-essential protobuf-compiler libssl-dev pkg-config rustup
 
-# Prerequisites (Fedora/RHEL)
-sudo dnf install -y gcc protobuf-compiler openssl-devel pkg-config rustup
+sudo dnf install -y gcc protobuf-compiler openssl-devel pkg-config rustup   # Prerequisites (Fedora/RHEL)
 
 # Linux NVIDIA CUDA support requires [cuDNN 9.x](https://docs.nvidia.com/deeplearning/cudnn/installation/latest/linux.html#installing-the-cudnn-backend-packages-on-linux)
 
-# Prerequisites (MacOS), requires `xcode-select --install` and `homebrew`, .pkg at https://github.com/Homebrew/brew/releases/latest or https://brew.sh
-brew install protobuf openssl pkgconf rustup
-```
+brew install protobuf openssl pkgconf rustup # Prerequisites (MacOS), `xcode-select --install`,  `homebrew` at https://brew.sh
 
-```
 git clone https://github.com/darkshapes/filament
 cd filament
 cargo install just
 just install        # `fila` standalone app will be in `~/.local/bin`
 fila model init     # Download embedding model for vector search to `~/.cache/huggingface/hub`
-```
 
-```sh
 just build                                          # CPU only, Apple
 cargo build --workspace --release --features cuda   # NVIDIA hardware acceleration
 cargo build --workspace --release --features rocm   # AMD hardware acceleration
@@ -70,41 +63,14 @@ fila model download reranker-jina-turbo # Optional reranking model (~150MB https
 
 > [!NOTE]
 > Repositories scanned by `filament` should gitignore `.fila.db` files and, optionally, commit a `.filaignore` with extra exclusion patterns.
-
-More information at [CONFIG.md](../docs/CONFIG.md) and [FILA-TOML.md](../docs/FILA-TOML.md)
 <!-- END GENERATED: install | Auto-generated snippet. Do not edit between markers. -->
 
-## Commands
-
-| Command  | Action                                                                |
-| -------- | --------------------------------------------------------------------- |
-| `search` | Natural-language search over the indexed codebase                      |
-| `index`  | Build, inspect, or reset the semantic index (`init`/`show`)            |
-| `report` | Repository report: structure, architecture graph, index statistics     |
-| `trace`  | Blast radius / dependents of a natural-language search                 |
-| `config` | Manage `fila.toml` configuration                                       |
-| `model`  | Download and inspect embedding/reranker models (`init`/`show`)         |
-
-Run every subcommand with `-h` for the full flag list.
-
-See [CLI](#cli) for more information.
-
-## Workflow
-
-Index once per repository, generating `<repo>/.fila.db`, then search.
 
 ```sh
-fila index init               # build semantic index for the current repository
-fila search "auth middleware" # natural-language query, human-readable output
-```
-
-`search` re-checks changed files lazily. Pass `-u` to force a re-index of changed files
-before searching.
-
-Use `-p PATH` to point at another repository.
-
-For an overview, `report` maps structure, entry points, hotspots, and
-layers. It writes artifacts into a directory with `-o DIR` and needs no index.
+fila index init                  # build semantic index for the current repository
+fila search "auth middleware"    # natural-language query, human-readable output
+fila search "auth middleware" -u # re-index changed files before searching
+fila report -o ./reports         # maps structure, entry points, hotspots, and layers. can be written to directory. does not require index or model
 
 ## Piping
 
@@ -115,7 +81,7 @@ diagnostics and timing breakdowns.
 <!-- BEGIN GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
 ## Advanced Chaining
 
-- `search` output can feed `trace --attached`
+- `search --blast` analyzes the hits it just found: one command, no pipe
 - a `report` candidate document narrows `search` with `-n`
 
 automated runs can generate compact documents with no diagnostics
@@ -127,16 +93,15 @@ An example chain to narrow retrieval to graph-relevant files, then report blast 
 
 ```sh
 fila report -o .fila -f json
-fila search "auth middleware" -n .fila/ARCHITECTURE.json -m 10 -f json -q \
-  | fila trace --attached -d 2 -f json -q \
+fila search "auth middleware" -n .fila/ARCHITECTURE.json -m 10 --blast -d 2 -f json -q \
   | jq -c '{required_by: [.required_by[].name]}'
 ```
 
 Shorter variants:
 
 ```sh
-# search into trace, no candidate document
-fila search "auth middleware" -f json -q | fila trace --attached -f json -q
+# blast radius of the top hits, no candidate document
+fila search "auth middleware" --blast -f json -q
 
 # candidate document from stdin
 jq -c '{paths: ["src/auth", "src/middleware"]}' \
@@ -154,10 +119,10 @@ fila search "auth" -j -f json -q \
   | jq -r '.results[] | "\(.path):\(.start_line)-\(.end_line)"'
 
 # names of everything that requires the seeds
-fila trace --attached -f json -q | jq -r '.required_by[].name'
+fila search "auth" --blast -f json -q | jq -r '.required_by[].name'
 
 # nodes that require the seeds, grouped by file
-fila trace --attached -f json -q \
+fila search "auth" --blast -f json -q \
   | jq -r '.required_by | group_by(.path)[] | "\(.[0].path): \(length)"'
 
 # candidate allowlist from hotspots, piped straight into search
@@ -167,6 +132,20 @@ jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
 ```
 <!-- END GENERATED: chains | Auto-generated snippet. Do not edit between markers. -->
 
+## Commands
+
+| Command  | Action                                                                |
+| -------- | --------------------------------------------------------------------- |
+| `search` | Natural-language search; `--blast` adds dependents and dependencies   |
+| `index`  | Build, inspect, or reset the semantic index (`init`/`show`)            |
+| `report` | Repository report: structure, architecture graph, index statistics     |
+| `config` | Manage `fila.toml` configuration                                       |
+| `model`  | Download and inspect embedding/reranker models (`init`/`show`)         |
+
+Run every subcommand with `-h` for the full flag list.
+
+See [CLI](#cli) for more information.
+
 ## Flags That Matter
 
 | Short | Long            | Meaning                                                        |
@@ -175,12 +154,15 @@ jq '{paths: [.hotspots[].file_path]}' .fila/ARCHITECTURE.json \
 | `-q`  | `--quiet`        |  Suppress non-essential output (implied by `--format json`)       |
 | `-j`  | `--json-metadata`| Keep only path, line range, kind, score per hit: triage view  |
 | `-b`  | `--max-bytes`   | Bound the whole document to N bytes (JSON only; hard error in text) |
-| `-m`  | `--max-results` | Maximum total hits (`search`) or seed count (`trace`)            |
+| `-m`  | `--max-results` | Maximum total hits                                              |
 | `-n`  | `--narrow`      | Restrict results to files named by a candidate document (`FILE` or `-`) |
 | `-l`  | `--locate`      | Show file paths only, like `grep -l` (text format)               |
-| `-x`  | `--expand`      | Expand each hit with graph neighbors: callers, callees, siblings |
-| `-d`  | `--depth`       | Maximum traversal depth in `trace` (unbounded by default)        |
+| `-d`  | `--depth`       | `--blast` traversal depth; `-1` walks every depth (default `1`) |
+| `-s`  | `--seed-entry`  | `--blast` also seeds from detected entry points                 |
 | `-p`  | `--path`        | Repository path (defaults to the current directory)              |
+
+`--blast` turns on the graph traversal; `--via KINDS` restricts which edge kinds it
+follows. Both are structural and stay spelled out.
 
 ## JSON Contract
 
@@ -191,20 +173,23 @@ build.
 
 ### `search -f json`
 
-Consumed by `trace --attached` and by `jq`. Schema version `2` (integer).
+Consumed by `jq` and by any downstream document builder. Schema version `4`
+(integer).
 
 | Key                  | Type   | Meaning                                                        |
 | -------------------- | ------ | -------------------------------------------------------------- |
-| `schema_version`     | int    | Always `2`                                                      |
+| `schema_version`     | int    | Always `4`                                                      |
 | `query`              | string | The query that produced the results                             |
 | `results`            | array  | Hits, sorted by score descending                                |
 | `timing`             | object | Present only with `--scores`; otherwise `null`                  |
 | `candidates_applied` | bool   | Present only with `-n`; `false` means the search ran unfiltered |
+| `seeds`              | array  | Present only with `--blast`; graph nodes the hits resolved to   |
+| `required_by`        | array  | Present only with `--blast`; dependents (blast radius)          |
+| `depends_on`         | array  | Present only with `--blast`; nodes the seeds require            |
 
 Each `results[]` entry: `path`, `start_line`, `end_line`, `kind`, `content`,
 `score`, plus `signature`, `context_prev`, `context_next` when the index carries
-them. Line numbers are 0-based and `end_line` is exclusive. `trace --attached`
-requires `query`, `results` (non-empty), and `schema_version`; the rest is ignored.
+them. Line numbers are 0-based and `end_line` is exclusive.
 
 ### `ARCHITECTURE.json` (from `report -o DIR -f json`)
 
@@ -223,20 +208,17 @@ or a top-level JSON array of strings. Entries are files or directory prefixes,
 relative to the repository root; a hit matches an entry when it is the entry or
 sits under it. Build these with `jq` from any source.
 
-### `trace -f json`
+### `search --blast` sections
 
-Terminal stage; no consumer requires it. Schema version `2` (integer).
+Terminal stage; no consumer requires them. Each node: `node_id`, `name`, `kind`,
+`path`, `depth` (edges from the nearest seed), `via` (sorted edge kinds that reached
+the node; empty for seeds). Each `seeds[]` entry: `origin`, `label`, `node_id`,
+`name`, `kind`, `direct_dependents`, `total_impacted`.
 
-| Key          | Type  | Meaning                                            |
-| ------------ | ----- | -------------------------------------------------- |
-| `query`      | string | The seed query                                     |
-| `seeds`      | array | Seeds resolved to graph nodes, with `total_impacted` |
-| `required_by` | array | Dependents (blast radius), union across all seeds  |
-| `depends_on` | array | Nodes reachable via dependency edges             |
+The three keys are absent without `--blast`, never null, so a plain search document
+is unchanged.
 
-Each node: `node_id`, `name`, `kind`, `path`, `depth` (edges from the nearest seed), `via` (sorted edge kinds that reached the node; empty for seeds).
-
-`trace` also takes `--via KINDS`, a comma-separated allowlist of edge kinds the
+`--blast` takes `--via KINDS`, a comma-separated allowlist of edge kinds the
 traversal follows (default: all but `contains`). It is a traversal filter, not an
 output filter: an excluded kind is never followed, so a node reachable by both a
 `calls` and an `imports` edge survives `--via imports`. `contains` is rejected
@@ -247,6 +229,9 @@ because containment is never a dependency. Valid kinds:
 - `routes_to` — API route dispatches to handler
 - `inherits_from` — class extends/implements base
 - `depends_on` — general architectural dependency (no producer yet; accepted for round-trip)
+
+`--depth N` bounds the traversal (`-1` walks every depth; default `1`). `--seed-entry`
+also seeds from the repository's detected entry points. All three require `--blast`.
 
 ## Failure Contract
 
@@ -268,14 +253,16 @@ fila search "<query>" -f json -q
 - `-n` preflights the allowlist against the index: zero overlap means the search
   runs unfiltered and the document says so (`candidates_applied: false`) rather
   than failing or silently narrowing.
+- `--via`, `--depth`, and `--seed-entry` are validated before the index is opened,
+  so a bad value fails without a model load.
 - Missing model: `fila model init` (or `fila model download <name>`).
 - Missing index: `fila index init`.
 - Destructive operations (`index init --force`, `config init --force`) require
   confirmation.
 
 Flag convention: single-letter shorts are hot-path tuning (`-m`, `-q`, `-b`,
-`-j`, `-n`, `-a`); structural options stay spelled out (`--narrow`,
-`--attached`, `--max-bytes`). Model overrides use `-e` / `--embedder`
+`-j`, `-n`, `-d`, `-s`); structural options stay spelled out (`--narrow`, `--blast`,
+`--via`, `--max-bytes`). Model overrides use `-e` / `--embedder`
 (`-c` means `--content` on `search`).
 <!-- END GENERATED: json-contract | Auto-generated snippet. Do not edit between markers. -->
 
@@ -295,12 +282,14 @@ Flag convention: single-letter shorts are hot-path tuning (`-m`, `-q`, `-b`,
 - Repositories should gitignore `.fila.db` and optionally commit a `.filaignore`.
 - `fila report` does not follow symlinks by default (`--follow-symlinks` to change).
 - Line numbers in JSON are 0-based; `end_line` is exclusive.
-- `trace --attached` reads a `fila search -f json` document from stdin and requires a
-  non-empty `results[]`.
+- `--blast` needs no second command or pipe: the traversal runs on the hits the
+  search already returned. `--via`, `--depth`, and `--seed-entry` require it.
 
 ## Contributing
 
 See CONTRIBUTING.md in the repository.
+
+More information at [CONFIG.md](../docs/CONFIG.md) and [FILA-TOML.md](../docs/FILA-TOML.md)
 
 Done. Ready to use [Commands](#commands)
 
@@ -331,7 +320,10 @@ Search an indexed codebase using natural language. Vector → BM25 → RRF Fusio
 | `-t`, `--rerank-top` | Number of top results to rerank (default: `search.rerank_top` from fila.toml, else 50) | - |
 | `--filter-path` | Filter results to files under this path (e.g. "src/") | - |
 | `-n`, `--narrow` | Narrow results to files named by a candidate document: `ARCHITECTURE.json` from `fila report -o DIR -f json`, a bare `{"paths": [...]}`, or `-` for stdin | - |
-| `-x`, `--expand` | Expand each hit with graph neighbors (callers, callees, siblings) via grahm | - |
+| `--blast` | Analyze the blast radius of each hit's symbol via the grahm graph | - |
+| `--via` | Comma-separated edge kinds the blast traversal may follow (requires `--blast`) | - |
+| `-d`, `--depth` | Maximum traversal depth (`-1` walks every depth; requires `--blast`) | `1` |
+| `-s`, `--seed-entry` | Also seed from detected entry points (requires `--blast`) | - |
 | `-e`, `--embedder` | Embedding model override (must match the index's model; default: `index.model` from fila.toml, else the index's own model) | - |
 | `-p`, `--path` | Repository to search (defaults to the current directory) | - |
 | `--config` | Path to a specific fila.toml configuration | - |
@@ -385,24 +377,6 @@ Repository report: structure, architecture graph, and index statistics
 | `--follow-symlinks` | Follow symlinks during the scan (off by default for security) | - |
 | `--no-index` | Skip the dgrep index statistics section | - |
 | repository | Repository to report on (defaults to the current directory) | - |
-| `--config` | Path to a specific fila.toml configuration | - |
-| `-f`, `--format` | Output document format | `text` |
-| `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |
-| `-q`, `--quiet` | Suppress non-essential output (always on if `--format json`) | - |
-
-### `fila trace`
-
-Trace blast radius / dependencies using natural-language search
-
-| Option | Description | Default |
-| ------ | ----------- | ------- |
-| query | Natural-language query whose hits seed the traversal (required unless `--attached`) | - |
-| `-m`, `--max-results` | Search results used as seeds (default: `search.max_results` from fila.toml, else 10) | - |
-| `-d`, `--depth` | Maximum traversal depth (`-1` walks every depth) | `1` |
-| `-s`, `--seed-entry` | Also seed from detected entry points | - |
-| `--via` | Comma-separated edge kinds to traverse (default: all but `contains`)  Valid kinds: imports — file imports file calls — function calls function routes_to — API route dispatches to handler inherits_from — class extends/implements base depends_on — general architectural dependency | - |
-| `-a`, `--attached` | Take seeds from a `fila search -f json` document on stdin instead of running a search | - |
-| `-p`, `--path` | Repository to search and analyze (defaults to the current directory) | - |
 | `--config` | Path to a specific fila.toml configuration | - |
 | `-f`, `--format` | Output document format | `text` |
 | `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |

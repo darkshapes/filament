@@ -14,10 +14,7 @@ use std::path::PathBuf;
 use fila_cli::dgrep::{IndexProducts, SearchProducts, SearchTimings, StatsProducts};
 use fila_cli::grahm::{AnalysisSummary, LanguageSummary};
 use fila_cli::render;
-use fila_cli::unify::{
-    ExpandedHit, HitContext, HitResultJson, ImpactedNode, Neighbor, SymbolRef, TraceProducts,
-    TraceSeed, ViaEdge,
-};
+use fila_cli::unify::{ImpactedNode, TraceProducts, TraceSeed, ViaEdge};
 
 /// The pinned schema version; documents disagreeing with this fail every test below.
 const SCHEMA_VERSION: u64 = fila_hash::schema::DOCUMENT_SCHEMA_VERSION as u64;
@@ -136,59 +133,6 @@ fn stats_products() -> StatsProducts {
     }
 }
 
-fn symbol_ref() -> SymbolRef {
-    SymbolRef {
-        id: "s1".into(),
-        name: "Header".into(),
-        qualified_name: "components/Header.jsx:Header".into(),
-        kind: "function".into(),
-        path: "src/components/Header.jsx".into(),
-        start_line: 3,
-        end_line: 5,
-        signature: Some("function Header()".into()),
-        blast_radius: 2,
-    }
-}
-
-fn neighbor() -> Neighbor {
-    Neighbor {
-        name: "App".into(),
-        relation: "called_by",
-        path: "src/App.tsx".into(),
-        line: Some(4),
-        kind: "function".into(),
-        node_id: "sym:s2".into(),
-    }
-}
-
-fn expanded_hits() -> Vec<ExpandedHit> {
-    vec![
-        ExpandedHit {
-            result: HitResultJson::from(&search_result_with_context()),
-            context: Some(HitContext {
-                location: fila_cli::unify::Location {
-                    path: "src/components/Header.jsx".into(),
-                    start_line: 3,
-                    end_line: 5,
-                },
-                symbol: symbol_ref(),
-                callees: vec![],
-                callers: vec![neighbor()],
-                siblings: vec![],
-                parent: None,
-                file: None,
-            }),
-        },
-        ExpandedHit {
-            result: HitResultJson {
-                signature: None,
-                ..HitResultJson::from(&search_result_with_context())
-            },
-            context: None,
-        },
-    ]
-}
-
 fn trace_products() -> TraceProducts {
     let node = ImpactedNode {
         node_id: "sym:s2".into(),
@@ -239,7 +183,7 @@ fn summary() -> AnalysisSummary {
 #[test]
 fn search_document_pins_key_sets() {
     let _iso = hermetic::isolate();
-    let doc = render::search_json_value(&search_products());
+    let doc = render::search_json_value(&search_products(), None);
     assert_doc_keys(&doc, &["query", "results", "timing"]);
 
     for r in doc["results"].as_array().unwrap() {
@@ -275,7 +219,7 @@ fn search_document_omits_absent_optionals() {
         timings: None,
         candidates_applied: None,
     };
-    let doc = render::search_json_value(&products);
+    let doc = render::search_json_value(&products, None);
     assert_doc_keys(&doc, &["query", "results", "timing"]);
     assert!(doc["timing"].is_null(), "timing is null when not requested");
 
@@ -298,7 +242,7 @@ fn search_document_reports_whether_candidates_narrowed() {
         candidates_applied: Some(false),
         ..search_products()
     };
-    let doc = render::search_json_value(&products);
+    let doc = render::search_json_value(&products, None);
     assert_doc_keys(&doc, &["query", "results", "timing", "candidates_applied"]);
     assert_eq!(doc["candidates_applied"], false);
 
@@ -306,7 +250,7 @@ fn search_document_reports_whether_candidates_narrowed() {
         candidates_applied: Some(true),
         ..search_products()
     };
-    let doc = render::search_json_value(&applied);
+    let doc = render::search_json_value(&applied, None);
     assert_eq!(doc["candidates_applied"], true);
 }
 
@@ -314,7 +258,7 @@ fn search_document_reports_whether_candidates_narrowed() {
 fn search_document_results_sorted_by_score_desc() {
     let _iso = hermetic::isolate();
     // Invariant the CLI scripts rely on: `jq '.results[0]'` is the best hit.
-    let doc = render::search_json_value(&search_products());
+    let doc = render::search_json_value(&search_products(), None);
     let scores: Vec<f64> = doc["results"]
         .as_array()
         .unwrap()
@@ -325,76 +269,6 @@ fn search_document_results_sorted_by_score_desc() {
         scores.windows(2).all(|w| w[0] >= w[1]),
         "results must be sorted by score desc, got {scores:?}"
     );
-}
-
-// ---------------------------------------------------------------------------
-// expanded-search
-// ---------------------------------------------------------------------------
-
-#[test]
-fn expanded_search_document_pins_key_sets() {
-    let _iso = hermetic::isolate();
-    let doc = render::expanded_search_json_value("header component", &expanded_hits()).unwrap();
-    assert_doc_keys(&doc, &["query", "results"]);
-    assert_eq!(doc["query"], "header component");
-
-    let hits = doc["results"].as_array().unwrap();
-    // Hit fields are flattened, context is optional and null without graph coverage.
-    assert_keys(
-        &hits[0],
-        &[
-            "path",
-            "start_line",
-            "end_line",
-            "kind",
-            "content",
-            "score",
-            "signature",
-            "context",
-        ],
-    );
-    assert_keys(
-        &hits[1],
-        &[
-            "path",
-            "start_line",
-            "end_line",
-            "kind",
-            "content",
-            "score",
-            "context",
-        ],
-    );
-    assert!(hits[1]["context"].is_null());
-
-    let ctx = &hits[0]["context"];
-    assert_keys(
-        ctx,
-        &[
-            "location", "symbol", "callees", "callers", "siblings", "parent", "file",
-        ],
-    );
-    assert_keys(&ctx["location"], &["path", "start_line", "end_line"]);
-    assert_keys(
-        &ctx["symbol"],
-        &[
-            "id",
-            "name",
-            "qualified_name",
-            "kind",
-            "path",
-            "start_line",
-            "end_line",
-            "signature",
-            "blast_radius",
-        ],
-    );
-    assert_keys(
-        &ctx["callers"][0],
-        &["name", "relation", "path", "line", "kind", "node_id"],
-    );
-    assert!(ctx["parent"].is_null());
-    assert!(ctx["file"].is_null());
 }
 
 // ---------------------------------------------------------------------------
@@ -542,14 +416,24 @@ fn report_summary_omits_absent_architecture() {
 }
 
 // ---------------------------------------------------------------------------
-// trace
+// search --blast
 // ---------------------------------------------------------------------------
 
 #[test]
-fn trace_document_pins_key_sets() {
+fn search_blast_document_appends_the_traversal_sections() {
     let _iso = hermetic::isolate();
-    let doc = render::trace_json_value(&trace_products()).unwrap();
-    assert_doc_keys(&doc, &["query", "seeds", "required_by", "depends_on"]);
+    let doc = render::search_json_value(&search_products(), Some(&trace_products()));
+    assert_doc_keys(
+        &doc,
+        &[
+            "query",
+            "results",
+            "timing",
+            "seeds",
+            "required_by",
+            "depends_on",
+        ],
+    );
 
     assert_keys(
         &doc["seeds"][0],
@@ -568,16 +452,20 @@ fn trace_document_pins_key_sets() {
     assert_keys(&doc["required_by"][0], node_keys);
     assert_keys(&doc["depends_on"][0], node_keys);
     assert_keys(&doc["required_by"][0]["via"][0], &["kind", "depth"]);
+
+    // The search half of the document is untouched by the traversal.
+    assert_eq!(doc["query"], "header component");
+    assert_eq!(doc["results"].as_array().unwrap().len(), 2);
 }
 
 #[test]
-fn trace_document_has_no_via_filter_key() {
+fn search_blast_has_no_via_filter_key() {
     let _iso = hermetic::isolate();
     // `--via` is a traversal filter, not a document field: the JSON schema must be
     // identical with and without it, so no `via`/`kinds`-style key may appear at
-    // any level. The renderer takes no filter argument at all, which is the
-    // structural guarantee; this pins it against a future accidental addition.
-    let doc = render::trace_json_value(&trace_products()).unwrap();
+    // any level. The renderer takes no filter argument for the document at all,
+    // which is the structural guarantee; this pins it against accidental addition.
+    let doc = render::search_json_value(&search_products(), Some(&trace_products()));
     assert_no_key(&doc, &["via_kinds", "kinds", "filter"]);
     // The only `via` allowed anywhere is the pinned per-node incoming-kind list.
     assert_keys(
@@ -590,7 +478,7 @@ fn trace_document_has_no_via_filter_key() {
 fn search_text_header_is_single_line_with_query_and_count() {
     let _iso = hermetic::isolate();
     let products = search_products();
-    let text = render::search_text_value(&products, false, false, false);
+    let text = render::search_text_value(&products, false, false, false, None, None);
     let first = text.lines().next().unwrap_or_default();
     assert_eq!(first, "\"header component\" (2 results) :");
     assert!(
@@ -604,21 +492,13 @@ fn search_text_header_is_single_line_with_query_and_count() {
 }
 
 #[test]
-fn expanded_search_text_header_is_single_line_with_count() {
+fn search_blast_text_header_always_shows_active_via_kinds() {
     let _iso = hermetic::isolate();
-    let hits = expanded_hits();
-    let text = render::expanded_search_text_value(&hits, false);
-    let first = text.lines().next().unwrap_or_default();
-    assert_eq!(first, format!("({} results) :", hits.len()));
-}
-
-#[test]
-fn trace_text_header_always_shows_active_via_kinds() {
-    let _iso = hermetic::isolate();
-    let products = trace_products();
+    let products = search_products();
+    let blast = trace_products();
 
     // No filter: the header must still state the default kinds the traversal follows.
-    let default = render::trace_text_value(&products, None);
+    let default = render::search_text_value(&products, false, false, false, Some(&blast), None);
     assert!(
         default.contains("Via: imports,calls,routes_to,inherits_from,depends_on"),
         "default header must list the default traversal kinds: {default}"
@@ -631,7 +511,8 @@ fn trace_text_header_always_shows_active_via_kinds() {
     ]
     .into_iter()
     .collect();
-    let filtered = render::trace_text_value(&products, Some(&via));
+    let filtered =
+        render::search_text_value(&products, false, false, false, Some(&blast), Some(&via));
     assert!(
         filtered.contains("Via: imports,calls"),
         "filtered header must list the selected kinds: {filtered}"
@@ -643,10 +524,11 @@ fn trace_text_header_always_shows_active_via_kinds() {
 }
 
 #[test]
-fn trace_text_nodes_carry_their_via_kinds() {
+fn search_blast_text_nodes_carry_their_via_kinds() {
     let _iso = hermetic::isolate();
-    let products = trace_products();
-    let text = render::trace_text_value(&products, None);
+    let products = search_products();
+    let blast = trace_products();
+    let text = render::search_text_value(&products, false, false, false, Some(&blast), None);
     // The fixture node carries one `calls` edge at depth 1; both sections must
     // render a flat table row carrying kind, depth, name, and path columns.
     let rows: Vec<_> = text
@@ -668,7 +550,7 @@ fn trace_text_nodes_carry_their_via_kinds() {
 }
 
 #[test]
-fn trace_text_section_uses_flat_uniform_table() {
+fn search_blast_text_section_uses_flat_uniform_table() {
     let _iso = hermetic::isolate();
     // Seed-like node: no via kinds -> blank kind and depth columns.
     let seed_node = ImpactedNode {
@@ -679,9 +561,10 @@ fn trace_text_section_uses_flat_uniform_table() {
         depth: 0,
         via: vec![],
     };
-    let mut products = trace_products();
-    products.required_by.insert(0, seed_node);
-    let text = render::trace_text_value(&products, None);
+    let mut blast = trace_products();
+    blast.required_by.insert(0, seed_node);
+    let text =
+        render::search_text_value(&search_products(), false, false, false, Some(&blast), None);
 
     // No box-drawing characters or the old `depth:` word anywhere.
     assert!(
@@ -710,6 +593,18 @@ fn trace_text_section_uses_flat_uniform_table() {
         blank_row == "               stats [dgrep/src/fts/tantivy_store.rs]",
         "depth-0 node must have blank kind/depth columns: {blank_row:?}"
     );
+}
+
+#[test]
+fn search_text_omits_blast_sections_without_the_flag() {
+    let _iso = hermetic::isolate();
+    let text = render::search_text_value(&search_products(), false, false, false, None, None);
+    for section in ["Via:", "Seeds:", "Required by", "Depends on"] {
+        assert!(
+            !text.contains(section),
+            "'{section}' must not appear without --blast: {text}"
+        );
+    }
 }
 
 /// Recursively assert no object anywhere in `value` carries one of `forbidden`.
@@ -748,13 +643,13 @@ fn assert_single_line_document(doc: &serde_json::Value) {
 #[test]
 fn every_document_is_one_line_one_document() {
     let iso = hermetic::isolate();
-    assert_single_line_document(&render::search_json_value(&search_products()));
+    assert_single_line_document(&render::search_json_value(&search_products(), None));
     assert_single_line_document(&render::index_json_value(&index_products()).unwrap());
     assert_single_line_document(&render::report_json_value(&summary(), None).unwrap());
-    assert_single_line_document(
-        &render::expanded_search_json_value("q", &expanded_hits()).unwrap(),
-    );
-    assert_single_line_document(&render::trace_json_value(&trace_products()).unwrap());
+    assert_single_line_document(&render::search_json_value(
+        &search_products(),
+        Some(&trace_products()),
+    ));
     assert_single_line_document(&render::model_list_json_value(
         std::path::Path::new("/cache"),
         false,

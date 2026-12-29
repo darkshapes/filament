@@ -28,8 +28,7 @@ For each plan, if code assistant is used and sandboxed, many tests will fail due
 > The symbols + ~ and - are used to indicate whether changes are code addition, refactor, or removal.
 > Prefer - ➝ ~ ➝ + in descending desirability.
 
-- ~~move all tests from .rs files larger than 200 lines to relevant test folders~~
-- +: --via, --depth, --seeds, aggregation to search
+- +: `search --graph-only`: exact symbol-name lookup + blast traversal, no embedding/vector search; ~45 LOC, reuses JoinedIndex/get_by_name/blast_radius_with_kinds (.plans/search-graph-only.md)
 - +: search default lazy update, -u suppresses rather than triggers
 - +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
 - +: strengthen `--via` test fixtures: fixture_d_mixed lacks a seed with both an imports-reachable and a calls-only dependent (and fnA has no outgoing symbol-level imports edges), so via-filter tests only prove drops, not keeps-and-drops (.plans/trace-via-filter.md Stage 3)
@@ -60,6 +59,8 @@ For each plan, if code assistant is used and sandboxed, many tests will fail due
 
 ## Completed
 
+- ~~fold `trace` into `search` (`--blast --depth --via --seed-entry`), drop `-x` expand and `--attached`; 1,028 LOC removed, 412 added; seam closed at the type level (`TraceQuery::trace`, `attached.rs`, `SymbolRef`, `Neighbor`, `ExpandedHit`, `HitContext`, `FileRef`, `siblings_by_parent` all gone); `DOCUMENT_SCHEMA_VERSION` 3 → 4; `--via`/`--depth` validated before the index opens; E2E confirmed by author on `search "embed" --blast` (.plans/fold-trace-into-search.md)~~
+- ~~move all tests from .rs files larger than 200 lines to relevant test folders~~
 - ~~test relocation: 4,521 inline test lines moved out of 28 source files >200 lines; public-API tests to `<crate>/tests/` (fila-cli config, fila-syntax parse/language), crate-internal `*_tests.rs` to `<crate>/tests/internal/` via `#[path]` includes (subdir keeps cargo from auto-discovering them as standalone integration binaries); audit clean, fmt/clippy green, contract.rs banner-rule assertions relaxed to match render.rs (.plans/test-relocation.md)~~
 - ~~search banner single-line: `search_text` header is `"query" (N results) :` (was title + `=` rule + `Query:` + `Found N results`), `expanded_search_text` is `(N results) :`; pure `search_text_value`/`expanded_search_text_value` extracted, contract tests pin the shape (.plans/search-header-single-line.md)~~
 - ~~SPDX `blessing` headers on line 1 of all 47 .rs files in fila-cli, fila-hash, fila-syntax (src+tests) and docs-gen; CONTRIBUTING SPDX example updated; `license_name: blessing` frontmatter in all 16 carrying .md files (.plans excluded). dgrep LMDB/heed tests deferred to author (sandbox EPERM) (.plans/license-header-blessing.md)~~

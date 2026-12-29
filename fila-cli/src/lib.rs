@@ -9,7 +9,6 @@
 //! Public errors are [`anyhow::Error`]; both backends (thiserror 1.x / 2.x) convert into
 //! that single error path.
 
-pub mod attached;
 pub mod budget;
 pub mod candidates;
 pub mod cli;
