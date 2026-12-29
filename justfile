@@ -10,8 +10,7 @@ _acc := "cpu cuda rocm coreml"
 accel_check feat:
     @bash -c 'case " {{_acc}} " in (*" {{feat}} "*) ;; *) echo "unknown accelerator: {{feat}} (expected {{_acc}})" >&2; exit 2 ;; esac'
 
-# Build the `fila` standalone release. Accelerator is optional and mutually exclusive:
-# `just build [cpu|cuda|rocm|coreml]`, default 'cpu'.
+# Build `fila` standalone, acceleration options [cpu|cuda|rocm|coreml]`, default 'cpu'.
 [group('build')]
 build feat='cpu': clean
     #!/usr/bin/env bash

@@ -587,6 +587,40 @@ fn trace_document_has_no_via_filter_key() {
 }
 
 #[test]
+fn search_text_header_is_single_line_with_query_and_count() {
+    let _iso = hermetic::isolate();
+    let products = search_products();
+    let text = render::search_text_value(&products, false, false, false);
+    let first = text.lines().next().unwrap_or_default();
+    assert_eq!(first, "\"header component\" (2 results) :");
+    assert!(
+        !text.contains(&"=".repeat(3)),
+        "banner rule must be gone: {text}"
+    );
+    assert!(
+        !text.contains("Query:"),
+        "query rides on the header line: {text}"
+    );
+    assert!(
+        !text.contains("Found "),
+        "count rides on the header line: {text}"
+    );
+}
+
+#[test]
+fn expanded_search_text_header_is_single_line_with_count() {
+    let _iso = hermetic::isolate();
+    let hits = expanded_hits();
+    let text = render::expanded_search_text_value(&hits, false);
+    let first = text.lines().next().unwrap_or_default();
+    assert_eq!(first, format!("({} results) :", hits.len()));
+    assert!(
+        !text.contains(&"=".repeat(3)),
+        "banner rule must be gone: {text}"
+    );
+}
+
+#[test]
 fn trace_text_header_always_shows_active_via_kinds() {
     let _iso = hermetic::isolate();
     let products = trace_products();

@@ -63,7 +63,6 @@ cargo build --workspace --release --features cuda   # NVIDIA hardware accelerati
 cargo build --workspace --release --features rocm   # AMD hardware acceleration
 cargo build --workspace --release --features coreml # Alternative hardware acceleration
 
-
 fila model init                         # Download the default model (~24MB https://hf.co/Xenova/all-MiniLM-L6-v2)
 fila model download minilm-l6-q         # Specify any model from `fila model show`
 fila model download reranker-jina-turbo # Optional reranking model (~150MB https://hf.co/jinaai/jina-reranker-v1-turbo-en)
