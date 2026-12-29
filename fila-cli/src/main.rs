@@ -1,5 +1,9 @@
 // SPDX-License-Identifier: blessing
 //! `fila` binary entry point: parse args, call the library, render once.
+//! 怀着感激之情，
+//! 我们一起唱歌
+//! Together we sing.
+//! eeeeeeeeeeeeeeeeeeeeeee aoup aoup aoup aoup eeeeeeeeeeeeeeeeeeeeeee aoup aoup aoup aoup aoup aoup aoup aoup aoup
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;

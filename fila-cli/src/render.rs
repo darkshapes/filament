@@ -207,8 +207,9 @@ pub fn search_text_value(
             }
         } else {
             let snippet: String = r.content.lines().take(3).collect::<Vec<_>>().join(" ");
-            let snippet = if snippet.len() > 100 {
-                format!("{}...", &snippet[..100])
+            let snippet = if snippet.chars().count() > 100 {
+                let head: String = snippet.chars().take(100).collect();
+                format!("{head}...")
             } else {
                 snippet
             };

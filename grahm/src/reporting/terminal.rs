@@ -95,7 +95,6 @@ pub fn print_report(report: &RepositoryReport) {
         }
         println!();
     }
-    println!("────────────────────────────────────────────────────────────");
 }
 
 /// Prints Stage 02 Code Intelligence & Architecture summary to stdout.
@@ -150,5 +149,4 @@ pub fn print_architecture_report(report: &crate::architecture::ArchitectureRepor
             );
         }
     }
-    println!("────────────────────────────────────────────────────────────");
 }

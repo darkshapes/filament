@@ -28,11 +28,12 @@ For each plan, if code assistant is used and sandboxed, many tests will fail due
 > The symbols + ~ and - are used to indicate whether changes are code addition, refactor, or removal.
 > Prefer - ➝ ~ ➝ + in descending desirability.
 
+- +: add config show to report info (copy behavior of index report when no config exists)
 - +: `search --graph-only`: exact symbol-name lookup + blast traversal, no embedding/vector search; ~45 LOC, reuses JoinedIndex/get_by_name/blast_radius_with_kinds (.plans/search-graph-only.md)
 - +: search default lazy update, -u suppresses rather than triggers
 - +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
 - +: strengthen `--via` test fixtures: fixture_d_mixed lacks a seed with both an imports-reachable and a calls-only dependent (and fnA has no outgoing symbol-level imports edges), so via-filter tests only prove drops, not keeps-and-drops (.plans/trace-via-filter.md Stage 3)
-- +:`search` and `trace` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain (../.plans/chainable-pipes.md)
+- +:`search` and `re[prt]` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain
 - +: cache the grahm bundle (JoinedIndex) with moka, keyed on repo path + scan fingerprint, to cut `trace` latency; today every trace re-runs the full Stage 01+02 pipeline
 - ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap. Observable embedding difference.
 - ~: organize: modularize out provider architecture (drop model integration, outsource to llama or uni-xervo)
