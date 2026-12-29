@@ -2,7 +2,7 @@
 language:
   - en
 library_name: filament
-license_name: MPL-2.0 + Commons Clause 1.0
+license_name: blessing
 description: Kanban issue and todo list
 ---
 
@@ -20,14 +20,16 @@ description: Kanban issue and todo list
 | Medium - Impaired, Workaround | High             | Moderate      | Low            |
 | Low - Inconvenient            | Moderate         | Low           | Low            |
 
+For each plan, if code assistant is used and sandboxed, many tests will fail due to EPERM access restrictions of sysv semaphores needed by LMDB. These tests should be skipped rather than automated, and author should be instructed to run the tests manually independent of the sandbox.
+
 ## High Priority
 
 > [!IMPORTANT]
 > The symbols + ~ and - are used to indicate whether changes are code addition, refactor, or removal.
 > Prefer - ➝ ~ ➝ + in descending desirability.
 
-- ~: Apply "Keep the project license information in the header of all `fila-...` Rust files" `// SPDX-License-Identifier: blessing`
-- +: via command for search
+- ~~move all tests from .rs files larger than 200 lines to relevant test folders~~
+- +: --via, --depth, --seeds, aggregation to search
 - +: search default lazy update, -u suppresses rather than triggers
 - +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
 - +: strengthen `--via` test fixtures: fixture_d_mixed lacks a seed with both an imports-reachable and a calls-only dependent (and fnA has no outgoing symbol-level imports edges), so via-filter tests only prove drops, not keeps-and-drops (.plans/trace-via-filter.md Stage 3)
@@ -35,7 +37,7 @@ description: Kanban issue and todo list
 - +: cache the grahm bundle (JoinedIndex) with moka, keyed on repo path + scan fingerprint, to cut `trace` latency; today every trace re-runs the full Stage 01+02 pipeline
 - ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap. Observable embedding difference.
 - ~: organize: modularize out provider architecture (drop model integration, outsource to llama or uni-xervo)
-- ~: move inline `#[cfg(test)] mod tests` blocks out of the 28 `.rs` files over 200 lines into matching test modules (crate-internal cases need a `#[path]`-included file under the same dir, not the integration `tests/` dir); largest offenders: `dgrep/src/vectordb/store.rs` (1394), `dgrep/src/chunker/extractor.rs` (1372), `dgrep/src/index/mod.rs` (1061), `fila-cli/src/unify/mod.rs` (940), `fila-cli/src/config.rs` (903)
+- ~~move inline `#[cfg(test)] mod tests` blocks out of the 28 `.rs` files over 200 lines into matching test modules (crate-internal cases need a `#[path]`-included file under the same dir, not the integration `tests/` dir); largest offenders: `dgrep/src/vectordb/store.rs` (1394), `dgrep/src/chunker/extractor.rs` (1372), `dgrep/src/index/mod.rs` (1061), `fila-cli/src/unify/mod.rs` (940), `fila-cli/src/config.rs` (903)~~
 
 ## Medium Priority
 
@@ -58,6 +60,9 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~~test relocation: 4,521 inline test lines moved out of 28 source files >200 lines; public-API tests to `<crate>/tests/` (fila-cli config, fila-syntax parse/language), crate-internal `*_tests.rs` to `<crate>/tests/internal/` via `#[path]` includes (subdir keeps cargo from auto-discovering them as standalone integration binaries); audit clean, fmt/clippy green, contract.rs banner-rule assertions relaxed to match render.rs (.plans/test-relocation.md)~~
+- ~~search banner single-line: `search_text` header is `"query" (N results) :` (was title + `=` rule + `Query:` + `Found N results`), `expanded_search_text` is `(N results) :`; pure `search_text_value`/`expanded_search_text_value` extracted, contract tests pin the shape (.plans/search-header-single-line.md)~~
+- ~~SPDX `blessing` headers on line 1 of all 47 .rs files in fila-cli, fila-hash, fila-syntax (src+tests) and docs-gen; CONTRIBUTING SPDX example updated; `license_name: blessing` frontmatter in all 16 carrying .md files (.plans excluded). dgrep LMDB/heed tests deferred to author (sandbox EPERM) (.plans/license-header-blessing.md)~~
 - ~~duplicate model loading: `fila search --update` built two ONNX sessions (`fila-cli/src/dgrep.rs` embedded the query, `dgrep::sync::sync` built its own service). `EmbeddingService` is now the single construction seam (`embed/service.rs`) and `sync`/`daemon::watch_loop` borrow it; the load banner is one-shot per process (`embed/announce.rs`); `BatchEmbedder` takes the resolved plan size instead of a hard-coded 32, so ORT sees the configured batch. Regression tests in `dgrep/tests/model_load_once.rs` (.plans/duplicate-model-load.md)~~
 - ~~trace display refactor: flat uniform-column table in `write_trace_section` (fila-cli/src/render.rs) — `kind depth name [path]` header row, blank kind/depth for depth-0 nodes, no box drawing, no `depth:` word, section headers `Required by (N nodes) :`; contract tests updated (.plans/trace-display-refactor.md)~~
 - ~~calls edge heuristic: substring matching (`source.contains("name(")`) produced hub nodes; replaced with token scan in `grahm/src/graph/calls.rs` resolving `Receiver::name(` against `Symbol.qualified_name` (qualified + receiver-suffix keys) and unambiguous bare names only; definition sites skipped, self/duplicate edges suppressed. Rust extractor now qualifies top-level symbols by file module (`processor.rs` -> `processor::*`); `required_by` keeps direct dependents and node `via` uses outgoing (dependency-evidence) kinds; trace text always prints the active `Via:` line and inline `depth:`/`via:` per entry (.plans/calls-edge-qualified.md)~~
@@ -138,6 +143,10 @@ description: Kanban issue and todo list
 - fragment sub-slicing: `ref:install` carry `<!-- ref:install:prereq -->` section markers compose subsets (install:prereq + install:model) vs separate summaries? may be over-engineering until the crate-README integration proves 2+ outputs need different subsets
 - grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
   field came from. `fila report` keeps the layers separate within one document. mind the drift
+
+```
+
+```
 
 ```
 

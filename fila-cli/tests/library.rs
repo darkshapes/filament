@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Stage 1 library tests: products are accessible pre-render, error paths work.
 //!
 //! The dgrep index/search paths are exercised only behind `--features ml`, which is

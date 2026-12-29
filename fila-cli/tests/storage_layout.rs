@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Storage-layout contract: fila-cli and dgrep must agree on every on-disk
 //! location (Stage 6 of the filament-storage-layout plan). Path-level only —
 //! no DB, no model, no network.

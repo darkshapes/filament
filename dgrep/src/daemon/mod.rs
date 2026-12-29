@@ -38,7 +38,7 @@ pub async fn run_with_signal(
         .canonicalize()?;
 
     info_print!("{}", " dgrep watch daemon".bright_cyan().bold());
-    info_print!("{}", "=".repeat(60));
+    info_print!("{}", "─".repeat(60));
     info_print!(" Root: {}", root.display());
 
     let manager = DatabaseManager::load(paths, path)?;

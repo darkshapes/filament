@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! The `fila` clap command tree: derive structs moved verbatim from main.rs so
 //! `cli::command()` can render them for docs generation. Help is fully
 //! clap-derived; the `///` doc comments are the single source for flag text.

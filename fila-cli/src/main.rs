@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! `fila` binary entry point: parse args, call the library, render once.
 
 use std::io::Write as _;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Caution-blurb injection tests: placement, idempotency, frontmatter.
 
 mod common;

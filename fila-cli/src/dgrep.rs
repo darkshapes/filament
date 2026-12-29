@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! dgrep-backed commands: index/search/stats as data-returning functions.
 //!
 //! Nothing in this module writes to stdout; presentation is `crate::render`'s job and

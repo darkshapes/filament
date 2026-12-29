@@ -702,7 +702,7 @@ pub async fn index(
     // Show final stats
     let db_stats = store.stats()?;
     info_print!("\n{}", " Final Statistics".bright_green().bold());
-    info_print!("{}", "=".repeat(60));
+    info_print!("{}", "─".repeat(60));
     info_print!("   Total chunks: {}", db_stats.total_chunks);
     info_print!("   Total files: {}", db_stats.total_files);
     info_print!(
@@ -752,7 +752,7 @@ pub async fn index(
 /// List all indexed repositories
 pub async fn list(paths: &Paths) -> Result<()> {
     info_print!("{}", " Indexed Repositories".bright_cyan().bold());
-    info_print!("{}", "=".repeat(60));
+    info_print!("{}", "─".repeat(60));
 
     // Check current directory
     let current_dir = std::env::current_dir()?;
@@ -821,7 +821,7 @@ pub async fn stats(paths: &Paths, path: Option<PathBuf>) -> Result<()> {
 
     // Print combined statistics
     info_print!("{}", " Combined Statistics".bright_cyan().bold());
-    info_print!("{}", "=".repeat(60));
+    info_print!("{}", "─".repeat(60));
     info_print!("\n{}", "Overall:".bright_green());
     info_print!("   Total chunks: {}", combined.total_chunks);
     info_print!("   Total files: {}", combined.total_files);
@@ -906,7 +906,7 @@ pub async fn clear(
     }
 
     info_print!("{}", "  Clear Database".bright_yellow().bold());
-    info_print!("{}", "=".repeat(60));
+    info_print!("{}", "─".repeat(60));
 
     for db_path in &db_paths {
         let db_type = if crate::paths::is_local_db_path(db_path) {
@@ -1000,62 +1000,8 @@ fn print_repo_stats(_repo_path: &Path, db_path: &Path) -> Result<()> {
     Ok(())
 }
 
+// Kept last: `tests/quiet_output.rs` treats everything before the first
+// `#[cfg(test)]` as production source, so the marker must follow all of it.
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn model_mismatch_error_is_actionable() {
-        let meta = crate::vectordb::DbMetadata::current("old-model", 384);
-        let err = model_mismatch_error(Path::new("/repo/.fila.db"), &meta, "new-model", 768);
-        let msg = format!("{err:#}");
-        assert!(
-            msg.contains("/repo/.fila.db"),
-            "must name the db path: {msg}"
-        );
-        assert!(
-            msg.contains("old-model"),
-            "must name the stored model: {msg}"
-        );
-        assert!(msg.contains("384"), "must name the stored dims: {msg}");
-        assert!(
-            msg.contains("new-model"),
-            "must name the wanted model: {msg}"
-        );
-        assert!(msg.contains("768"), "must name the wanted dims: {msg}");
-        assert!(
-            msg.contains("Delete the database directory"),
-            "must give the remediation: {msg}"
-        );
-        assert!(
-            msg.contains("fila index"),
-            "must give the re-index command: {msg}"
-        );
-    }
-
-    #[test]
-    fn schema_mismatch_error_is_actionable() {
-        let err = schema_mismatch_error(Path::new("/repo/.fila.db"), 1);
-        let msg = format!("{err:#}");
-        assert!(
-            msg.contains("/repo/.fila.db"),
-            "must name the db path: {msg}"
-        );
-        assert!(
-            msg.contains("v1"),
-            "must name the stored schema version: {msg}"
-        );
-        assert!(
-            msg.contains(&format!("v{SCHEMA_VERSION}")),
-            "must name the current schema version: {msg}"
-        );
-        assert!(
-            msg.contains("Delete the database directory"),
-            "must give the remediation: {msg}"
-        );
-        assert!(
-            msg.contains("fila index"),
-            "must give the re-index command: {msg}"
-        );
-    }
-}
+#[path = "../../tests/internal/index_tests.rs"]
+mod tests;

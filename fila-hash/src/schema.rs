@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Shared schema/version constants for the filament workspace.
 //!
 //! Every version constant that appears in more than one crate (or that

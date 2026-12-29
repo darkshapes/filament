@@ -371,20 +371,8 @@ impl Default for DatabaseManagerBuilder {
     }
 }
 
+// Kept last: `tests/source_scan.rs` treats everything before the first
+// `#[cfg(test)]` as production source, so the marker must follow all of it.
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn test_database_type() {
-        assert_eq!(DatabaseType::Local.name(), "Local");
-        assert_eq!(DatabaseType::Global.name(), "Global");
-    }
-
-    #[test]
-    fn test_combined_stats_default() {
-        let stats = CombinedStats::default();
-        assert_eq!(stats.total_chunks, 0);
-        assert_eq!(stats.total_files, 0);
-    }
-}
+#[path = "../../tests/internal/database_tests.rs"]
+mod tests;

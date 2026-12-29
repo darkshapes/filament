@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Stage 2 tests: the location↔symbol mapping and graph joins must be trusted
 //! before any join output is used.
 //!

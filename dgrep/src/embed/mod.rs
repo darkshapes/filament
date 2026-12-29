@@ -14,6 +14,10 @@ pub mod progress;
 pub mod providers;
 mod service;
 
+#[cfg(test)]
+#[path = "../../tests/internal/embed_tests.rs"]
+mod tests;
+
 pub use announce::{first_load, reset as reset_announcement};
 pub use batch::{BatchEmbedder, EmbeddedChunk};
 pub use batching::{

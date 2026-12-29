@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Presentation layer: the only place `fila` formats data for humans or agents.
 //!
 //! Data calls (`crate::dgrep`, `crate::grahm`) never print; every function here
@@ -119,13 +120,13 @@ pub fn search_json(products: &SearchProducts) -> Result<()> {
     write_json(&search_json_value(products))
 }
 
-/// Render search results for a human reader.
-pub fn search_text(
+/// Build the human-readable search text (pure; no stdout).
+pub fn search_text_value(
     products: &SearchProducts,
     content: bool,
     compact: bool,
     show_scores: bool,
-) -> Result<()> {
+) -> String {
     let mut out = String::new();
 
     if compact {
@@ -136,15 +137,14 @@ pub fn search_text(
                 out.push('\n');
             }
         }
-        io::stdout().write_all(out.as_bytes())?;
-        return Ok(());
+        return out;
     }
 
-    out.push_str("Search Results\n");
-    out.push_str(&"=".repeat(60));
-    out.push('\n');
-    out.push_str(&format!("Query: \"{}\"\n", products.query));
-    out.push_str(&format!("Found {} results\n\n", products.results.len()));
+    out.push_str(&format!(
+        "\"{}\" ({} results) :\n\n",
+        products.query,
+        products.results.len()
+    ));
 
     if let Some(t) = &products.timings {
         out.push_str("Timing:\n");
@@ -160,8 +160,7 @@ pub fn search_text(
 
     if products.results.is_empty() {
         out.push_str("No matches found.\n");
-        io::stdout().write_all(out.as_bytes())?;
-        return Ok(());
+        return out;
     }
 
     for r in &products.results {
@@ -198,6 +197,17 @@ pub fn search_text(
         out.push('\n');
     }
 
+    out
+}
+
+/// Render search results for a human reader.
+pub fn search_text(
+    products: &SearchProducts,
+    content: bool,
+    compact: bool,
+    show_scores: bool,
+) -> Result<()> {
+    let out = search_text_value(products, content, compact, show_scores);
     io::stdout().write_all(out.as_bytes())?;
     Ok(())
 }
@@ -228,7 +238,7 @@ pub fn index_json(products: &IndexProducts) -> Result<()> {
 pub fn index_text(products: &IndexProducts) -> Result<()> {
     let mut out = String::new();
     out.push_str("Index\n");
-    out.push_str(&"=".repeat(60));
+    out.push_str(&"─".repeat(60));
     out.push('\n');
     out.push_str(&format!("Database: {}\n", products.database_path.display()));
     out.push_str(&format!(
@@ -272,7 +282,7 @@ pub fn stats_json(products: &StatsProducts) -> Result<()> {
 pub fn index_stats_text(products: &StatsProducts) -> Result<()> {
     let mut out = String::new();
     out.push_str("Index Statistics\n");
-    out.push_str(&"=".repeat(60));
+    out.push_str(&"─".repeat(60));
     out.push('\n');
     out.push_str(&format!(
         "Database:   {}\n",
@@ -325,13 +335,10 @@ pub fn expanded_search_json(query: &str, hits: &[ExpandedHit]) -> Result<()> {
     write_json(&expanded_search_json_value(query, hits)?)
 }
 
-/// Render expanded search hits for a human reader.
-pub fn expanded_search_text(hits: &[ExpandedHit], show_scores: bool) -> Result<()> {
+/// Build the human-readable expanded-search text (pure; no stdout).
+pub fn expanded_search_text_value(hits: &[ExpandedHit], show_scores: bool) -> String {
     let mut out = String::new();
-    out.push_str("Expanded Search Results\n");
-    out.push_str(&"=".repeat(60));
-    out.push('\n');
-    out.push_str(&format!("Found {} results\n\n", hits.len()));
+    out.push_str(&format!("({} results) :\n\n", hits.len()));
 
     for hit in hits {
         out.push_str(&"─".repeat(60));
@@ -377,6 +384,12 @@ pub fn expanded_search_text(hits: &[ExpandedHit], show_scores: bool) -> Result<(
         out.push('\n');
     }
 
+    out
+}
+
+/// Render expanded search hits for a human reader.
+pub fn expanded_search_text(hits: &[ExpandedHit], show_scores: bool) -> Result<()> {
+    let out = expanded_search_text_value(hits, show_scores);
     io::stdout().write_all(out.as_bytes())?;
     Ok(())
 }
@@ -430,7 +443,7 @@ pub fn model_list_json(
 pub fn model_list_text(cache_dir: &std::path::Path, entries: &[ModelEntry]) -> Result<()> {
     let mut out = String::new();
     out.push_str("Models\n");
-    out.push_str(&"=".repeat(60));
+    out.push_str(&"─".repeat(60));
     out.push('\n');
     out.push_str(&format!("Cache: {}\n\n", cache_dir.display()));
     out.push_str(&format!(
@@ -669,7 +682,7 @@ pub fn config_show_text(
 ) -> Result<()> {
     let mut out = String::new();
     out.push_str("Configuration\n");
-    out.push_str(&"=".repeat(60));
+    out.push_str(&"─".repeat(60));
     out.push('\n');
     match config_file {
         Some(path) => out.push_str(&format!("Source: {}\n\n", path.display())),
@@ -842,12 +855,10 @@ pub fn write_json(value: &Value) -> Result<()> {
 /// [`trace_text`] writes it to stdout.
 pub fn trace_text_value(products: &TraceProducts, via: Option<&HashSet<EdgeKind>>) -> String {
     let mut out = String::new();
-    out.push_str("Trace\n");
-    out.push_str(&"=".repeat(60));
-    out.push('\n');
-    out.push_str(&format!("Query: \"{}\"\n\n", products.query));
+    out.push_str(&format!("Trace \"{}\"\n\n", products.query));
+    out.push_str(&"─".repeat(60));
     let effective = via.cloned().unwrap_or_else(default_traversal_kinds);
-    out.push_str(&format!("Via: {}\n\n", via_list(&effective)));
+    out.push_str(&format!("\nVia: {}\n\n", via_list(&effective)));
 
     if products.seeds.is_empty() {
         out.push_str("No seeds resolved to graph nodes.\n");

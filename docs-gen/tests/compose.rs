@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Composition and snippet tests for docs-gen.
 
 mod common;

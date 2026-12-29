@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Compose docs outputs from snippets and generated facts. See .plans/docs-dedup.md.
 
 use std::path::{Path, PathBuf};

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Shared fixtures for docs-gen tests: throwaway workspaces.
 #![allow(dead_code)]
 

@@ -5,4 +5,8 @@
 
 mod tantivy_store;
 
+#[cfg(test)]
+#[path = "../../tests/internal/fts_tests.rs"]
+mod tests;
+
 pub use tantivy_store::{FtsResult, FtsStore};

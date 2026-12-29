@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Stage 3 pipe tests: bounded output. `--json-metadata` keeps only triage
 //! fields; `--max-bytes` trims content first, then drops trailing results, and
 //! records what was cut in an honest `truncated` key. Hermetic: documents are

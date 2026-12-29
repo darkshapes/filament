@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! `fila` — one CLI over two engines.
 //!
 //! The `dgrep` module wraps dgrep's index/search pipeline and returns in-memory

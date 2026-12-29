@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Check-mode, drift, and arg-parsing tests for docs-gen.
 
 mod common;
