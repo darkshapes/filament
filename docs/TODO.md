@@ -27,6 +27,8 @@ description: Kanban issue and todo list
 > Prefer - ➝ ~ ➝ + in descending desirability.
 
 - ~: Apply "Keep the project license information in the header of all `fila-...` Rust files" `// SPDX-License-Identifier: blessing`
+- +: via command for search
+- +: search default lazy update, -u suppresses rather than triggers
 - +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
 - +: strengthen `--via` test fixtures: fixture_d_mixed lacks a seed with both an imports-reachable and a calls-only dependent (and fnA has no outgoing symbol-level imports edges), so via-filter tests only prove drops, not keeps-and-drops (.plans/trace-via-filter.md Stage 3)
 - +:`search` and `trace` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain (../.plans/chainable-pipes.md)
@@ -113,6 +115,7 @@ description: Kanban issue and todo list
 
 ??
 
+- is there ever a circumstance where we -dont- want the db update to run?
 - emits 0-based start / exclusive end, the old 0-based leak made find_impact queries unresolvable. Subtle but correct: in the fallback and gap paths A does start + 1 but leaves end unshifted, since a 0-based exclusive bound equals a 1-based inclusive line number. Consumers were updated in lockstep (A mcp/get_chunk.rs:362 subtracts 1 before slicing).
   • GapTracker::mark_covered is off-by-one in both. B semantic.rs:334 / A semantic.rs:677 are identical:
   for i in start_line..=end_line.min(self.covered.len().saturating_sub(1)) {
@@ -135,4 +138,7 @@ description: Kanban issue and todo list
 - fragment sub-slicing: `ref:install` carry `<!-- ref:install:prereq -->` section markers compose subsets (install:prereq + install:model) vs separate summaries? may be over-engineering until the crate-README integration proves 2+ outputs need different subsets
 - grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
   field came from. `fila report` keeps the layers separate within one document. mind the drift
+
+```
+
 ```
