@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Parse entry points shared by all workspace consumers.
 //!
 //! A fresh `tree_sitter::Parser` is created per call on purpose: the grammar (the expensive

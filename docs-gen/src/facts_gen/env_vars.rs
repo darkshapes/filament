@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! `env-vars` fact: scan workspace source for environment-variable reads and
 //! render a Markdown table (variable, crate, purpose). Hand-rolled scanner, no
 //! regex crate: read calls are matched by literal prefixes and the nearest

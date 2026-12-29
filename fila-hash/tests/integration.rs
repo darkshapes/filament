@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Integration tests for `fila-hash`: known vectors, streaming equivalence,
 //! domain separation, path normalization, determinism, and cross-crate
 //! consistency with the workspace consumers (grahm and dgrep).

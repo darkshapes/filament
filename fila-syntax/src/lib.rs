@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! `fila-syntax`: the single tree-sitter integration point for the filament workspace.
 //!
 //! This crate is the only place that links against `tree-sitter` and the grammar crates.

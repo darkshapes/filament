@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! grahm-backed commands: `analyze`/`arch` as a data-returning function.
 //!
 //! [`analyze`] runs the grahm pipeline and returns the products in memory; writing

@@ -5,10 +5,8 @@ use crate::models::RepositoryReport;
 /// Prints the structured intelligence report to stdout.
 pub fn print_report(report: &RepositoryReport) {
     println!();
-    println!("================================================================================");
-    println!("  GRAHM — Graph Repository Analyzer & Hierarchy Monitor");
-    println!("  Stage 01: Repository Intelligence & Architecture Analyzer");
-    println!("================================================================================");
+    println!(" Stage 01: Repository Intelligence & Architecture Analysis");
+    println!("────────────────────────────────────────────────────────────");
     println!();
     println!("SCAN STATUS:        SUCCESS (Deterministic Analysis Complete)");
     println!("REPOSITORY METADATA:");
@@ -97,15 +95,14 @@ pub fn print_report(report: &RepositoryReport) {
         }
         println!();
     }
-    println!("================================================================================");
+    println!("────────────────────────────────────────────────────────────");
 }
 
 /// Prints Stage 02 Code Intelligence & Architecture summary to stdout.
 pub fn print_architecture_report(report: &crate::architecture::ArchitectureReport) {
     println!();
-    println!("================================================================================");
-    println!("  GRAHM — Stage 02: Code Intelligence & Architecture Mapping");
-    println!("================================================================================");
+    println!("  Stage 02: Code Intelligence & Architecture Map");
+    println!("────────────────────────────────────────────────────────────");
     println!(
         "  Architecture:     {} (Confidence: {})",
         report.pattern.primary_pattern, report.pattern.confidence
@@ -153,5 +150,5 @@ pub fn print_architecture_report(report: &crate::architecture::ArchitectureRepor
             );
         }
     }
-    println!("================================================================================");
+    println!("────────────────────────────────────────────────────────────");
 }

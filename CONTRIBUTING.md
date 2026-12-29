@@ -2,7 +2,7 @@
 language:
   - en
 library_name: filament
-license_name: MPL-2.0 + Commons Clause 1.0
+license_name: blessing
 description: How to contribute to filament
 ---
 
@@ -18,10 +18,6 @@ Ask questions or suggest improvements to the Code in advance.
 Do not participate until you find the Code acceptable.
 
 Please be respectful!
-
-> [!IMPORTANT]
->
-> Through 2026 it is safe to assume current usage of this software is zero. Resultingly, breaking changes, strong DRY enforcement, and deprecated code pruning practices are **important and desirable** until requirements are met.
 
 ### Code Assistance
 
@@ -66,19 +62,17 @@ cd fila-cli && cargo test
 Optional [just](https://github.com/casey/just) Commands:
 
 ```sh
-cargo install just
-# List all command options
-just
-
-# Run all tests
-just test        # cargo test --workspace
-
-# All checks at once
-just ci
+cargo install just  # Install
+just                # List all command options
+just test           # Run all tests via `cargo test --workspace`
+just ci             # All checks at once
+just regen          # Check and rebuild everything
 ```
 
 Keep the project license information in the header of `fila-...` Rust files
 
-- `// SPDX-License-Identifier: MPL-2.0 AND LicenseRef-Commons-Clause-License-Condition-1.0`
+- `// SPDX-License-Identifier: blessing`
 
 Use simple and concise language - Explain Like I'm 5 (ELI5) - as much as possible.
+
+See repo Kanban or TODO list in [TODO.md](docs/TODO.md)

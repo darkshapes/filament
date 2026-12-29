@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! CLI-facing helpers: arg parsing, writing outputs, drift checking.
 
 use std::collections::BTreeMap;

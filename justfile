@@ -2,11 +2,25 @@
 _default:
     @just --list
 
-# Build the `fila` standalone release.
+# Accelerators accepted by `build` and `regen`; mutually exclusive cargo features.
+_acc := "cpu cuda rocm coreml"
+
+# Reject any accelerator outside `_acc`.
+[private]
+accel_check feat:
+    @bash -c 'case " {{_acc}} " in (*" {{feat}} "*) ;; *) echo "unknown accelerator: {{feat}} (expected {{_acc}})" >&2; exit 2 ;; esac'
+
+# Build the `fila` standalone release. Accelerator is optional and mutually exclusive:
+# `just build [cpu|cuda|rocm|coreml]`, default 'cpu'.
 [group('build')]
-build: clean
+build feat='cpu': clean
+    #!/usr/bin/env bash
+    set -euo pipefail
+    just accel_check "{{feat}}"
     cargo run -p docs-gen --bin gen-docs -- --root {{justfile_directory()}}
-    cargo build --workspace --release
+    feature=
+    [ "{{feat}}" = cpu ] || feature="--features {{feat}}"
+    cargo build --workspace --release $feature
 
 # Regenerate all documentation files.
 [group('build')]
@@ -15,12 +29,16 @@ docs:
 
 # Build release and install the `fila` binary into ~/.local/bin.
 [group('build')]
-install: clean build docs
+install:
     install -Dm755 target/release/fila $HOME/.local/bin/fila
 
-# Run CI, build `fila`, install to `~/.local/bin.`
+# Run CI, build `fila` with/without acceleration, install to `~/.local/bin.`
 [group('build')]
-regen: ci install
+regen feat='cpu':
+    @just accel_check "{{feat}}" || exit 2
+    just ci
+    just build "{{feat}}"
+    just install
 
 # Format the workspace.
 [group('check')]

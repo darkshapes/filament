@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Stage 1 pipe seam: accept a `fila search -f json` document on stdin and
 //! trace from its results (`trace --attached`).
 //!

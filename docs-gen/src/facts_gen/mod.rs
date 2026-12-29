@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Machine-derived facts: extractors run by `gen-docs --facts`, which writes
 //! `docs-gen/gen/generated.toml`. `--check`/`docs` never invoke these; they read
 //! committed fact files only.

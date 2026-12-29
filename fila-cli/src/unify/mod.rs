@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! In-memory mediation between dgrep's chunk-level hits and grahm's symbol graph.
 //!
 //! This module is the Stage 2 join: it maps search-hit locations (`path` + line

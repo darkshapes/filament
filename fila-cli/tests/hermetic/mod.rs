@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 #![allow(dead_code)] // shared module: not every test binary uses every accessor
 //! Shared hermetic test setup. Tests that touch dgrep state or the embedding
 //! cache run inside [`isolate`], which redirects every filesystem location via

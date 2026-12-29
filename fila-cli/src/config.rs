@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! The project-wide `fila.toml` schema: loading, validation, and serialization.
 //!
 //! The scanner section type (`ScannerConfig` and friends) stays in

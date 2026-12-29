@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! `schema-versions` fact: scan `fila-hash/src/schema.rs` for documented
 //! `pub const` items and render a Markdown table (constant, value, doc).
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Source span and coordinate representations for parsed ASTs.
 
 use serde::{Deserialize, Serialize};

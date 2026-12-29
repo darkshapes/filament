@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Fact loading: machine-derived facts from `docs-gen/gen/generated.toml`.
 
 use std::collections::BTreeMap;

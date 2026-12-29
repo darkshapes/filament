@@ -2,7 +2,7 @@
 language:
   - en
 library_name: filament
-license_name: MPL-2.0 + Commons Clause 1.0
+license_name: blessing
 description: Kanban issue and todo list
 ---
 
@@ -20,13 +20,27 @@ description: Kanban issue and todo list
 | Medium - Impaired, Workaround | High             | Moderate      | Low            |
 | Low - Inconvenient            | Moderate         | Low           | Low            |
 
+For each plan, if code assistant is used and sandboxed, many tests will fail due to EPERM access restrictions of sysv semaphores needed by LMDB. These tests should be skipped rather than automated, and author should be instructed to run the tests manually independent of the sandbox.
+
 ## High Priority
 
 > [!IMPORTANT]
 > The symbols + ~ and - are used to indicate whether changes are code addition, refactor, or removal.
 > Prefer - ➝ ~ ➝ + in descending desirability.
 
-- ~: Apply "Keep the project license information in the header of all `fila-...` Rust files" `// SPDX-License-Identifier: blessing`
+- ~: ```
+
+# change headers such as
+
+    out.push_str("Search Results " );
+    out.push_str(&"────────────────────────────────────────────────────────────".repeat(60));
+    out.push('\n');
+    out.push_str(&format!("Query: \"{}\"\n", products.query));
+    out.push_str(&format!("Found {} results\n\n", products.results.len()));
+
+into a single line format like `"example" (51 results) : n\n", products.results.len()
+
+```
 - +: via command for search
 - +: search default lazy update, -u suppresses rather than triggers
 - +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
@@ -58,6 +72,7 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~~SPDX `blessing` headers on line 1 of all 47 .rs files in fila-cli, fila-hash, fila-syntax (src+tests) and docs-gen; CONTRIBUTING SPDX example updated; `license_name: blessing` frontmatter in all 16 carrying .md files (.plans excluded). dgrep LMDB/heed tests deferred to author (sandbox EPERM) (.plans/license-header-blessing.md)~~
 - ~~duplicate model loading: `fila search --update` built two ONNX sessions (`fila-cli/src/dgrep.rs` embedded the query, `dgrep::sync::sync` built its own service). `EmbeddingService` is now the single construction seam (`embed/service.rs`) and `sync`/`daemon::watch_loop` borrow it; the load banner is one-shot per process (`embed/announce.rs`); `BatchEmbedder` takes the resolved plan size instead of a hard-coded 32, so ORT sees the configured batch. Regression tests in `dgrep/tests/model_load_once.rs` (.plans/duplicate-model-load.md)~~
 - ~~trace display refactor: flat uniform-column table in `write_trace_section` (fila-cli/src/render.rs) — `kind depth name [path]` header row, blank kind/depth for depth-0 nodes, no box drawing, no `depth:` word, section headers `Required by (N nodes) :`; contract tests updated (.plans/trace-display-refactor.md)~~
 - ~~calls edge heuristic: substring matching (`source.contains("name(")`) produced hub nodes; replaced with token scan in `grahm/src/graph/calls.rs` resolving `Receiver::name(` against `Symbol.qualified_name` (qualified + receiver-suffix keys) and unambiguous bare names only; definition sites skipped, self/duplicate edges suppressed. Rust extractor now qualifies top-level symbols by file module (`processor.rs` -> `processor::*`); `required_by` keeps direct dependents and node `via` uses outgoing (dependency-evidence) kinds; trace text always prints the active `Via:` line and inline `depth:`/`via:` per entry (.plans/calls-edge-qualified.md)~~
@@ -138,6 +153,8 @@ description: Kanban issue and todo list
 - fragment sub-slicing: `ref:install` carry `<!-- ref:install:prereq -->` section markers compose subsets (install:prereq + install:model) vs separate summaries? may be over-engineering until the crate-README integration proves 2+ outputs need different subsets
 - grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
   field came from. `fila report` keeps the layers separate within one document. mind the drift
+
+```
 
 ```
 

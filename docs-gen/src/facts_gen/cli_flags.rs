@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! `cli-flags` fact: render the `fila` clap command tree as stable Markdown.
 //! Each command becomes a heading with its about text and an options table
 //! (short, long, value placeholder, description, default).

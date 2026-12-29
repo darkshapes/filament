@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Bounded output for agent-facing JSON (Stage 3).
 //!
 //! Pure functions over the serialized document: `--json-metadata` keeps only

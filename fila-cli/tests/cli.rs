@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Binary-level CLI surface tests for the `fila index`/`fila model` subcommand
 //! groups (plan: .plans/cli-index-subcommands.md).
 //!

@@ -58,10 +58,11 @@ fila model init     # Download embedding model for vector search to `~/.cache/hu
 ```
 
 ```sh
-just build                                          # CPU only
-cargo build --workspace --release --features coreml # Apple hardware acceleration
+just build                                          # CPU only, Apple
 cargo build --workspace --release --features cuda   # NVIDIA hardware acceleration
 cargo build --workspace --release --features rocm   # AMD hardware acceleration
+cargo build --workspace --release --features coreml # Alternative hardware acceleration
+
 
 fila model init                         # Download the default model (~24MB https://hf.co/Xenova/all-MiniLM-L6-v2)
 fila model download minilm-l6-q         # Specify any model from `fila model show`

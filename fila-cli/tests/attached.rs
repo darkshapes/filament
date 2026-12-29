@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Stage 1 pipe tests: `trace --attached` consumes `fila search -f json`
 //! documents. Hermetic: no DB, no model, no network, no subprocess; the graph
 //! comes from a grahm fixture and seeds from in-memory documents.

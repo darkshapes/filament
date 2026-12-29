@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Language identities backed by a tree-sitter grammar.
 //!
 //! `LanguageId` is the union of every grammar the workspace consumes. Callers keep their own

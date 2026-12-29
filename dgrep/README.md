@@ -2,7 +2,7 @@
 language:
   - en
 library_name: filament
-license_name: MPL-2.0 + Commons Clause 1.0
+license_name: blessing
 description: Local-first semantic search library for code
 ---
 
@@ -38,7 +38,6 @@ Opt in to a single hardware acceleration backend at build time
 
 ```bash
 cargo build                       # CPU only. Recommended for sandboxed environments
-cargo build --features coreml     # Apple
 cargo build --features cuda       # NVIDIA
 cargo build --features rocm       # AMD
 ```

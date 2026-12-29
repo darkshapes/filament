@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Wrapper around a parsed tree-sitter tree plus the source it was parsed from.
 
 use std::path::{Path, PathBuf};

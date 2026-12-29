@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Manifest parsing: `[outputs.<name>]` entries from docs-gen/index.toml.
 
 use std::collections::BTreeMap;

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Marker-region composition: `<!-- BEGIN/END GENERATED -->` fact sections and
 //! `<!-- BEGIN/END GENERATED -->` snippet regions spliced into hand-written files.
 

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Explicit model acquisition (`fila model`): list, download, and cache preflight.
 //!
 //! Downloads and cache-presence checks bypass dgrep's `FastEmbedder` (which prints

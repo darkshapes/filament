@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Effective settings for `index`/`search`: CLI flag > `fila.toml` > built-in default.
 //!
 //! The libs stay flag/API-driven; fila-cli resolves the merged view here and

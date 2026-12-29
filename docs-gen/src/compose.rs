@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Output composition: snippet loading, include rendering, generated sections.
 
 use std::collections::BTreeMap;

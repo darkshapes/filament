@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! gen-docs CLI: regenerate, regenerate facts, or check docs outputs.
 //! See .plans/docs-dedup.md.
 

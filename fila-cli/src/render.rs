@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Presentation layer: the only place `fila` formats data for humans or agents.
 //!
 //! Data calls (`crate::dgrep`, `crate::grahm`) never print; every function here

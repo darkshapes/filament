@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Stage 2 pipe tests: `search --narrow` narrows retrieval to a
 //! candidate allowlist. Hermetic: no DB, no model, no network, no subprocess.
 //!

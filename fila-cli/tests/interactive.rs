@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! PTY-driven tests for the interactive `index init --force` wipe prompt.
 //!
 //! The prompt only appears on a TTY (see `wipe_existing_index` in main.rs);

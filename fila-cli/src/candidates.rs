@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Stage 2 pipe seam: narrow a search to graph-relevant files
 //! (`search --narrow`).
 //!

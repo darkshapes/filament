@@ -2,7 +2,7 @@
 language:
   - en
 library_name: filament
-license_name: MPL-2.0 + Commons Clause 1.0
+license_name: blessing
 description: Consolidated schema versions and contracts across all filament artifacts
 ---
  <!-- CAUTION

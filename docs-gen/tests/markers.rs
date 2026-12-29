@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Marker-region tests for docs-gen: GENERATED markers, notes, error paths.
 
 mod common;

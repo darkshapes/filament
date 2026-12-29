@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! JSON contract tests (Stage 3.1): pin the exact key sets of every `fila --format json`
 //! document, so any added or removed key fails here and forces a `schema_version` bump.
 //!

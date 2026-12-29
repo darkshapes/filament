@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: blessing
 //! Domain-separated BLAKE3 fingerprinting for the filament workspace.
 //!
 //! Every fingerprint is the full 64-char BLAKE3 hex digest of
