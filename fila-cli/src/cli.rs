@@ -122,6 +122,16 @@ pub struct SearchArgs {
     #[arg(long)]
     pub blast: bool,
 
+    /// Look up an exact symbol name and traverse the graph; skip semantic search
+    ///
+    /// The query is a bare symbol name (e.g. `AuthService`), matched exactly
+    /// against the symbol index; qualified names like `auth::login` never match.
+    /// No embedding, vector, or full-text retrieval runs and no dgrep index or
+    /// model is needed. Zero matches is an empty document, not an error.
+    /// Requires `--blast`.
+    #[arg(long, requires = "blast")]
+    pub graph_only: bool,
+
     /// Comma-separated edge kinds the blast traversal may follow (requires `--blast`)
     #[arg(
         long,

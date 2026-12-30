@@ -53,6 +53,12 @@ impl ScanRequest {
 pub struct AnalysisProducts {
     /// Effective configuration (defaults + repo `fila.toml` + CLI overrides).
     pub config: GrahmConfig,
+    /// The `fila.toml` as loaded, plus its path when a file was found.
+    ///
+    /// This is the file/default value; scan flags (`--no-hash`,
+    /// `--follow-symlinks`, `--ignore`) mutate [`AnalysisProducts::config`]
+    /// only, so this field does not reflect those per-run overrides.
+    pub fila_config: Option<(FilaConfig, Option<PathBuf>)>,
     /// Canonical repository root the products describe.
     pub repository: PathBuf,
     /// Stage 01 report; always present.
@@ -109,15 +115,17 @@ pub async fn analyze(req: &ScanRequest) -> Result<AnalysisProducts> {
 
     // Both paths parse the full `fila.toml` schema and fail loudly on a broken
     // file; discovery falls back to defaults only when no file exists.
-    let fila_config = match &req.config {
-        Some(path) => FilaConfig::load_from_path(path)
-            .with_context(|| format!("could not load config '{}'", path.display()))?,
+    let (fila_config, config_file) = match &req.config {
+        Some(path) => {
+            let cfg = FilaConfig::load_from_path(path)
+                .with_context(|| format!("could not load config '{}'", path.display()))?;
+            (cfg, Some(path.clone()))
+        }
         None => {
-            FilaConfig::find_or_error(&repository)
-                .with_context(|| {
-                    format!("could not load config for '{}'", req.repository.display())
-                })?
-                .0
+            let (cfg, found) = FilaConfig::find_or_error(&repository).with_context(|| {
+                format!("could not load config for '{}'", req.repository.display())
+            })?;
+            (cfg, found)
         }
     };
     let mut config = fila_config.to_grahm();
@@ -143,6 +151,7 @@ pub async fn analyze(req: &ScanRequest) -> Result<AnalysisProducts> {
 
     Ok(AnalysisProducts {
         config,
+        fila_config: Some((fila_config, config_file)),
         repository,
         report,
         architecture,

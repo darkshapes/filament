@@ -309,13 +309,13 @@ impl<'a> TraceQuery<'a> {
     /// `required_by` traversal follows incoming edges (dependents): "what breaks
     /// if this changes"; the `depends_on` traversal follows outgoing edges.
     pub async fn trace_results(&self, results: &[SearchResult]) -> Result<TraceProducts> {
-        // `None` means "every kind that can express a dependency".
-        let allow = self.via.clone().unwrap_or_else(default_traversal_kinds);
         let joined = JoinedIndex::load(self.repo).await?;
         let graph = &joined.bundle.graph;
 
         // Seed 1: symbols matched by the search hits.
-        let mut seeds: Vec<(&str, String, String)> = Vec::new(); // (origin, node_id, label)
+        // One seed: (origin, node_id, label).
+        type Seed<'a> = (&'a str, String, String);
+        let mut seeds: Vec<Seed> = Vec::new();
         let mut seen_seeds = HashSet::new();
         for r in results {
             let location = Location::from_search_result(r);
@@ -355,6 +355,22 @@ impl<'a> TraceQuery<'a> {
             }
         }
 
+        self.trace_seeds(&joined, seeds).await
+    }
+
+    /// Trace from pre-resolved `(origin, node_id, label)` seeds.
+    ///
+    /// The shared traversal core behind [`trace_results`] and the `--graph-only`
+    /// name lookup: `required_by` follows incoming edges (dependents),
+    /// `depends_on` follows outgoing ones.
+    pub async fn trace_seeds(
+        &self,
+        joined: &JoinedIndex,
+        seeds: Vec<(&'static str, String, String)>,
+    ) -> Result<TraceProducts> {
+        // `None` means "every kind that can express a dependency".
+        let allow = self.via.clone().unwrap_or_else(default_traversal_kinds);
+        let graph = &joined.bundle.graph;
         let mut seed_out = Vec::new();
         let mut required_by: HashMap<String, ImpactedNode> = HashMap::new();
         let mut depends_on: HashMap<String, ImpactedNode> = HashMap::new();
@@ -456,6 +472,41 @@ pub async fn trace_from_results(
         .depth(depth)
         .seeds_at_entry_points(include_entry_points)
         .trace_results(results)
+        .await
+}
+
+/// Trace from an exact symbol-name lookup (`--graph-only`).
+///
+/// Resolves `name` against the repo's symbol index and runs the shared
+/// traversal core ([`TraceQuery::trace_seeds`]) over the matches. Zero matches
+/// is an empty result, not an error.
+pub async fn trace_from_name(
+    repo: &Path,
+    query: &str,
+    name: &str,
+    depth: Option<usize>,
+    via: Option<HashSet<EdgeKind>>,
+) -> Result<TraceProducts> {
+    let joined = JoinedIndex::load(repo).await?;
+    let index = &joined.bundle.symbol_index;
+    let mut seen = HashSet::new();
+    let mut seeds = Vec::new();
+    for sym in index.get_by_name(name) {
+        let node_id = symbol_node_id(sym);
+        if !seen.insert(node_id.clone()) {
+            continue;
+        }
+        let path = normalize_rel_path(&sym.file_path.to_string_lossy());
+        seeds.push((
+            "search",
+            node_id,
+            format!("{}:{}-{}", path, sym.span.start_line, sym.span.end_line),
+        ));
+    }
+    TraceQuery::new(query, repo)
+        .via(via)
+        .depth(depth)
+        .trace_seeds(&joined, seeds)
         .await
 }
 

@@ -116,6 +116,20 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
             anyhow::bail!("--max-bytes applies to `--format json` only");
         }
     }
+    // Graph-only has no retrieval stage, so there is nothing to narrow.
+    if args.graph_only {
+        if !args.blast {
+            anyhow::bail!("--graph-only requires --blast");
+        }
+        if args.narrow.is_some() {
+            anyhow::bail!(
+                "--graph-only cannot combine with --narrow: there is no result set to narrow"
+            );
+        }
+        if args.query.trim().is_empty() {
+            anyhow::bail!("--graph-only needs a non-empty symbol name as its query");
+        }
+    }
     // Validate the blast options before the index is touched: a bad `--via` or
     // `--depth` should fail before any model load or query embedding.
     let via = parse_via(args.via.as_deref())?;
@@ -142,13 +156,30 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     req.rerank_top = args.rerank_top.unwrap_or(effective.rerank_top);
     req.rerank = args.rerank || effective.rerank;
     req.vector_only = args.vector_only || effective.vector_only;
+    req.graph_only = args.graph_only;
     req.model = resolution::resolve_search_model(args.embedder.as_deref(), &cfg.index)?;
     req.max_file_size = resolution::max_file_size_bytes(cfg.index.max_file_size_mb);
 
-    let products = dgrep::search(&req, paths, args.scores).await?;
+    // Graph-only skips retrieval entirely: the query is a bare symbol name, and
+    // the traversal output stands in for the search results.
+    let graph_trace = if req.graph_only {
+        Some(search_graph_only(&req, depth, via.clone()).await?)
+    } else {
+        None
+    };
+    let products = if req.graph_only {
+        dgrep::SearchProducts {
+            query: req.query.clone(),
+            results: Vec::new(),
+            timings: None,
+            candidates_applied: None,
+        }
+    } else {
+        dgrep::search(&req, paths, args.scores).await?
+    };
     match args.format {
         OutputFormat::Json => {
-            let blast = blast_for(args, &repo, &products, depth, via.clone()).await?;
+            let blast = blast_for(args, graph_trace, &repo, &products, depth, via.clone()).await?;
             let mut doc = render::search_json_value(&products, blast.as_ref());
             if args.json_metadata {
                 fila_cli::budget::keep_metadata_only(&mut doc);
@@ -159,7 +190,7 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
             render::write_json(&doc)
         }
         OutputFormat::Text => {
-            let blast = blast_for(args, &repo, &products, depth, via.clone()).await?;
+            let blast = blast_for(args, graph_trace, &repo, &products, depth, via.clone()).await?;
             render::search_text(
                 &products,
                 args.content,
@@ -191,8 +222,10 @@ fn blast_depth(depth: i64) -> Result<Option<usize>> {
 ///
 /// `--depth`/`--via`/`--seed-entry` require `--blast`; clap rejects them alone.
 /// `depth`/`via` arrive pre-validated so a bad value fails before the search runs.
+/// `graph_trace` is the pre-computed `--graph-only` traversal, if any.
 async fn blast_for(
     args: &SearchArgs,
+    graph_trace: Option<unify::TraceProducts>,
     repo: &Path,
     products: &dgrep::SearchProducts,
     depth: Option<usize>,
@@ -200,6 +233,9 @@ async fn blast_for(
 ) -> Result<Option<unify::TraceProducts>> {
     if !args.blast {
         return Ok(None);
+    }
+    if let Some(trace) = graph_trace {
+        return Ok(Some(trace));
     }
     let products = unify::trace_from_results(
         repo,
@@ -211,6 +247,16 @@ async fn blast_for(
     )
     .await?;
     Ok(Some(products))
+}
+
+/// The `--graph-only` traversal: exact symbol-name lookup, no database, no model.
+async fn search_graph_only(
+    req: &SearchRequest,
+    depth: Option<usize>,
+    via: Option<HashSet<::grahm::graph::EdgeKind>>,
+) -> Result<unify::TraceProducts> {
+    let repo = req.path.clone().unwrap_or_else(|| PathBuf::from("."));
+    unify::trace_from_name(&repo, &req.query, req.query.trim(), depth, via).await
 }
 
 async fn run_index(args: IndexArgs, paths: &Paths) -> Result<()> {
@@ -365,7 +411,13 @@ fn run_config(args: ConfigArgs, paths: &Paths) -> Result<()> {
             let env = EnvSources::from_environment(paths);
             match args.format {
                 OutputFormat::Json => render::config_show_json(&cfg, config_file.as_deref(), &env),
-                OutputFormat::Text => render::config_show_text(&cfg, config_file.as_deref(), &env),
+                OutputFormat::Text => {
+                    print!(
+                        "{}",
+                        render::config_section_text(&cfg, config_file.as_deref(), &env)
+                    );
+                    Ok(())
+                }
             }
         }
     }
@@ -457,6 +509,12 @@ async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
     } else {
         index_stats(&products.repository, paths).await
     };
+    let (config, config_file) = products
+        .fila_config
+        .as_ref()
+        .map(|(cfg, file)| (cfg, file.clone()))
+        .expect("analyze always produces a config");
+    let env = EnvSources::from_environment(paths);
 
     match args.format {
         OutputFormat::Json => {
@@ -464,7 +522,13 @@ async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
                 std::fs::create_dir_all(dir)?;
                 grahm::dump(&products, grahm::ReportTarget::Directory(dir)).await?;
             }
-            render::report_json(&grahm::summarize(&products), index.as_ref())
+            render::report_json(
+                &grahm::summarize(&products),
+                index.as_ref(),
+                config,
+                config_file.as_deref(),
+                &env,
+            )
         }
         OutputFormat::Text => {
             if let Some(dir) = &args.output {
@@ -479,6 +543,10 @@ async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
                     }
                 }
             }
+            print!(
+                "{}",
+                render::config_section_text(config, config_file.as_deref(), &env)
+            );
             Ok(())
         }
     }

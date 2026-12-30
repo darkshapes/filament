@@ -29,7 +29,7 @@ pub fn is_quiet() -> bool {
     QUIET_MODE.load(Ordering::SeqCst)
 }
 
-/// Enable verbose mode (emits detailed progress output).
+/// Enable verbose mode (outputs detailed progress output).
 ///
 /// Process-wide state, single startup write — same as
 /// [`set_quiet`]. Independent of quiet: verbose suppresses the progress bar

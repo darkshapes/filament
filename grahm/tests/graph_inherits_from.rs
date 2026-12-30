@@ -1,4 +1,4 @@
-//! Integration test: GraphBuilder emits InheritsFrom edges from child class symbols
+//! Integration test: GraphBuilder outputs InheritsFrom edges from child class symbols
 //! to matching base class symbol nodes (child -> base direction).
 
 use grahm::dependencies::analyzer::DependencyAnalysisResult;

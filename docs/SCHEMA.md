@@ -37,11 +37,15 @@ artifacts relying on the schema constant must be regenerated.
 
 Version checks are performed on read by the consuming process.
 
+`search --graph-only` introduces no new keys and no schema bump: it emits the
+`search --blast` document with the retrieval half emptied (`results` is `[]`,
+`timing` is `null`), so the same key set and `schema_version` apply.
+
 <!-- BEGIN GENERATED: schema-versions | Auto-generated snippet. Do not edit between markers. -->
 | Constant | Value | Description |
 | -------- | ----- | ----------- |
 | `CONFIG_SCHEMA_VERSION` | `"3.0"` | `fila.toml` schema version written by `FilaConfig::default`. |
-| `DOCUMENT_SCHEMA_VERSION` | `4` | Schema version of every `fila --format json` document (u32). Bump on any key-set change; `fila-cli/tests/contract.rs` is the enforcement. 2: `trace` renamed `impacted`/`dependencies` to `required_by`/`depends_on`. 3: `trace` node `via` entries became `{kind, depth}` objects. 4: `trace` folded into `search --blast`; the search document carries `seeds`/`required_by`/`depends_on` and the standalone trace document is gone. |
+| `DOCUMENT_SCHEMA_VERSION` | `5` | Schema version of every `fila --format json` document (u32). Bump on any key-set change; `fila-cli/tests/contract.rs` is the enforcement. 2: `trace` renamed `impacted`/`dependencies` to `required_by`/`depends_on`. 3: `trace` node `via` entries became `{kind, depth}` objects. 4: `trace` folded into `search --blast`; the search document carries `seeds`/`required_by`/`depends_on` and the standalone trace document is gone. 5: the report document carries a `config` section (the effective `fila.toml` with per-key sources), matching the trailing `Index Statistics` section. |
 | `VECTOR_STORE_SCHEMA_VERSION` | `2` | On-disk vector store schema version. Bumped to 2 when content hashing moved from raw SHA-256 to `fila-hash` domain-separated BLAKE3; stores with a lower version carry incompatible digests and must be re-indexed. |
 | `ARCHITECTURE_SCHEMA_VERSION` | `"3.0"` | `ARCHITECTURE.json` document schema version. |
 | `REPOSITORY_REPORT_SCHEMA_VERSION` | `"1.0"` | `RepositoryReport` document schema version. |

@@ -59,6 +59,20 @@ jq -c '{paths: ["src/auth", "src/middleware"]}' \
   | fila search "token validation" -n - -f json -q
 ```
 
+`search --graph-only` skips retrieval entirely: the query is a bare symbol name,
+matched exactly against the symbol index. No index, no model, no embeddings —
+the document is the same `--blast` shape with an empty `results` array:
+
+```sh
+# who requires AuthService, no vector store in sight
+fila search AuthService --graph-only --blast -d 2 -f json -q \
+  | jq -r '.required_by[].name'
+
+# the same traversal through jq: names of everything it depends on
+fila search AuthService --graph-only --blast -f json -q \
+  | jq -c '{depends_on: [.depends_on[].name]}'
+```
+
 ## `jq` Recipes
 
 ```sh

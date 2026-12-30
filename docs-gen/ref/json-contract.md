@@ -6,12 +6,12 @@ build.
 
 ### `search -f json`
 
-Consumed by `jq` and by any downstream document builder. Schema version `4`
+Consumed by `jq` and by any downstream document builder. Schema version `5`
 (integer).
 
-| Key                  | Type   | Meaning                                                        |
-| -------------------- | ------ | -------------------------------------------------------------- |
-| `schema_version`     | int    | Always `4`                                                      |
+| Key                  | Type   | Meaning                                                         |
+| -------------------- | ------ | --------------------------------------------------------------- |
+| `schema_version`     | int    | Always `5`                                                      |
 | `query`              | string | The query that produced the results                             |
 | `results`            | array  | Hits, sorted by score descending                                |
 | `timing`             | object | Present only with `--scores`; otherwise `null`                  |
@@ -23,6 +23,27 @@ Consumed by `jq` and by any downstream document builder. Schema version `4`
 Each `results[]` entry: `path`, `start_line`, `end_line`, `kind`, `content`,
 `score`, plus `signature`, `context_prev`, `context_next` when the index carries
 them. Line numbers are 0-based and `end_line` is exclusive.
+
+### `report -f json`
+
+One document, three sections: `schema_version`, `summary`, `index`, `config`.
+
+| Key              | Type   | Meaning                                                                                            |
+| ---------------- | ------ | -------------------------------------------------------------------------------------------------- |
+| `schema_version` | int    | Always `5`                                                                                         |
+| `summary`        | object | Scan totals: `repository`, `total_files`, `total_bytes`, `languages`, `frameworks`, `architecture` |
+| `index`          | object | dgrep statistics; `null` when the repo has no `.fila.db`                                           |
+| `config`         | object | Effective configuration, see below; never null                                                     |
+
+`config` is the same key set `fila config show` prints, minus its own
+`schema_version`: `config_file`, `config_schema_version`, `scanner`, `index`,
+`search`, `env`. Every leaf is `{value, source}` where `source` is `env`,
+`config`, or `default` (env > fila.toml > built-in default). A repo without a
+`fila.toml` reports `config_file: null` with every source `default`; a broken
+`fila.toml` is a hard error, so the section is never half-loaded.
+
+The values are the file and default ones: `--no-hash`, `--follow-symlinks`, and
+`-i` override the scan for that run only and are not reflected here.
 
 ### `ARCHITECTURE.json` (from `report -o DIR -f json`)
 
@@ -66,6 +87,15 @@ because containment is never a dependency. Valid kinds:
 `--depth N` bounds the traversal (`-1` walks every depth; default `1`). `--seed-entry`
 also seeds from the repository's detected entry points. All three require `--blast`.
 
+### `search --graph-only`
+
+No new keys: the document is the `--blast` document with the retrieval half
+emptied — `results` is `[]` and `timing` is `null`. The query is a bare symbol
+name matched exactly against the symbol index (`login` never matches
+`AuthService::login`); zero matches is an empty `seeds`/`required_by`/`depends_on`
+document with exit 0, not an error. No dgrep index or model is opened, so
+`--graph-only` runs on a repo that was never indexed.
+
 ## Failure Contract
 
 For scripted use, run every JSON-emitting command as:
@@ -74,7 +104,7 @@ For scripted use, run every JSON-emitting command as:
 fila search "<query>" -f json -q
 ```
 
-- `-f json -q` emits exactly one compact document on stdout, one line, no
+- `-f json -q` outputs exactly one compact document on stdout, one line, no
   diagnostics, no timing breakdown unless `--scores` is given.
 - `-j` / `--json-metadata` keeps only `path`, `start_line`, `end_line`, `kind`,
   `score` per result: the triage view before spending context on content.

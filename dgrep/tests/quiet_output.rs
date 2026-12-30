@@ -152,7 +152,7 @@ fn clear_interactive_prompt_remains_ungated_and_tagged() {
 /// Daemon startup banner under the `watch` feature.
 ///
 /// Source half (always runs): the banner lines are gated in source, so
-/// `daemon::run` under quiet emits no banner. Behavioral half: the daemon on
+/// `daemon::run` under quiet outputs no banner. Behavioral half: the daemon on
 /// an empty (but openable) database must refuse cleanly; needs LMDB, so it
 /// skips when unavailable. A full "daemon runs and stays quiet" case needs
 /// an indexed store plus a running watcher — out of scope here.

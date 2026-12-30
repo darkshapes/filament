@@ -133,6 +133,12 @@ fn stats_products() -> StatsProducts {
     }
 }
 
+/// Report document helper: the config section is always the effective default
+/// config with no `fila.toml`, unless a test says otherwise.
+fn report_doc(summary: &AnalysisSummary, index: Option<&StatsProducts>) -> serde_json::Value {
+    render::report_json_value(summary, index, &default_config(), None, &no_env()).unwrap()
+}
+
 fn trace_products() -> TraceProducts {
     let node = ImpactedNode {
         node_id: "sym:s2".into(),
@@ -336,8 +342,8 @@ fn index_document_includes_chunks_enriched_when_set() {
 #[test]
 fn report_document_pins_key_sets_without_index() {
     let _iso = hermetic::isolate();
-    let doc = render::report_json_value(&summary(), None).unwrap();
-    assert_doc_keys(&doc, &["summary", "index"]);
+    let doc = report_doc(&summary(), None);
+    assert_doc_keys(&doc, &["summary", "index", "config"]);
     assert!(
         doc["index"].is_null(),
         "index is null when no DB exists for the repo"
@@ -363,8 +369,8 @@ fn report_document_pins_key_sets_without_index() {
 #[test]
 fn report_document_pins_key_sets_with_index() {
     let _iso = hermetic::isolate();
-    let doc = render::report_json_value(&summary(), Some(&stats_products())).unwrap();
-    assert_doc_keys(&doc, &["summary", "index"]);
+    let doc = report_doc(&summary(), Some(&stats_products()));
+    assert_doc_keys(&doc, &["summary", "index", "config"]);
 
     let idx = &doc["index"];
     assert_keys(
@@ -381,6 +387,74 @@ fn report_document_pins_key_sets_with_index() {
 }
 
 #[test]
+fn report_config_section_pins_the_config_show_key_set() {
+    let _iso = hermetic::isolate();
+    let doc = report_doc(&summary(), None);
+    // The report's `config` section is the `config show` document minus its
+    // `schema_version` stamp; both key sets must stay in lockstep.
+    assert_keys(
+        &doc["config"],
+        &[
+            "config_file",
+            "config_schema_version",
+            "scanner",
+            "index",
+            "search",
+            "env",
+        ],
+    );
+    // Same keys as the standalone document, minus its `schema_version` stamp.
+    let standalone = render::config_show_json_value(&default_config(), None, &no_env());
+    for key in doc["config"].as_object().unwrap().keys() {
+        assert_eq!(doc["config"][key], standalone[key], "key {key} diverged");
+    }
+    assert!(
+        doc["config"].get("schema_version").is_none(),
+        "the report stamps schema_version once, at the document root"
+    );
+}
+
+#[test]
+fn report_config_section_is_never_null_and_reports_sources() {
+    let _iso = hermetic::isolate();
+    let doc = report_doc(&summary(), None);
+    assert!(
+        doc["config"].is_object(),
+        "config section is an object, never null"
+    );
+    assert!(
+        doc["config"]["config_file"].is_null(),
+        "no fila.toml means null config_file"
+    );
+    for section in ["scanner", "index", "search"] {
+        for (key, leaf) in doc["config"][section].as_object().unwrap() {
+            if key == "exclusions" {
+                continue;
+            }
+            assert_keys(leaf, &["value", "source"]);
+            assert_eq!(leaf["source"], serde_json::json!("default"));
+        }
+    }
+
+    let with_file = render::report_json_value(
+        &summary(),
+        None,
+        &default_config(),
+        Some(std::path::Path::new("/repo/fila.toml")),
+        &no_env(),
+    )
+    .unwrap();
+    assert_eq!(
+        with_file["config"]["config_file"],
+        serde_json::json!("/repo/fila.toml")
+    );
+    assert_eq!(
+        with_file["config"]["scanner"]["follow_symlinks"]["source"],
+        serde_json::json!("config")
+    );
+}
+
+#[test]
 fn report_summary_carries_architecture_when_present() {
     let _iso = hermetic::isolate();
     let s = AnalysisSummary {
@@ -391,7 +465,7 @@ fn report_summary_carries_architecture_when_present() {
         }),
         ..summary()
     };
-    let doc = render::report_json_value(&s, None).unwrap();
+    let doc = report_doc(&s, None);
     assert_keys(
         &doc["summary"]["architecture"],
         &["symbols", "graph_nodes", "graph_edges"],
@@ -402,7 +476,7 @@ fn report_summary_carries_architecture_when_present() {
 fn report_summary_omits_absent_architecture() {
     let _iso = hermetic::isolate();
     // `architecture: None` is skipped, not nulled; the pinned key set differs.
-    let doc = render::report_json_value(&summary(), None).unwrap();
+    let doc = report_doc(&summary(), None);
     assert_keys(
         &doc["summary"],
         &[
@@ -472,6 +546,35 @@ fn search_blast_has_no_via_filter_key() {
         &doc["required_by"][0],
         &["node_id", "name", "kind", "path", "depth", "via"],
     );
+}
+
+#[test]
+fn graph_only_document_has_the_same_key_set_as_blast() {
+    let _iso = hermetic::isolate();
+    // `--graph-only` emits the `--blast` document with an empty retrieval half:
+    // `results` is an empty array and `timing` null, every other key identical.
+    let blast = render::search_json_value(&search_products(), Some(&trace_products()));
+    let graph_products = SearchProducts {
+        query: "header component".into(),
+        results: Vec::new(),
+        timings: None,
+        candidates_applied: None,
+    };
+    let graph_only = render::search_json_value(&graph_products, Some(&trace_products()));
+
+    // Same top-level key set, including schema_version, in the same order.
+    assert_eq!(graph_only.object_key_set(), blast.object_key_set());
+    let blast_rest: Vec<String> = blast.object_key_set()[1..].to_vec();
+    let graph_rest: Vec<String> = graph_only.object_key_set()[1..].to_vec();
+    assert_eq!(graph_rest, blast_rest, "top-level keys diverged");
+
+    // The traversal sections are byte-identical; only the retrieval half differs.
+    for key in ["seeds", "required_by", "depends_on"] {
+        assert_eq!(graph_only[key], blast[key], "{key} section diverged");
+    }
+    assert_eq!(graph_only["query"], blast["query"]);
+    assert_eq!(graph_only["results"], serde_json::json!([]));
+    assert!(graph_only["timing"].is_null());
 }
 
 #[test]
@@ -645,7 +748,7 @@ fn every_document_is_one_line_one_document() {
     let iso = hermetic::isolate();
     assert_single_line_document(&render::search_json_value(&search_products(), None));
     assert_single_line_document(&render::index_json_value(&index_products()).unwrap());
-    assert_single_line_document(&render::report_json_value(&summary(), None).unwrap());
+    assert_single_line_document(&report_doc(&summary(), None));
     assert_single_line_document(&render::search_json_value(
         &search_products(),
         Some(&trace_products()),
