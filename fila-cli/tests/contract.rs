@@ -549,6 +549,35 @@ fn search_blast_has_no_via_filter_key() {
 }
 
 #[test]
+fn graph_only_document_has_the_same_key_set_as_blast() {
+    let _iso = hermetic::isolate();
+    // `--graph-only` emits the `--blast` document with an empty retrieval half:
+    // `results` is an empty array and `timing` null, every other key identical.
+    let blast = render::search_json_value(&search_products(), Some(&trace_products()));
+    let graph_products = SearchProducts {
+        query: "header component".into(),
+        results: Vec::new(),
+        timings: None,
+        candidates_applied: None,
+    };
+    let graph_only = render::search_json_value(&graph_products, Some(&trace_products()));
+
+    // Same top-level key set, including schema_version, in the same order.
+    assert_eq!(graph_only.object_key_set(), blast.object_key_set());
+    let blast_rest: Vec<String> = blast.object_key_set()[1..].to_vec();
+    let graph_rest: Vec<String> = graph_only.object_key_set()[1..].to_vec();
+    assert_eq!(graph_rest, blast_rest, "top-level keys diverged");
+
+    // The traversal sections are byte-identical; only the retrieval half differs.
+    for key in ["seeds", "required_by", "depends_on"] {
+        assert_eq!(graph_only[key], blast[key], "{key} section diverged");
+    }
+    assert_eq!(graph_only["query"], blast["query"]);
+    assert_eq!(graph_only["results"], serde_json::json!([]));
+    assert!(graph_only["timing"].is_null());
+}
+
+#[test]
 fn search_text_header_is_single_line_with_query_and_count() {
     let _iso = hermetic::isolate();
     let products = search_products();

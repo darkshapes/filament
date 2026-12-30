@@ -29,9 +29,9 @@ description: Kanban issue and todo list
 > [!WARNING]
 > For each plan, if code assistant is used and sandboxed, many tests will fail due to EPERM access restrictions of sysv semaphores needed by LMDB. These tests should be skipped rather than automated, and author should be instructed to run the tests manually independent of the sandbox.
 
-- +: `search --graph-only`: exact symbol-name lookup + blast traversal, no embedding/vector search; ~45 LOC, reuses JoinedIndex/get_by_name/blast_radius_with_kinds (.plans/search-graph-only.md)
-- +: search default lazy update, -u suppresses rather than triggers
+- +: `search --filter-glob` results only contain files matching pattern
 - +: line of code count in report
+- +: search default lazy update, -u suppresses rather than triggers
 - +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
 - +: strengthen `--via` test fixtures: fixture_d_mixed lacks a seed with both an imports-reachable and a calls-only dependent (and fnA has no outgoing symbol-level imports edges), so via-filter tests only prove drops, not keeps-and-drops (.plans/trace-via-filter.md Stage 3)
 - +:`search` and `report` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain
@@ -60,6 +60,7 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~~`search --graph-only`: exact symbol-name lookup + blast traversal, no embedding/vector search; reuses JoinedIndex/get_by_name/blast_radius_with_kinds; traversal core extracted as TraceQuery::trace_seeds, no second copy; guards reject missing --blast/--narrow/blank query; contract + integration tests on fixture_d_mixed; docs regenerated (.plans/search-graph-only.md)~~
 - ~~`fila report` carries the effective configuration: a trailing `config` section in the report JSON and a `Configuration` block in the text report, mirroring the existing `Index Statistics` section; one builder (`config_body_json`) feeds both `config show` and the report, `config_file` is null with `default` sources when no `fila.toml` exists; `DOCUMENT_SCHEMA_VERSION` 4 → 5; contract tests pin the section key set and its lockstep with `config show` (.plans/report-config-section.md)~~
 - ~~fold `trace` into `search` (`--blast --depth --via --seed-entry`), drop `-x` expand and `--attached`; 1,028 LOC removed, 412 added; seam closed at the type level (`TraceQuery::trace`, `attached.rs`, `SymbolRef`, `Neighbor`, `ExpandedHit`, `HitContext`, `FileRef`, `siblings_by_parent` all gone); `DOCUMENT_SCHEMA_VERSION` 3 → 4; `--via`/`--depth` validated before the index opens; E2E confirmed by author on `search "embed" --blast` (.plans/fold-trace-into-search.md)~~
 - ~~move all tests from .rs files larger than 200 lines to relevant test folders~~
@@ -125,7 +126,7 @@ description: Kanban issue and todo list
 
 - modularize out provider architecture? (drop model integration, outsource to llama or uni-xervo)? include model with package?
 - is there ever a circumstance where we -dont- want the db update to run?
-- emits 0-based start / exclusive end, the old 0-based leak made find_impact queries unresolvable. Subtle but correct: in the fallback and gap paths A does start + 1 but leaves end unshifted, since a 0-based exclusive bound equals a 1-based inclusive line number. Consumers were updated in lockstep (A mcp/get_chunk.rs:362 subtracts 1 before slicing).
+- outputs 0-based start / exclusive end, the old 0-based leak made find_impact queries unresolvable. Subtle but correct: in the fallback and gap paths A does start + 1 but leaves end unshifted, since a 0-based exclusive bound equals a 1-based inclusive line number. Consumers were updated in lockstep (A mcp/get_chunk.rs:362 subtracts 1 before slicing).
   • GapTracker::mark_covered is off-by-one in both. B semantic.rs:334 / A semantic.rs:677 are identical:
   for i in start_line..=end_line.min(self.covered.len().saturating_sub(1)) {
   The ..= marks the line at end_position().row as covered, but tree-sitter's end_position().row is exclusive — for a definition ending

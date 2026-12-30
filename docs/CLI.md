@@ -45,6 +45,7 @@ Search an indexed codebase using natural language. Vector → BM25 → RRF Fusio
 | `--filter-path` | Filter results to files under this path (e.g. "src/") | - |
 | `-n`, `--narrow` | Narrow results to files named by a candidate document: `ARCHITECTURE.json` from `fila report -o DIR -f json`, a bare `{"paths": [...]}`, or `-` for stdin | - |
 | `--blast` | Analyze the blast radius of each hit's symbol via the grahm graph | - |
+| `--graph-only` | Look up an exact symbol name and traverse the graph; skip semantic search | - |
 | `--via` | Comma-separated edge kinds the blast traversal may follow (requires `--blast`) | - |
 | `-d`, `--depth` | Maximum traversal depth (`-1` walks every depth; requires `--blast`) | `1` |
 | `-s`, `--seed-entry` | Also seed from detected entry points (requires `--blast`) | - |

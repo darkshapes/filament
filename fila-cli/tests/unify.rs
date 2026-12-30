@@ -536,3 +536,101 @@ async fn trace_products_serialize() {
     assert!(value["required_by"].is_array());
     assert!(value["depends_on"].is_array());
 }
+
+// ---------------------------------------------------------------------------
+// `--graph-only`: exact symbol-name lookup (plan: .plans/search-graph-only.md)
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn graph_only_name_hit_traverses_the_graph() {
+    let _iso = hermetic::isolate();
+    let repo = fixture_dir("fixture_d_mixed");
+
+    // process_batch: worker/src/main.rs calls it, so required_by must include `main`.
+    let products = unify::trace_from_name(&repo, "process_batch", "process_batch", None, None)
+        .await
+        .expect("name lookup should succeed");
+    assert_eq!(products.query, "process_batch");
+    assert_eq!(products.seeds.len(), 1);
+    assert_eq!(products.seeds[0].name, "process_batch");
+    assert!(products.seeds[0].total_impacted >= 1);
+    assert!(
+        products
+            .required_by
+            .iter()
+            .any(|n| n.name == "main" && n.via.iter().any(|e| e.kind == "calls")),
+        "expected main to require process_batch: {:?}",
+        products.required_by
+    );
+
+    // fnA calls fnB and imports typeorm: depends_on must be non-empty.
+    let ts = unify::trace_from_name(&repo, "fnA", "fnA", None, None)
+        .await
+        .expect("fnA lookup should succeed");
+    assert_eq!(ts.seeds.len(), 1);
+    assert_eq!(ts.seeds[0].name, "fnA");
+    assert!(
+        !ts.depends_on.is_empty(),
+        "expected fnA's dependencies: {:?}",
+        ts.depends_on
+    );
+}
+
+#[tokio::test]
+async fn graph_only_unknown_name_is_empty_not_an_error() {
+    let _iso = hermetic::isolate();
+    let repo = fixture_dir("fixture_d_mixed");
+
+    let products = unify::trace_from_name(&repo, "no_such_symbol", "no_such_symbol", None, None)
+        .await
+        .expect("zero matches must not fail");
+    assert!(products.seeds.is_empty());
+    assert!(products.required_by.is_empty());
+    assert!(products.depends_on.is_empty());
+
+    // Exact match only: a qualified name is not the bare symbol name.
+    let qualified = unify::trace_from_name(
+        &repo,
+        "processor::process_batch",
+        "process_batch",
+        None,
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(qualified.seeds.len(), 1, "lookup uses the bare name");
+    let qualified = unify::trace_from_name(&repo, "x", "processor::process_batch", None, None)
+        .await
+        .unwrap();
+    assert!(
+        qualified.seeds.is_empty(),
+        "qualified names must not resolve: {:?}",
+        qualified.seeds
+    );
+}
+
+#[tokio::test]
+async fn graph_only_needs_no_dgrep_index_or_model() {
+    let _iso = hermetic::isolate();
+    let repo = fixture_dir("fixture_d_mixed");
+    // The fixture ships no `.fila.db` and the isolated model cache is empty: a
+    // successful traversal is the proof that no vector DB, store, or weights
+    // were touched on this path.
+    assert!(
+        !repo.join(".fila.db").exists(),
+        "fixture must not carry a dgrep index for this test to mean anything"
+    );
+    assert!(
+        _iso.model_cache_dir()
+            .read_dir()
+            .map(|mut d| d.next().is_none())
+            .unwrap_or(true),
+        "model cache must stay empty: {:?}",
+        _iso.model_cache_dir()
+    );
+
+    let products = unify::trace_from_name(&repo, "process_batch", "process_batch", None, None)
+        .await
+        .expect("graph-only must work without any dgrep state");
+    assert!(!products.required_by.is_empty());
+}

@@ -385,6 +385,9 @@ pub struct SearchRequest {
     pub filter_path: Option<String>,
     pub model: Option<ModelType>,
     pub vector_only: bool,
+    /// Exact-symbol-name lookup plus graph traversal instead of retrieval
+    /// (`--graph-only`); set by the CLI, unread by [`search`].
+    pub graph_only: bool,
     pub rrf_k: f32,
     pub rerank: bool,
     pub rerank_top: usize,
@@ -407,6 +410,7 @@ impl SearchRequest {
             filter_path: None,
             model: None,
             vector_only: false,
+            graph_only: false,
             rrf_k: 20.0,
             rerank: false,
             rerank_top: 50,

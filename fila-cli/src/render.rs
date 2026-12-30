@@ -178,11 +178,6 @@ pub fn search_text_value(
         out.push('\n');
     }
 
-    if products.results.is_empty() {
-        out.push_str("No matches found.\n");
-        return out;
-    }
-
     for r in &products.results {
         out.push_str(&"─".repeat(60));
         out.push('\n');
@@ -216,6 +211,11 @@ pub fn search_text_value(
             out.push_str(&format!("   {snippet}\n"));
         }
         out.push('\n');
+    }
+
+    // `--graph-only` reaches here with no hits but a traversal in hand.
+    if products.results.is_empty() && blast.is_none() {
+        out.push_str("No matches found.\n");
     }
 
     if let Some(blast) = blast {

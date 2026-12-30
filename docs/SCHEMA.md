@@ -37,6 +37,10 @@ artifacts relying on the schema constant must be regenerated.
 
 Version checks are performed on read by the consuming process.
 
+`search --graph-only` introduces no new keys and no schema bump: it emits the
+`search --blast` document with the retrieval half emptied (`results` is `[]`,
+`timing` is `null`), so the same key set and `schema_version` apply.
+
 <!-- BEGIN GENERATED: schema-versions | Auto-generated snippet. Do not edit between markers. -->
 | Constant | Value | Description |
 | -------- | ----- | ----------- |
