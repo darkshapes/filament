@@ -2,8 +2,14 @@
 _default:
     @just --list
 
-# Accelerators accepted by `build` and `regen`; mutually exclusive cargo features.
+# Accelerators accepted by `build` and `regen`; mutually exclusive dgrep cargo
+# features. `cpu` means no extra feature.
 _acc := "cpu cuda rocm coreml"
+
+# Map accelerator name to cargo feature flag ('' for cpu).
+[private]
+_feat_flag feat:
+    @bash -c '[ "{{feat}}" = cpu ] || echo "--features {{feat}}"'
 
 # Reject any accelerator outside `_acc`.
 [private]
@@ -12,7 +18,7 @@ accel_check feat:
 
 # Build `fila` standalone, acceleration options [cpu|cuda|rocm|coreml]`, default 'cpu'.
 [group('build')]
-build feat='cpu': clean
+build feat='cpu':
     #!/usr/bin/env bash
     set -euo pipefail
     just accel_check "{{feat}}"
@@ -24,7 +30,7 @@ build feat='cpu': clean
 # Extract machine-derived facts from source into docs-gen/gen/generated.toml.
 [group('build')]
 facts:
-    cargo run --release -p docs-gen --bin gen-docs -- --facts --root {{justfile_directory()}}
+    cargo run --release --all-targets  -p docs-gen --bin gen-docs -- --facts --root {{justfile_directory()}}
 
 # Compose documentation files from facts and docs-gen/ref snippets.
 [group('build')]
@@ -36,13 +42,20 @@ docs:
 install:
     install -Dm755 target/release/fila $HOME/.local/bin/fila
 
-# Run CI, build `fila` with/without acceleration, install to `~/.local/bin.`
+# Fresh CI pass, build `fila` with/without acceleration, install to ~/.local/bin.
 [group('build')]
 regen feat='cpu':
     @just accel_check "{{feat}}" || exit 2
-    just ci
+    just ci "{{feat}}"
     just build "{{feat}}"
     just install
+
+# Build everything once with clippy as rustc wrapper so later cargo commands
+# (test, clippy, run) reuse the artifacts instead of recompiling. Carries the
+# same accelerator feature as every later step.
+[group('build')]
+build-clippy feat='cpu':
+    RUSTC_WRAPPER=clippy-driver cargo build --workspace --release --all-targets $(just _feat_flag "{{feat}}")
 
 # Format the workspace.
 [group('check')]
@@ -52,31 +65,44 @@ fmt:
 # Lint the workspace.
 [group('check')]
 clippy:
-    cargo clippy --workspace --all-targets -- -D warnings
+    cargo clippy --workspace --release --all-targets -- -D warnings
 
 # Clear old build artifacts.
 [group('check')]
 clean:
     -rm -rf target
 
-# Run all workspace tests with backtracing.
+# Run all workspace tests with backtracing. Wrapper keeps artifacts shared
+# with `build-clippy`/`clippy` so tests don't recompile.
 [group('test')]
-test-auto:
-    RUST_BACKTRACE=full cargo test --workspace --release
+test-auto feat='cpu':
+    RUST_BACKTRACE=full RUSTC_WRAPPER=clippy-driver cargo test --workspace --release $(just _feat_flag "{{feat}}")
 
 # Regenerate facts and docs, then run all workspace tests with backtracing.
 [group('test')]
-test: clean
-    just facts docs
-    RUST_BACKTRACE=full cargo test --workspace --release
+test feat='cpu':
+    RUST_BACKTRACE=full RUSTC_WRAPPER=clippy-driver cargo test --workspace --release $(just _feat_flag "{{feat}}")
 
-# Interactive CI check: regenerate facts and docs, then verify everything.
+# Interactive CI check: clean, regenerate facts/docs, build once with clippy
+# wrapper, then lint, test and verify. `feat` flows into every cargo step.
 [group('test')]
-ci: clean facts docs fmt clippy test verify-cli verify-docs
+ci feat='cpu':
+    @just accel_check "{{feat}}" || exit 2
+    just clean
+    just fmt
+    just facts
+    just docs
+    just build-clippy "{{feat}}"
+    RUSTC_WRAPPER=clippy-driver cargo clippy --workspace --release --all-targets $(just _feat_flag "{{feat}}") -- -D warnings
+    just test "{{feat}}"
+    just verify-cli "{{feat}}"
+    just verify-docs
 
 # Full CI check with interactive tests
 [group('test')]
-ci-full: ci verify-model
+ci-full feat='cpu':
+    @just ci "{{feat}}"
+    @just verify-model "{{feat}}"
 
 # Automated CI, skip interactive, model d/l, doc-gen: fmt, clippy, test, verify-docs
 [group('test')]
@@ -84,8 +110,8 @@ ci-auto: fmt clippy test-auto verify-docs
 
 # Verify LMDB index build/erase/recreate and confirmation.
 [group('test')]
-verify-cli:
-    cargo build --release -p fila-cli
+verify-cli feat='cpu':
+    cargo build --release -p fila-cli $(just _feat_flag "{{feat}}")
     ROOT="$PWD" && \
     T=$(mktemp -d) && \
     mkdir -p "$T/repo/src" && \
@@ -110,8 +136,8 @@ verify-docs:
 
 # Verify model build/erase/recreate and confirmation.
 [group('test')]
-verify-model:
-    cargo build --release -p fila-cli
+verify-model feat='cpu':
+    cargo build --release -p fila-cli $(just _feat_flag "{{feat}}")
     BIN="$PWD/target/release/fila" && \
     echo "== model init downloads default model ==" && \
     "$BIN" model init && \

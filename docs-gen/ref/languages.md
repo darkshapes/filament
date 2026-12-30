@@ -1,28 +1,29 @@
 # ref:languages
 
-AST Aware
+AST aware
 
-| Language   | Extensions                            |
-| ---------- | ------------------------------------- |
-| Rust       | `.rs`                                 |
-| Python     | `.py`, `.pyw`, `.pyi`                 |
-| JavaScript | `.js`, `.mjs`, `.cjs`                 |
-| TypeScript | `.ts`, `.mts`, `.cts`, `.tsx`, `.jsx` |
+| Language         | Extensions                            | dgrep | grahm |
+| ---------------- | ------------------------------------- | ----- | ----- |
+| Rust             | `.rs`                                 | yes   | yes   |
+| Python           | `.py`, `.pyi`                         | yes   | yes   |
+| JavaScript       | `.js`, `.mjs`, `.cjs`, `.jsx`         | yes   | yes   |
+| TypeScript       | `.ts`, `.mts`, `.cts`                 | yes   | yes   |
+| TypeScript (TSX) | `.tsx`                                | yes   | yes   |
+| Go               | `.go`                                 | yes   | yes   |
+| Java             | `.java`                               | yes   | yes   |
+| C                | `.c`, `.h`                            | yes   | yes   |
+| C++              | `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx` | yes | yes |
+| C#               | `.cs`                                 | yes   | no    |
+| Ruby             | `.rb`, `.rake`                        | yes   | no    |
+| PHP              | `.php`                                | yes   | no    |
+| Shell            | `.sh`, `.bash`, `.zsh`                | yes   | no    |
 
 Line-based
 
 | Language | Extensions                        |
 | -------- | --------------------------------- |
-| Go       | `.go`                             |
-| Java     | `.java`                           |
-| C        | `.c`, `.h`                        |
-| C++      | `.cpp`, `.cc`, `.cxx`, `.hpp`     |
-| C#       | `.cs`                             |
-| Ruby     | `.rb`, `.rake`                    |
-| PHP      | `.php`                            |
 | Swift    | `.swift`                          |
 | Kotlin   | `.kt`, `.kts`                     |
-| Shell    | `.sh`, `.bash`, `.zsh`            |
 | Markdown | `.md`, `.markdown`, `.txt`        |
 | JSON     | `.json`                           |
 | YAML     | `.yaml`, `.yml`                   |
@@ -30,3 +31,6 @@ Line-based
 | SQL      | `.sql`                            |
 | HTML     | `.html`, `.htm`                   |
 | CSS      | `.css`, `.scss`, `.sass`, `.less` |
+
+Line-based languages are indexed and searched but have no tree-sitter grammar;
+chunks fall back to line splitting.

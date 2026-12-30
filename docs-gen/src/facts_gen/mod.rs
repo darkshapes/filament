@@ -5,6 +5,7 @@
 
 pub mod cli_flags;
 pub mod env_vars;
+pub mod languages;
 pub mod schema;
 
 // Tests live in a `#[path]`-included file so this module stays under the
@@ -25,5 +26,6 @@ pub fn generate_all(root: &Path) -> anyhow::Result<BTreeMap<String, String>> {
     );
     facts.insert("env-vars".to_string(), env_vars::render(root)?);
     facts.insert("schema-versions".to_string(), schema::render(root)?);
+    facts.insert("languages".to_string(), languages::render());
     Ok(facts)
 }

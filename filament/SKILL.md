@@ -329,6 +329,42 @@ Flag convention: single-letter shorts are hot-path tuning (`-m`, `-q`, `-b`,
 - `--blast` needs no second command or pipe: the traversal runs on the hits the
   search already returned. `--via`, `--depth`, and `--seed-entry` require it.
 
+Supported languages:
+
+<!-- BEGIN GENERATED: languages | Auto-generated snippet. Do not edit between markers. -->
+AST aware
+
+| Language | Extensions | dgrep | grahm |
+| -------- | ---------- | ----- | ----- |
+| Rust | `.rs` | yes | yes |
+| JavaScript | `.js`, `.mjs`, `.cjs`, `.jsx` | yes | yes |
+| TypeScript | `.ts`, `.mts`, `.cts` | yes | yes |
+| TypeScript (TSX) | `.tsx` | yes | yes |
+| Python | `.py`, `.pyi` | yes | yes |
+| Go | `.go` | yes | yes |
+| Java | `.java` | yes | yes |
+| C | `.c`, `.h` | yes | yes |
+| C++ | `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx` | yes | yes |
+| C# | `.cs` | yes | no |
+| Ruby | `.rb`, `.rake` | yes | no |
+| PHP | `.php` | yes | no |
+| Shell | `.sh`, `.bash`, `.zsh` | yes | no |
+
+Line-based search indexes without a grammar
+
+| Language | Extensions |
+| -------- | ---------- |
+| Swift | `.swift` |
+| Kotlin | `.kt`, `.kts` |
+| Markdown | `.md`, `.markdown`, `.txt` |
+| JSON | `.json` |
+| YAML | `.yaml`, `.yml` |
+| TOML | `.toml` |
+| SQL | `.sql` |
+| HTML | `.html`, `.htm` |
+| CSS | `.css`, `.scss`, `.sass`, `.less` |
+<!-- END GENERATED: languages | Auto-generated snippet. Do not edit between markers. -->
+
 ## Contributing
 
 See CONTRIBUTING.md in the repository.

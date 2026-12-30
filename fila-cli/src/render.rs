@@ -311,7 +311,7 @@ pub fn index_stats_text(products: &StatsProducts) -> Result<()> {
     let mut out = String::new();
     out.push_str("Index Statistics\n");
     out.push_str(&"─".repeat(60));
-    out.push('\n');
+    out.push_str("\n\n");
     out.push_str(&format!(
         "Database:   {}\n",
         products.database_path.display()
@@ -664,7 +664,7 @@ pub fn config_section_text(
     let mut out = String::new();
     out.push_str("Configuration\n");
     out.push_str(&"─".repeat(60));
-    out.push('\n');
+    out.push_str("\n\n");
     match config_file {
         Some(path) => out.push_str(&format!("Source: {}\n\n", path.display())),
         None => out.push_str("Source: built-in defaults (no fila.toml found)\n\n"),

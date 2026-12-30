@@ -40,10 +40,11 @@ generate = ["schema-versions"]
 [outputs.readme]
 path = "README.md"
 snippet = ["install-short"]
+generate = ["languages"]
 
 [outputs.skill]
 path = "filament/SKILL.md"
-generate = ["cli-flags"]
+generate = ["cli-flags", "languages"]
 snippet = ["install", "chains", "json-contract"]
 
 [outputs.pipes]

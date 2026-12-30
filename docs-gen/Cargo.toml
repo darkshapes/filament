@@ -17,7 +17,10 @@ path = "src/main.rs"
 [dependencies]
 anyhow = { workspace = true }
 clap = { workspace = true }
+dgrep = { path = "../dgrep" }
 fila-cli = { path = "../fila-cli" }
+grahm = { path = "../grahm" }
+fila-syntax = { path = "../fila-syntax" }
 toml = { workspace = true }
 regex = { workspace = true }
 
