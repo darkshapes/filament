@@ -26,7 +26,7 @@ Search an indexed codebase using natural language. Vector → BM25 → RRF Fusio
 | `-r`, `--rerank` | Enable neural reranking (default: `search.rerank` from fila.toml) | - |
 | `-t`, `--rerank-top` | Number of top results to rerank (default: `search.rerank_top` from fila.toml, else 50) | - |
 | `--filter-path` | Filter results to files under this path (e.g. "src/") | - |
-| `--filter-glob` | Keep only results whose file path matches this glob (repeatable, OR'd; e.g. "src/**/*.rs") | - |
+| `-g`, `--filter-glob` | Keep only results whose file path matches this glob (repeatable, OR'd; e.g. "src/**/*.rs") | - |
 | `-n`, `--narrow` | Narrow results to files named by a candidate document: `ARCHITECTURE.json` from `fila report -o DIR -f json`, a bare `{"paths": [...]}`, or `-` for stdin | - |
 | `--blast` | Analyze the blast radius of each hit's symbol via the grahm graph | - |
 | `--graph-only` | Look up an exact symbol name and traverse the graph; skip semantic search | - |
@@ -59,7 +59,7 @@ Index a repository: incremental by default; with an existing index, --force conf
 | path | Repository to index (defaults to the current directory) | - |
 | `--force` | Wipe an existing index (after confirmation) and re-index from scratch | - |
 | `--dry-run` | Report what would be indexed without writing anything | - |
-| `-g`, `--global` | Index into the shared global store instead of <repo>/.fila.db | - |
+| `--global` | Index into the shared global store instead of <repo>/.fila.db | - |
 | `-e`, `--embedder` | Embedding model to use | - |
 | `--config` | Path to a specific fila.toml configuration | - |
 | `-f`, `--format` | Output document format | `text` |

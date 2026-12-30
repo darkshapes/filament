@@ -112,7 +112,7 @@ pub struct SearchArgs {
 
     /// Keep only results whose file path matches this glob (repeatable, OR'd;
     /// e.g. "src/**/*.rs")
-    #[arg(long = "filter-glob", value_name = "PATTERN")]
+    #[arg(short = 'g', long = "filter-glob", value_name = "PATTERN")]
     pub filter_glob: Vec<String>,
 
     /// Narrow results to files named by a candidate document: `ARCHITECTURE.json`
@@ -143,8 +143,8 @@ pub struct SearchArgs {
         value_name = "KINDS",
         requires = "blast",
         long_help = concat!(
-            "Comma-separated edge kinds to traverse (default: all but `contains`)\n",
-            "\nValid kinds:\n",
+            "Comma-separated edge kinds to traverse. Valid kinds: imports, calls, routes_to, inherits_from, depends_on, all (default)\n",
+            "\nDescription:\n",
             "imports — file imports file\n",
             "calls — function calls function\n",
             "routes_to — API route dispatches to handler\n",
@@ -221,7 +221,7 @@ pub struct IndexInitArgs {
     pub dry_run: bool,
 
     /// Index into the shared global store instead of <repo>/.fila.db
-    #[arg(short = 'g', long)]
+    #[arg(long)]
     pub global: bool,
 
     // --- common flags ---
