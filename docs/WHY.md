@@ -36,18 +36,28 @@ As such, core philosophy is externalized. Explicitly:
 ## Prior Art Comparison
 
 A chart of differences between code analysis tools (and an attempt at non-judgemental impartiality)
+Pat: pattern
+Sem: Semantic
+Net: network use other than model download
+D/L: model download during runtime
 
-| Name       | Language   | Pattern | Vector | Graph | MCP | Plugins | Notes                            | URL                                       |
-| ---------- | ---------- | ------- | ------ | ----- | --- | ------- | -------------------------------- | ----------------------------------------- |
-| filament   | rust       | ✓       | ✓      | ✓     |     |         | this package                     | https://github.com/darkshapes/filament    |
-| zg         | rust       | ✓       | ✓      | ✓     | ✓   | ✓       | strong competitor, other goals   | https://github.com/zvec-ai/zvec-grep/     |
-| ast-grep   | rust       | ✓       |        |       | ✓   | ✓       | for rewriting code               | https://github.com/ast-grep/ast-grep      |
-| codesearch | rust       | ✓       | ✓      |       | ✓   | ✓       | larger ML models                 | https://github.com/flupkede/codesearch    |
-| demongrep  | rust       | ✓       | ✓      |       | ✓   | ✓       | ancestor of `filament`'s `dgrep` | https://github.com/yxanul/demongrep       |
-| anvil      | typescript | ✓       | ✓      | ✓     | ✓   | ✓       | hard-coded prompts               | https://github.com/Mirrowel/Anvil/        |
-| anvil      | typescript | ✓       | ✓      | ✓     | ✓   | ✓       | dashboard, pipeline              | https://github.com/esanmohammad/Anvil/    |
-| osgrep     | typescript | ✓       | ✓      |       | ✓   | ✓       | vendor unlocked                  | https://github.com/Ryandonofrio3/osgrep   |
-| mgrep      | typescript | ✓       | ✓      |       | ✓   | ✓       | vendor locked                    | https://github.com/mixedbread-ai/mgrep    |
-| codegraph  | typescript |         |        | ✓     | ✓   | ✓       |                                  | https://github.com/colbymchenry/codegraph |
+| Name           | Language   | Pat | Sem | Graph | MCP | Plugins | Net | D/L | `.rs`k | `\*` k | Notes                                    | GitHub URL             |
+| -------------- | ---------- | --- | --- | ----- | --- | ------- | --- | --- | ------ | ------ | ---------------------------------------- | ---------------------- |
+| filament       | rust       | ✓   | ✓   | ✓     |     |         |     |     | 40     |        | this package                             | darkshapes/filament    |
+| demongrep      | rust       | ✓   | ✓   |       | ✓   | ✓       |     | ✓   | 12     |        | included in filament `dgrep`             | yxanul/demongrep       |
+| osgrep         | typescript | ✓   | ✓   |       | ✓   | ✓       |     | ✓   |        | 12     | vendor unlocked `mgrep`                  | Ryandonofrio3/osgrep   |
+| mgrep          | typescript | ✓   | ✓   |       | ✓   | ✓       | ✓   | ✓   |        | 4      | cloud, web search, web acct              | mixedbread-ai/mgrep    |
+| zvec-grep (zg) | rust       | ✓   | ✓   | ✓     | ✓   | ✓       | ✓   | ✓   | 230    | 508    | similar, diff goals,                     | zvec-ai/zvec-grep      |
+| anvil          | typescript | ✓   | ✓   | ✓     | ✓   | ✓       | ✓   | ✓   |        | 41     | project inspo, hardcode prompts          | Mirrowel/Anvil/        |
+| codesearch     | rust       | ✓   | ✓   |       | ✓   | ✓       |     | ✓   | 201    | 250    | bigger models, multi-repo, token compact | flupkede/codesearch    |
+| codesearch     | c#         | ✓   |     |       |     |         |     |     |        | 3.9    | regex only, ephemeral                    | torunf/CodeSearch      |
+| ast-grep       | rust       | ✓   |     |       | ✓   | ✓       |     |     | 49     | 104    | for rewriting operations                 | ast-grep/ast-grep      |
+| anvil          | typescript | ✓   | ✓   | ✓     | ✓   | ✓       | ✓   | ✓   |        | 285    | dashboard, llm orchestration pipe        | esanmohammad/Anvil/    |
+| codegraph      | typescript | ✓   | ✓   | ✓     | ✓   | ✓       | ✓   |     | 148    | 400    | agent editor integration                 | colbymchenry/codegraph |
 
-https://github.com/abhigyanpatwari/GitNexus
+abhigyanpatwari/GitNexus
+ripwire
+lemoncrow
+atomic
+lsp-agent
+ripwire
