@@ -27,7 +27,7 @@ string. `fila` builds a hybrid graph and vector index of the repository, answers
 language queries, and outputs one compact JSON document per command that can be chained into
 further processing.
 
-Everything runs locally. No network connection after the models are downloaded, no
+Bring your own model, or models can be downloaded (NOT automatic or during search). Everything runs locally. No
 telemetry, no MCP server, harness agnostic.
 
 ## Installation
