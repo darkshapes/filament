@@ -20,28 +20,28 @@ description: Kanban issue and todo list
 | Medium - Impaired, Workaround | High             | Moderate      | Low            |
 | Low - Inconvenient            | Moderate         | Low           | Low            |
 
-For each plan, if code assistant is used and sandboxed, many tests will fail due to EPERM access restrictions of sysv semaphores needed by LMDB. These tests should be skipped rather than automated, and author should be instructed to run the tests manually independent of the sandbox.
-
 ## High Priority
 
 > [!IMPORTANT]
 > The symbols + ~ and - are used to indicate whether changes are code addition, refactor, or removal.
 > Prefer - ➝ ~ ➝ + in descending desirability.
 
-- +: add config show to report info (copy behavior of index report when no config exists)
+> [!WARNING]
+> For each plan, if code assistant is used and sandboxed, many tests will fail due to EPERM access restrictions of sysv semaphores needed by LMDB. These tests should be skipped rather than automated, and author should be instructed to run the tests manually independent of the sandbox.
+
 - +: `search --graph-only`: exact symbol-name lookup + blast traversal, no embedding/vector search; ~45 LOC, reuses JoinedIndex/get_by_name/blast_radius_with_kinds (.plans/search-graph-only.md)
 - +: search default lazy update, -u suppresses rather than triggers
+- +: line of code count in report
 - +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
 - +: strengthen `--via` test fixtures: fixture_d_mixed lacks a seed with both an imports-reachable and a calls-only dependent (and fnA has no outgoing symbol-level imports edges), so via-filter tests only prove drops, not keeps-and-drops (.plans/trace-via-filter.md Stage 3)
-- +:`search` and `re[prt]` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain
+- +:`search` and `report` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain
 - +: cache the grahm bundle (JoinedIndex) with moka, keyed on repo path + scan fingerprint, to cut `trace` latency; today every trace re-runs the full Stage 01+02 pipeline
-- ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap. Observable embedding difference.
-- ~: organize: modularize out provider architecture (drop model integration, outsource to llama or uni-xervo)
+- +: cache tree-sitter parser
+- ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap
 - ~~move inline `#[cfg(test)] mod tests` blocks out of the 28 `.rs` files over 200 lines into matching test modules (crate-internal cases need a `#[path]`-included file under the same dir, not the integration `tests/` dir); largest offenders: `dgrep/src/vectordb/store.rs` (1394), `dgrep/src/chunker/extractor.rs` (1372), `dgrep/src/index/mod.rs` (1061), `fila-cli/src/unify/mod.rs` (940), `fila-cli/src/config.rs` (903)~~
 
 ## Medium Priority
 
-- +: cache tree-sitter parser
 - +: store project-relative storage_key for portable DBs. instead of canonicalizing paths at walk time
 - +: find_identifier helper (resolves Foo::bar, destructors), C++ template_declaration unwrapping, record_declaration support in Java/C#, interface/type-alias splitting in Go.
 - +: module-path qualification for python/ts/js/go/java symbol extractors (rust done: file stem seeds the scope); needed before qualified call sites resolve in those languages
@@ -60,6 +60,7 @@ For each plan, if code assistant is used and sandboxed, many tests will fail due
 
 ## Completed
 
+- ~~`fila report` carries the effective configuration: a trailing `config` section in the report JSON and a `Configuration` block in the text report, mirroring the existing `Index Statistics` section; one builder (`config_body_json`) feeds both `config show` and the report, `config_file` is null with `default` sources when no `fila.toml` exists; `DOCUMENT_SCHEMA_VERSION` 4 → 5; contract tests pin the section key set and its lockstep with `config show` (.plans/report-config-section.md)~~
 - ~~fold `trace` into `search` (`--blast --depth --via --seed-entry`), drop `-x` expand and `--attached`; 1,028 LOC removed, 412 added; seam closed at the type level (`TraceQuery::trace`, `attached.rs`, `SymbolRef`, `Neighbor`, `ExpandedHit`, `HitContext`, `FileRef`, `siblings_by_parent` all gone); `DOCUMENT_SCHEMA_VERSION` 3 → 4; `--via`/`--depth` validated before the index opens; E2E confirmed by author on `search "embed" --blast` (.plans/fold-trace-into-search.md)~~
 - ~~move all tests from .rs files larger than 200 lines to relevant test folders~~
 - ~~test relocation: 4,521 inline test lines moved out of 28 source files >200 lines; public-API tests to `<crate>/tests/` (fila-cli config, fila-syntax parse/language), crate-internal `*_tests.rs` to `<crate>/tests/internal/` via `#[path]` includes (subdir keeps cargo from auto-discovering them as standalone integration binaries); audit clean, fmt/clippy green, contract.rs banner-rule assertions relaxed to match render.rs (.plans/test-relocation.md)~~
@@ -122,6 +123,7 @@ For each plan, if code assistant is used and sandboxed, many tests will fail due
 
 ??
 
+- modularize out provider architecture? (drop model integration, outsource to llama or uni-xervo)? include model with package?
 - is there ever a circumstance where we -dont- want the db update to run?
 - emits 0-based start / exclusive end, the old 0-based leak made find_impact queries unresolvable. Subtle but correct: in the fallback and gap paths A does start + 1 but leaves end unshifted, since a 0-based exclusive bound equals a 1-based inclusive line number. Consumers were updated in lockstep (A mcp/get_chunk.rs:362 subtracts 1 before slicing).
   • GapTracker::mark_covered is off-by-one in both. B semantic.rs:334 / A semantic.rs:677 are identical:

@@ -365,7 +365,13 @@ fn run_config(args: ConfigArgs, paths: &Paths) -> Result<()> {
             let env = EnvSources::from_environment(paths);
             match args.format {
                 OutputFormat::Json => render::config_show_json(&cfg, config_file.as_deref(), &env),
-                OutputFormat::Text => render::config_show_text(&cfg, config_file.as_deref(), &env),
+                OutputFormat::Text => {
+                    print!(
+                        "{}",
+                        render::config_section_text(&cfg, config_file.as_deref(), &env)
+                    );
+                    Ok(())
+                }
             }
         }
     }
@@ -457,6 +463,12 @@ async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
     } else {
         index_stats(&products.repository, paths).await
     };
+    let (config, config_file) = products
+        .fila_config
+        .as_ref()
+        .map(|(cfg, file)| (cfg, file.clone()))
+        .expect("analyze always produces a config");
+    let env = EnvSources::from_environment(paths);
 
     match args.format {
         OutputFormat::Json => {
@@ -464,7 +476,13 @@ async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
                 std::fs::create_dir_all(dir)?;
                 grahm::dump(&products, grahm::ReportTarget::Directory(dir)).await?;
             }
-            render::report_json(&grahm::summarize(&products), index.as_ref())
+            render::report_json(
+                &grahm::summarize(&products),
+                index.as_ref(),
+                config,
+                config_file.as_deref(),
+                &env,
+            )
         }
         OutputFormat::Text => {
             if let Some(dir) = &args.output {
@@ -479,6 +497,10 @@ async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
                     }
                 }
             }
+            print!(
+                "{}",
+                render::config_section_text(config, config_file.as_deref(), &env)
+            );
             Ok(())
         }
     }

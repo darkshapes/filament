@@ -335,10 +335,14 @@ pub fn index_stats_text(products: &StatsProducts) -> Result<()> {
 pub fn report_json_value(
     summary: &crate::grahm::AnalysisSummary,
     index: Option<&StatsProducts>,
+    config: &FilaConfig,
+    config_file: Option<&std::path::Path>,
+    env: &EnvSources,
 ) -> Result<Value> {
     Ok(versioned([
         ("summary", serde_json::to_value(summary)?),
         ("index", serde_json::to_value(index)?),
+        ("config", config_body_json(config, config_file, env)),
     ]))
 }
 
@@ -346,8 +350,17 @@ pub fn report_json_value(
 pub fn report_json(
     summary: &crate::grahm::AnalysisSummary,
     index: Option<&StatsProducts>,
+    config: &FilaConfig,
+    config_file: Option<&std::path::Path>,
+    env: &EnvSources,
 ) -> Result<()> {
-    write_json(&report_json_value(summary, index)?)
+    write_json(&report_json_value(
+        summary,
+        index,
+        config,
+        config_file,
+        env,
+    )?)
 }
 
 /// Build the model-list JSON document (pure; no stdout).
@@ -448,10 +461,27 @@ pub fn model_download_text(model: &str, cache_dir: &std::path::Path, bytes: u64)
 /// Build the `config show` JSON document (pure; no stdout).
 ///
 /// Every effective key carries its value plus a per-key `source`
-/// (`default` or `config`); `config_file` is `null` when discovery found no
-/// `fila.toml`. CLI flags are resolved by the caller (Stage 4); they never
-/// reach this document because `config show` accepts no overrides.
+/// (`env` > `config` > `default`); `config_file` is `null` when discovery found
+/// no `fila.toml`. CLI flags never reach this document because `config show`
+/// accepts no overrides. The report document nests the same keys under its
+/// `config` section.
 pub fn config_show_json_value(
+    config: &FilaConfig,
+    config_file: Option<&std::path::Path>,
+    env: &EnvSources,
+) -> Value {
+    let Value::Object(body) = config_body_json(config, config_file, env) else {
+        unreachable!("config body is always an object")
+    };
+    let mut doc = Map::new();
+    doc.insert("schema_version".into(), Value::from(SCHEMA_VERSION));
+    doc.extend(body);
+    Value::Object(doc)
+}
+
+/// The effective configuration keys, without the document `schema_version`
+/// stamp: the report's `config` section body.
+fn config_body_json(
     config: &FilaConfig,
     config_file: Option<&std::path::Path>,
     env: &EnvSources,
@@ -468,7 +498,7 @@ pub fn config_show_json_value(
     };
     let key = |value: Value, src: &str| serde_json::json!({ "value": value, "source": src });
     let file = config_file.is_some();
-    versioned([
+    plain([
         (
             "config_file",
             Value::from(config_file.map(|p| p.display().to_string())),
@@ -607,7 +637,9 @@ fn env_json(env: &EnvSources) -> Value {
     ])
 }
 
-/// Render the effective config as one JSON document on stdout.
+/// Render the effective config as one JSON document on stdout. The document
+/// carries the section keys at the top level; the report nests the same body
+/// under its `config` key.
 pub fn config_show_json(
     config: &FilaConfig,
     config_file: Option<&std::path::Path>,
@@ -616,17 +648,19 @@ pub fn config_show_json(
     write_json(&config_show_json_value(config, config_file, env))
 }
 
-/// Render the effective config for a human reader: every key with its source.
+/// The effective config as text for a human reader: every key with its source.
 ///
 /// `config_file` is `None` when discovery found no `fila.toml`; every key
 /// then comes from built-in defaults. A file was found but some keys are
 /// absent from it: those keys still show `default` (the file did not set
 /// them).
-pub fn config_show_text(
+///
+/// The report prints this block after its index statistics.
+pub fn config_section_text(
     config: &FilaConfig,
     config_file: Option<&std::path::Path>,
     env: &EnvSources,
-) -> Result<()> {
+) -> String {
     let mut out = String::new();
     out.push_str("Configuration\n");
     out.push_str(&"─".repeat(60));
@@ -747,8 +781,7 @@ pub fn config_show_text(
     } else {
         out.push_str("\nRun `fila config init` to write a fila.toml with these defaults.\n");
     }
-    io::stdout().write_all(out.as_bytes())?;
-    Ok(())
+    out
 }
 
 /// One `[section]` block of the text config view.
