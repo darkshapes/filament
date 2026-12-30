@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, x/dev]
   pull_request:
     branches: [main, x/dev]
 
@@ -16,3 +16,26 @@ jobs:
           components: rustfmt, clippy
       - run: cargo install just
       - run: just ci-auto
+
+  pr-to-main:
+    # One open PR per x/dev push; existing PRs update automatically.
+    if: github.actor != 'github-actions[bot]'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ -n "$(gh pr list --head x/dev --base main --state open --json number --jq '.[0].number')" ]; then
+            echo "open PR for x/dev already exists"
+            exit 0
+          fi
+          gh pr create --base main --head x/dev \
+            --title "$(git log -1 --pretty=%s)" \
+            --body "Auto-PR from x/dev pushes"
