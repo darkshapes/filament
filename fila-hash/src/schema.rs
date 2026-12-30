@@ -17,7 +17,9 @@ pub const CONFIG_SCHEMA_VERSION: &str = "3.0";
 /// `seeds`/`required_by`/`depends_on` and the standalone trace document is gone.
 /// 5: the report document carries a `config` section (the effective `fila.toml`
 /// with per-key sources), matching the trailing `Index Statistics` section.
-pub const DOCUMENT_SCHEMA_VERSION: u32 = 5;
+/// 6: the index stats section carries `model` (the embedding model the
+/// database was built with), shown by `index show` and the report.
+pub const DOCUMENT_SCHEMA_VERSION: u32 = 6;
 
 /// On-disk vector store schema version. Bumped to 2 when content hashing
 /// moved from raw SHA-256 to `fila-hash` domain-separated BLAKE3; stores

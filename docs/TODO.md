@@ -29,7 +29,6 @@ description: Kanban issue and todo list
 > [!WARNING]
 > For each plan, if code assistant is used and sandboxed, many tests will fail due to EPERM access restrictions of sysv semaphores needed by LMDB. These tests should be skipped rather than automated, and author should be instructed to run the tests manually independent of the sandbox.
 
-- +: `index show` prints database model used
 - +:`index show -p` `report show -p` uses search's `--path` argument, to be targeted at a specific index to show information about
 - +: search -p should use the target folder's database and model, and attempt to create one in the root folder there if none exists
 - +: line of code count in report, mermaid diagram of dependencies
@@ -62,6 +61,7 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~+: `index show` prints database model used: `StatsProducts.model` from the index metadata's resolved `ModelType::short_name`; text `Model:` line + `model` JSON key in the standalone index document and the report's index section; `DOCUMENT_SCHEMA_VERSION` 5 → 6; `stats_document_pins_key_sets` contract test; docs regen (.plans/index-show-model.md)
 - ~+: `search --filter-glob`: repeatable glob allowlist (`globset`) applied after `--filter-path` and before the `max_results` take; bad pattern errors before any model work; unit tests (tests/internal/dgrep_tests.rs) + CLI guard test; docs regen (.plans/search-filter-glob.md)~~
 - ~+: identify tree-sitter language support in both dgrep and grahm: `docs-gen/ref/languages.md` corrected, machine-derived `languages` fact from `LanguageId` (+ dgrep line-based extras) injected into README.md and SKILL.md via markers (.plans/languages-docs.md)
 - ~~`search --graph-only`: exact symbol-name lookup + blast traversal, no embedding/vector search; reuses JoinedIndex/get_by_name/blast_radius_with_kinds; traversal core extracted as TraceQuery::trace_seeds, no second copy; guards reject missing --blast/--narrow/blank query; contract + integration tests on fixture_d_mixed; docs regenerated (.plans/search-graph-only.md)~~

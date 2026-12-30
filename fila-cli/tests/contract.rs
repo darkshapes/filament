@@ -125,6 +125,7 @@ fn index_products() -> IndexProducts {
 fn stats_products() -> StatsProducts {
     StatsProducts {
         database_path: PathBuf::from("/repo/.fila.db"),
+        model: "minilm-l6-q".into(),
         chunks: 4,
         files: 3,
         indexed: true,
@@ -282,6 +283,25 @@ fn search_document_results_sorted_by_score_desc() {
 // ---------------------------------------------------------------------------
 
 #[test]
+fn stats_document_pins_key_sets() {
+    let _iso = hermetic::isolate();
+    let doc = render::stats_json_value(&stats_products()).unwrap();
+    assert_doc_keys(&doc, &["index"]);
+    assert_keys(
+        &doc["index"],
+        &[
+            "database_path",
+            "model",
+            "chunks",
+            "files",
+            "indexed",
+            "dimensions",
+            "bytes",
+        ],
+    );
+}
+
+#[test]
 fn index_document_pins_key_sets() {
     let _iso = hermetic::isolate();
     let doc = render::index_json_value(&index_products()).unwrap();
@@ -377,6 +397,7 @@ fn report_document_pins_key_sets_with_index() {
         idx,
         &[
             "database_path",
+            "model",
             "chunks",
             "files",
             "indexed",

@@ -301,9 +301,14 @@ pub fn index_text(products: &IndexProducts) -> Result<()> {
 
 /// Build the standalone `fila index show` JSON document (same keys the report's
 /// `index` section carries), schema-versioned like every other document.
-pub fn stats_json(products: &StatsProducts) -> Result<()> {
+pub fn stats_json_value(products: &StatsProducts) -> Result<Value> {
     let value = versioned([("index", serde_json::to_value(products)?)]);
-    write_json(&value)
+    Ok(value)
+}
+
+/// Render the standalone `fila index show` document on stdout.
+pub fn stats_json(products: &StatsProducts) -> Result<()> {
+    write_json(&stats_json_value(products)?)
 }
 
 /// Render the dgrep index statistics section of the unified report.
@@ -322,6 +327,7 @@ pub fn index_stats_text(products: &StatsProducts) -> Result<()> {
         "Indexed:    {}\n",
         if products.indexed { "yes" } else { "no" }
     ));
+    out.push_str(&format!("Model:      {}\n", products.model));
     out.push_str(&format!("Dimensions: {}\n", products.dimensions));
     out.push_str(&format!(
         "Size:       {:.2} MB\n",
