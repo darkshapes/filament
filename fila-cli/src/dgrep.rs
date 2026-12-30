@@ -756,6 +756,7 @@ pub fn apply_glob_filter(
 #[derive(Debug, Serialize)]
 pub struct StatsProducts {
     pub database_path: PathBuf,
+    pub model: String,
     pub chunks: usize,
     pub files: usize,
     pub indexed: bool,
@@ -774,7 +775,7 @@ pub async fn stats(path: Option<PathBuf>, paths: &Paths) -> Result<StatsProducts
         .ok_or_else(|| no_database(&search_root))?
         .clone();
 
-    let (_, dimensions) = resolve_index_model(&db_path, None)?;
+    let (model, dimensions) = resolve_index_model(&db_path, None)?;
     let store = VectorStore::new(&db_path, dimensions).map_err(|err| {
         anyhow!(
             "index at '{}' exists but could not be opened: {err:#}",
@@ -786,6 +787,7 @@ pub async fn stats(path: Option<PathBuf>, paths: &Paths) -> Result<StatsProducts
 
     Ok(StatsProducts {
         database_path: db_path,
+        model: model.short_name().to_string(),
         chunks: s.total_chunks,
         files: s.total_files,
         indexed: s.indexed,
