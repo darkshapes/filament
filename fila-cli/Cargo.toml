@@ -28,6 +28,7 @@ anyhow = { workspace = true }
 clap = { workspace = true }
 chrono = { workspace = true }
 dirs = { workspace = true }
+globset = { workspace = true }
 serde = { workspace = true }
 # preserve_order keeps `schema_version` as the first key of every JSON document.
 serde_json = { workspace = true, features = ["preserve_order"] }

@@ -11,6 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use anyhow::{anyhow, Context, Result};
+use globset::{Glob, GlobSetBuilder};
 use serde::Serialize;
 
 use dgrep::chunker::SemanticChunker;
@@ -26,6 +27,10 @@ use crate::candidates::CandidateSet;
 use crate::unify;
 
 pub use dgrep::vectordb::SearchResult;
+
+#[cfg(test)]
+#[path = "../tests/internal/dgrep_tests.rs"]
+mod tests;
 
 // ---------------------------------------------------------------------------
 // Index
@@ -383,6 +388,8 @@ pub struct SearchRequest {
     pub sync: bool,
     pub path: Option<PathBuf>,
     pub filter_path: Option<String>,
+    /// Glob patterns; a result is kept only when its path matches at least one (OR).
+    pub filter_glob: Vec<String>,
     pub model: Option<ModelType>,
     pub vector_only: bool,
     /// Exact-symbol-name lookup plus graph traversal instead of retrieval
@@ -408,6 +415,7 @@ impl SearchRequest {
             sync: false,
             path: None,
             filter_path: None,
+            filter_glob: Vec::new(),
             model: None,
             vector_only: false,
             graph_only: false,
@@ -456,6 +464,7 @@ pub async fn search(
     paths: &Paths,
     with_timings: bool,
 ) -> Result<SearchProducts> {
+    let glob_set = build_glob_set(&req.filter_glob)?;
     let search_root = req.path.clone().unwrap_or_else(|| PathBuf::from("."));
     let db_paths = get_search_db_paths(paths, Some(search_root.clone()))
         .with_context(|| format!("could not resolve path '{}'", search_root.display()))?;
@@ -597,6 +606,7 @@ pub async fn search(
     };
 
     let results = apply_path_filter(results, req.filter_path.as_deref());
+    let results = apply_glob_filter(results, &glob_set);
     let results: Vec<SearchResult> = results.into_iter().take(req.max_results).collect();
 
     let timings = with_timings.then(|| SearchTimings {
@@ -707,6 +717,34 @@ fn apply_path_filter(results: Vec<SearchResult>, filter: Option<&str>) -> Vec<Se
     results
         .into_iter()
         .filter(|r| r.path.trim_start_matches("./").starts_with(filter))
+        .collect()
+}
+
+/// Compile `--filter-glob` patterns; an empty set matches everything.
+pub fn build_glob_set(patterns: &[String]) -> Result<Option<globset::GlobSet>> {
+    if patterns.is_empty() {
+        return Ok(None);
+    }
+    let mut builder = GlobSetBuilder::new();
+    for pattern in patterns {
+        builder.add(
+            Glob::new(pattern).map_err(|e| anyhow!("invalid --filter-glob '{pattern}': {e}"))?,
+        );
+    }
+    builder
+        .build()
+        .map(Some)
+        .map_err(|e| anyhow!("invalid --filter-glob: {e}"))
+}
+
+pub fn apply_glob_filter(
+    results: Vec<SearchResult>,
+    glob_set: &Option<globset::GlobSet>,
+) -> Vec<SearchResult> {
+    let Some(set) = glob_set else { return results };
+    results
+        .into_iter()
+        .filter(|r| set.is_match(r.path.trim_start_matches("./")))
         .collect()
 }
 

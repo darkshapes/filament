@@ -59,9 +59,24 @@ fn set_offline_flag() {
     unsafe { std::env::set_var("HF_HUB_OFFLINE", "1") };
 }
 
+/// Print a subcommand's help and exit 2 (clap's usage-error convention).
+fn print_help_and_exit(sub: &str) -> ExitCode {
+    let mut cmd = <Cli as clap::CommandFactory>::command();
+    let Some(sc) = cmd.find_subcommand_mut(sub) else {
+        eprintln!("error: unknown subcommand '{sub}'");
+        return ExitCode::FAILURE;
+    };
+    let _ = sc.print_help();
+    ExitCode::from(2)
+}
+
 #[tokio::main]
 async fn main() -> ExitCode {
-    let cli = Cli::parse();
+    let raw: Vec<String> = std::env::args().collect();
+    if raw.len() == 2 && raw[1] == "search" {
+        return print_help_and_exit("search");
+    }
+    let cli = Cli::parse_from(raw);
 
     match run(cli).await {
         Ok(()) => ExitCode::SUCCESS,
@@ -134,6 +149,8 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
     // `--depth` should fail before any model load or query embedding.
     let via = parse_via(args.via.as_deref())?;
     let depth = blast_depth(args.depth)?;
+    // Compile globs before any model work: a bad pattern must not cost an embedding.
+    fila_cli::dgrep::build_glob_set(&args.filter_glob)?;
     let cfg = FilaConfig::load_for_indexing(&repo, args.config.as_deref())?;
     let effective = resolution::resolve_search(&cfg);
     set_offline_flag();
@@ -148,6 +165,7 @@ async fn run_search(args: &SearchArgs, paths: &Paths) -> Result<()> {
         sync: args.update,
         path: args.path.clone(),
         filter_path: args.filter_path.clone(),
+        filter_glob: args.filter_glob.clone(),
         candidates,
         ..SearchRequest::new("")
     };
