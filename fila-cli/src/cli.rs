@@ -110,6 +110,11 @@ pub struct SearchArgs {
     #[arg(long)]
     pub filter_path: Option<String>,
 
+    /// Keep only results whose file path matches this glob (repeatable, OR'd;
+    /// e.g. "src/**/*.rs")
+    #[arg(long = "filter-glob", value_name = "PATTERN")]
+    pub filter_glob: Vec<String>,
+
     /// Narrow results to files named by a candidate document: `ARCHITECTURE.json`
     /// from `fila report -o DIR -f json`, a bare `{"paths": [...]}`, or `-` for stdin
     #[arg(short = 'n', long, value_name = "FILE|-")]

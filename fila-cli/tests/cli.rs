@@ -43,6 +43,17 @@ fn repo_with_planted_db() -> tempfile::TempDir {
 }
 
 #[test]
+fn bare_search_prints_help_and_exit_2() {
+    let out = fila(&["search"]);
+    assert_eq!(out.status.code(), Some(2), "`fila search` bare must exit 2");
+    let text = format!("{}{}", stdout_of(&out), stderr_of(&out));
+    assert!(
+        text.contains("Usage:") && text.contains("[OPTIONS] <QUERY>"),
+        "`fila search` bare must print help: {text}"
+    );
+}
+
+#[test]
 fn bare_command_groups_print_help_and_exit_2() {
     for group in ["index", "model", "config"] {
         let out = fila(&[group]);
@@ -212,6 +223,18 @@ fn search_via_empty_entry_errors() {
         err.contains("empty entry"),
         "error must explain the empty entry: {err}"
     );
+}
+
+#[test]
+fn search_filter_glob_invalid_pattern_errors() {
+    let out = fila(&["search", "--filter-glob", "src/[a", "q"]);
+    assert_ne!(out.status.code(), Some(0));
+    let err = stderr_of(&out);
+    assert!(
+        err.contains("--filter-glob"),
+        "error must name the flag: {err}"
+    );
+    assert!(err.contains("src/[a"), "error must echo the pattern: {err}");
 }
 
 // NOTE: an empty `.fila.db` directory is a *valid* LMDB environment (heed

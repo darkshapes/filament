@@ -1066,6 +1066,7 @@ dependencies = [
  "dirs 5.0.1",
  "fastembed",
  "fila-hash",
+ "globset",
  "grahm",
  "hf-hub",
  "portable-pty",

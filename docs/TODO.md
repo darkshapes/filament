@@ -29,7 +29,9 @@ description: Kanban issue and todo list
 > [!WARNING]
 > For each plan, if code assistant is used and sandboxed, many tests will fail due to EPERM access restrictions of sysv semaphores needed by LMDB. These tests should be skipped rather than automated, and author should be instructed to run the tests manually independent of the sandbox.
 
-- +: `search --filter-glob` results only contain files matching pattern
+- +: `index show` prints database model used
+- +:`index show -p` `report show -p` uses search's `--path` argument, to be targeted at a specific index to show information about
+- +: search -p should use the target folder's database and model, and attempt to create one in the root folder there if none exists
 - +: line of code count in report, mermaid diagram of dependencies
 - +: search default lazy update, -u suppresses rather than triggers
 - +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
@@ -60,6 +62,7 @@ description: Kanban issue and todo list
 
 ## Completed
 
+- ~+: `search --filter-glob`: repeatable glob allowlist (`globset`) applied after `--filter-path` and before the `max_results` take; bad pattern errors before any model work; unit tests (tests/internal/dgrep_tests.rs) + CLI guard test; docs regen (.plans/search-filter-glob.md)~~
 - ~+: identify tree-sitter language support in both dgrep and grahm: `docs-gen/ref/languages.md` corrected, machine-derived `languages` fact from `LanguageId` (+ dgrep line-based extras) injected into README.md and SKILL.md via markers (.plans/languages-docs.md)
 - ~~`search --graph-only`: exact symbol-name lookup + blast traversal, no embedding/vector search; reuses JoinedIndex/get_by_name/blast_radius_with_kinds; traversal core extracted as TraceQuery::trace_seeds, no second copy; guards reject missing --blast/--narrow/blank query; contract + integration tests on fixture_d_mixed; docs regenerated (.plans/search-graph-only.md)~~
 - ~~`fila report` carries the effective configuration: a trailing `config` section in the report JSON and a `Configuration` block in the text report, mirroring the existing `Index Statistics` section; one builder (`config_body_json`) feeds both `config show` and the report, `config_file` is null with `default` sources when no `fila.toml` exists; `DOCUMENT_SCHEMA_VERSION` 4 → 5; contract tests pin the section key set and its lockstep with `config show` (.plans/report-config-section.md)~~
