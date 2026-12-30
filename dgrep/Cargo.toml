@@ -51,7 +51,7 @@ dirs = { workspace = true }
 async-trait = "0.1"
 # Vector database
 arroy = "0.5"
-heed = "0.20"
+heed = { version = "0.20", features = ["posix-sem"] }
 bincode = "1.3"
 rand = "0.8"
 sysinfo = "0.40.4"
@@ -69,7 +69,6 @@ required-features = ["watch"]
 default = []
 watch = ["dep:notify", "dep:notify-debouncer-full"]
 
-coreml = ["ort/coreml"]     # Enable CoreML acceleration (Apple devices)
-cuda = ["ort/cuda"]         # Enable CUDA GPU acceleration (requires cuDNN)
-rocm = ["ort/rocm"]         # Enable ROCm GPU acceleration (AMD devices)
-
+coreml = ["ort/coreml"] # Enable CoreML acceleration (Apple devices)
+cuda = ["ort/cuda"]     # Enable CUDA GPU acceleration (requires cuDNN)
+rocm = ["ort/rocm"]     # Enable ROCm GPU acceleration (AMD devices)

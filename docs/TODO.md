@@ -29,6 +29,7 @@ description: Kanban issue and todo list
 > [!WARNING]
 > For each plan, if code assistant is used and sandboxed, many tests will fail due to EPERM access restrictions of sysv semaphores needed by LMDB. These tests should be skipped rather than automated, and author should be instructed to run the tests manually independent of the sandbox.
 
+- +: set `heed` with NO_LOCK env variable.
 - +:`index show -p` `report show -p` uses search's `--path` argument, to be targeted at a specific index to show information about
 - +: search -p should use the target folder's database and model, and attempt to create one in the root folder there if none exists
 - +: line of code count in report, mermaid diagram of dependencies

@@ -58,12 +58,13 @@ File structure:
 
 ```text
 filament/
-├── dgrep/        # Vector search and embedding database library. Distilled from `yxanul/demongrep`
+├── dgrep/        # Distilled vector search and embedding database library.
 ├── docs/         # Specific configuration details and settings descriptions
+├── docs-gen/     # Documentation splicing and generation from code
 ├── fila-cli/     # `fila` command line interface
 ├── fila-hash/    # Domain-separated BLAKE3 hash fingerprinting
 ├── fila-syntax/  # Tree-sitter, grammars, AST parsing, tree helpers
-├── grahm/        # Graphing and repo analysis library. Distilled from `DDharm007/brahm`
+├── grahm/        # Distilled graphing and repo analysis library
 ├── README.md     # <--  you are here
 
 ```
@@ -111,7 +112,7 @@ Line-based search indexes without a grammar
 | SQL | `.sql` |
 | HTML | `.html`, `.htm` |
 | CSS | `.css`, `.scss`, `.sass`, `.less` |
-<!-- END GENERATED: languages | Auto-generated snippet. Do not edit between markers. -->
+<!-- END GENERATED: languages | Auto-generated snippet. Do not edit between markers. --> |
 
 ## Development
 
