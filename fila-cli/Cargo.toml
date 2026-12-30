@@ -46,3 +46,8 @@ portable-pty = { workspace = true }
 [features]
 # dgrep index/search tests need ONNX runtime and model weights. run only on demand.
 ml = []
+
+# Accelerator passthrough to carryover  `--features <acc>` build fingerprint
+coreml = ["dgrep/coreml"]
+cuda = ["dgrep/cuda"]
+rocm = ["dgrep/rocm"]

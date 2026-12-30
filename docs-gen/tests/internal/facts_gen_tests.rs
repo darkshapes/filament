@@ -6,6 +6,7 @@
 //! the module's items through plain `use crate::facts_gen::...` paths.
 
 use crate::facts_gen::env_vars::{render_table, scan_text, EnvVar};
+use crate::facts_gen::languages;
 
 #[test]
 fn finds_var_and_var_os_reads_only() {
@@ -62,4 +63,38 @@ fn table_escapes_pipes() {
         purpose: "does | things".into(),
     }];
     assert!(render_table(&vars).contains("| `A` | c | does \\| things |"));
+}
+
+#[test]
+fn languages_table_covers_every_grammar() {
+    let body = languages::render();
+    for lang in fila_syntax::LanguageId::all() {
+        assert!(
+            body.contains(&format!("| {} |", lang.display_name())),
+            "missing row for {}",
+            lang.display_name()
+        );
+        for ext in lang.extensions() {
+            assert!(body.contains(&format!("`.{ext}`")), "missing .{ext}");
+        }
+    }
+}
+
+#[test]
+fn line_based_list_matches_dgrep_mapping() {
+    // Every grammar-less line-based language dgrep indexes must appear, and
+    // nothing else: the fact mirrors `Language::from_extension` + `is_indexable`.
+    let rows = languages::line_based();
+    let names: Vec<&str> = rows.iter().map(|(n, _)| *n).collect();
+    assert_eq!(
+        names,
+        ["Swift", "Kotlin", "Markdown", "JSON", "YAML", "TOML", "SQL", "HTML", "CSS"]
+    );
+    let body = languages::render();
+    for (name, exts) in &rows {
+        assert!(body.contains(&format!("| {name} |")), "missing {name}");
+        for ext in *exts {
+            assert!(body.contains(&format!("`.{ext}`")), "missing .{ext}");
+        }
+    }
 }

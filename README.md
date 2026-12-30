@@ -77,6 +77,42 @@ External dependencies:
 - `arroy` approximate nearest neighbor search
 - `LMDB` for ACID transactions and persistence
 
+Supported languages:
+
+<!-- BEGIN GENERATED: languages | Auto-generated snippet. Do not edit between markers. -->
+AST aware
+
+| Language | Extensions | dgrep | grahm |
+| -------- | ---------- | ----- | ----- |
+| Rust | `.rs` | yes | yes |
+| JavaScript | `.js`, `.mjs`, `.cjs`, `.jsx` | yes | yes |
+| TypeScript | `.ts`, `.mts`, `.cts` | yes | yes |
+| TypeScript (TSX) | `.tsx` | yes | yes |
+| Python | `.py`, `.pyi` | yes | yes |
+| Go | `.go` | yes | yes |
+| Java | `.java` | yes | yes |
+| C | `.c`, `.h` | yes | yes |
+| C++ | `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx` | yes | yes |
+| C# | `.cs` | yes | no |
+| Ruby | `.rb`, `.rake` | yes | no |
+| PHP | `.php` | yes | no |
+| Shell | `.sh`, `.bash`, `.zsh` | yes | no |
+
+Line-based search indexes without a grammar
+
+| Language | Extensions |
+| -------- | ---------- |
+| Swift | `.swift` |
+| Kotlin | `.kt`, `.kts` |
+| Markdown | `.md`, `.markdown`, `.txt` |
+| JSON | `.json` |
+| YAML | `.yaml`, `.yml` |
+| TOML | `.toml` |
+| SQL | `.sql` |
+| HTML | `.html`, `.htm` |
+| CSS | `.css`, `.scss`, `.sass`, `.less` |
+<!-- END GENERATED: languages | Auto-generated snippet. Do not edit between markers. -->
+
 ## Development
 
 [CONTRIBUTING.md](CONTRIBUTING.md)<br>
