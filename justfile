@@ -2,14 +2,8 @@
 _default:
     @just --list
 
-# Accelerators accepted by `build` and `regen`; mutually exclusive dgrep cargo
-# features. `cpu` means no extra feature.
-_acc := "cpu cuda rocm coreml"
-
-# Map accelerator name to cargo feature flag ('' for cpu).
-[private]
-_feat_flag feat:
-    @bash -c '[ "{{feat}}" = cpu ] || echo "--features {{feat}}"'
+# Accelerators accepted by `build` and `regen`; mutually exclusive cargo features.
+_acc := "cpu cuda rocm coreml webgpu"
 
 # Reject any accelerator outside `_acc`.
 [private]
@@ -22,15 +16,14 @@ build feat='cpu':
     #!/usr/bin/env bash
     set -euo pipefail
     just accel_check "{{feat}}"
-    cargo run --release -p docs-gen --bin gen-docs -- --root {{justfile_directory()}}
     feature=
     [ "{{feat}}" = cpu ] || feature="--features {{feat}}"
-    cargo build --workspace --release $feature
+    cargo build --release $feature
 
 # Extract machine-derived facts from source into docs-gen/gen/generated.toml.
 [group('build')]
 facts:
-    cargo run --release --all-targets  -p docs-gen --bin gen-docs -- --facts --root {{justfile_directory()}}
+    cargo run --release -p docs-gen --bin gen-docs -- --facts --root {{justfile_directory()}}
 
 # Compose documentation files from facts and docs-gen/ref snippets.
 [group('build')]
@@ -42,20 +35,12 @@ docs:
 install:
     install -Dm755 target/release/fila $HOME/.local/bin/fila
 
-# Fresh CI pass, build `fila` with/without acceleration, install to ~/.local/bin.
+# Run CI, build `fila` with/without acceleration, install to `~/.local/bin.`
 [group('build')]
 regen feat='cpu':
     @just accel_check "{{feat}}" || exit 2
-    just ci "{{feat}}"
-    just build "{{feat}}"
+    just ci
     just install
-
-# Build everything once with clippy as rustc wrapper so later cargo commands
-# (test, clippy, run) reuse the artifacts instead of recompiling. Carries the
-# same accelerator feature as every later step.
-[group('build')]
-build-clippy feat='cpu':
-    RUSTC_WRAPPER=clippy-driver cargo build --workspace --release --all-targets $(just _feat_flag "{{feat}}")
 
 # Format the workspace.
 [group('check')]
@@ -64,54 +49,44 @@ fmt:
 
 # Lint the workspace.
 [group('check')]
-clippy:
-    cargo clippy --workspace --release --all-targets -- -D warnings
+lint:
+    cargo clippy --release --all-targets -- -D warnings
 
 # Clear old build artifacts.
 [group('check')]
 clean:
     -rm -rf target
 
-# Run all workspace tests with backtracing. Wrapper keeps artifacts shared
-# with `build-clippy`/`clippy` so tests don't recompile.
+# Run all workspace tests with backtracing.
 [group('test')]
-test-auto feat='cpu':
-    RUST_BACKTRACE=full RUSTC_WRAPPER=clippy-driver cargo test --workspace --release $(just _feat_flag "{{feat}}")
+test:
+    RUST_BACKTRACE=full cargo test --release
 
-# Regenerate facts and docs, then run all workspace tests with backtracing.
+# Interactive CI check: regenerate facts and docs, then verify everything (except model d/l).
 [group('test')]
-test feat='cpu':
-    RUST_BACKTRACE=full RUSTC_WRAPPER=clippy-driver cargo test --workspace --release $(just _feat_flag "{{feat}}")
-
-# Interactive CI check: clean, regenerate facts/docs, build once with clippy
-# wrapper, then lint, test and verify. `feat` flows into every cargo step.
-[group('test')]
-ci feat='cpu':
-    @just accel_check "{{feat}}" || exit 2
-    just clean
+ci: lint
+    RUSTC_WRAPPER=clippy-driver cargo run --release -p docs-gen --bin gen-docs -- --facts --root {{justfile_directory()}}
+    RUSTC_WRAPPER=clippy-driver cargo run --release -p docs-gen --bin gen-docs -- --root {{justfile_directory()}}
+    RUSTC_WRAPPER=clippy-driver cargo build --release
+    RUSTC_WRAPPER=clippy-driver RUST_BACKTRACE=full cargo test --release
     just fmt
-    just facts
-    just docs
-    just build-clippy "{{feat}}"
-    RUSTC_WRAPPER=clippy-driver cargo clippy --workspace --release --all-targets $(just _feat_flag "{{feat}}") -- -D warnings
-    just test "{{feat}}"
-    just verify-cli "{{feat}}"
-    just verify-docs
+    just verify-cli
+    RUSTC_WRAPPER=clippy-driver cargo run --release -p docs-gen --bin gen-docs -- --check --root {{justfile_directory()}}
 
-# Full CI check with interactive tests
+# Full CI check with interactive tests and model d/l.
 [group('test')]
-ci-full feat='cpu':
-    @just ci "{{feat}}"
-    @just verify-model "{{feat}}"
+ci-full: ci verify-model
 
-# Automated CI, skip interactive, model d/l, doc-gen: fmt, clippy, test, verify-docs
+# Automated CI, light testing. Skips interactive checks, model d/l, doc-gen run of `just regen`, `just ci`, or `just ci-full`
 [group('test')]
-ci-auto: fmt clippy test-auto verify-docs
+ci-auto: fmt lint
+    RUSTC_WRAPPER=clippy-driver RUST_BACKTRACE=full cargo test --release
+    RUSTC_WRAPPER=clippy-driver cargo run --release -p docs-gen --bin gen-docs -- --check --root {{justfile_directory()}}
+
 
 # Verify LMDB index build/erase/recreate and confirmation.
 [group('test')]
-verify-cli feat='cpu':
-    cargo build --release -p fila-cli $(just _feat_flag "{{feat}}")
+verify-cli:
     ROOT="$PWD" && \
     T=$(mktemp -d) && \
     mkdir -p "$T/repo/src" && \
@@ -136,8 +111,7 @@ verify-docs:
 
 # Verify model build/erase/recreate and confirmation.
 [group('test')]
-verify-model feat='cpu':
-    cargo build --release -p fila-cli $(just _feat_flag "{{feat}}")
+verify-model:
     BIN="$PWD/target/release/fila" && \
     echo "== model init downloads default model ==" && \
     "$BIN" model init && \
