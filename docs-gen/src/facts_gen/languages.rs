@@ -20,7 +20,7 @@ pub fn render() -> String {
 /// Markdown table of grammars: display name, extensions, dgrep/grahm support.
 pub fn render_grammar_table(langs: &[LanguageId]) -> String {
     let mut out = String::from(
-        "| Language | Extensions | dgrep | grahm |\n| -------- | ---------- | ----- | ----- |\n",
+        "| Language | Extensions | vector | graph |\n| -------- | ---------- | ----- | ----- |\n",
     );
     for lang in langs {
         let exts = dotted(lang.extensions());

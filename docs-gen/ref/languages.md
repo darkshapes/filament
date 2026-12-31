@@ -2,21 +2,21 @@
 
 AST aware
 
-| Language         | Extensions                            | dgrep | grahm |
-| ---------------- | ------------------------------------- | ----- | ----- |
-| Rust             | `.rs`                                 | yes   | yes   |
-| Python           | `.py`, `.pyi`                         | yes   | yes   |
-| JavaScript       | `.js`, `.mjs`, `.cjs`, `.jsx`         | yes   | yes   |
-| TypeScript       | `.ts`, `.mts`, `.cts`                 | yes   | yes   |
-| TypeScript (TSX) | `.tsx`                                | yes   | yes   |
-| Go               | `.go`                                 | yes   | yes   |
-| Java             | `.java`                               | yes   | yes   |
-| C                | `.c`, `.h`                            | yes   | yes   |
-| C++              | `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx` | yes | yes |
-| C#               | `.cs`                                 | yes   | no    |
-| Ruby             | `.rb`, `.rake`                        | yes   | no    |
-| PHP              | `.php`                                | yes   | no    |
-| Shell            | `.sh`, `.bash`, `.zsh`                | yes   | no    |
+| Language         | Extensions                                   | vector | graph |
+| ---------------- | -------------------------------------------- | ------ | ----- |
+| Rust             | `.rs`                                        | yes    | yes   |
+| Python           | `.py`, `.pyi`                                | yes    | yes   |
+| JavaScript       | `.js`, `.mjs`, `.cjs`, `.jsx`                | yes    | yes   |
+| TypeScript       | `.ts`, `.mts`, `.cts`                        | yes    | yes   |
+| TypeScript (TSX) | `.tsx`                                       | yes    | yes   |
+| Go               | `.go`                                        | yes    | yes   |
+| Java             | `.java`                                      | yes    | yes   |
+| C                | `.c`, `.h`                                   | yes    | yes   |
+| C++              | `.cpp`, `.cc`, `.cxx`, `.hpp`, `.hh`, `.hxx` | yes    | yes   |
+| C#               | `.cs`                                        | yes    | no    |
+| Ruby             | `.rb`, `.rake`                               | yes    | no    |
+| PHP              | `.php`                                       | yes    | no    |
+| Shell            | `.sh`, `.bash`, `.zsh`                       | yes    | no    |
 
 Line-based
 

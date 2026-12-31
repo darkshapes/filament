@@ -38,33 +38,44 @@ As such, core philosophy is externalized. Explicitly:
 Chart of differences between code analysis tools. Best attempts at impartiality.
 
 > [!NOTE]
+> Key:
 >
 > - WAN: network use other than model download
 > - D/L: model download during runtime
 > - RLOC: Rust lines of code (in thousands)
 > - \*LOC All lines of code (in thousands)
 
-#### Similar Purpose And Category
+#### Similar Purpose and Category
 
-| Name           | Language   | Pattern | Semantic | Graph | MCP | Plugins | WAN | D/L | RLOC | \*LOC | Notes                                   | GitHub URL              |
-| -------------- | ---------- | ------- | -------- | ----- | --- | ------- | --- | --- | ---- | ----- | --------------------------------------- | ----------------------- |
-| filament       | rust       | ✓       | ✓        | ✓     |     |         |     |     | 40   |       | this package, `fila`, code only scan    | darkshapes/filament     |
-| ripwire        | c++        | ✓       |          | ✓     | ✓   |         | ✓   |     |      | 50    | spiritual siblings                      | redhat-et/ripwire       |
-| demongrep      | rust       | ✓       | ✓        |       | ✓   | ✓       |     | ✓   | 12   |       | smaller scope, no graph                 | yxanul/demongrep        |
-| ast-grep       | rust       | ✓       |          |       | ✓   | ✓       |     |     | 49   | 104   | for rewriting operations                | ast-grep/ast-grep       |
-| osgrep         | typescript | ✓       | ✓        |       | ✓   | ✓       |     | ✓   |      | 12    | indie `mgrep`, not hybrid BM25/RRF      | Ryandonofrio3/osgrep    |
-| zvec-grep (zg) | rust       | ✓       | ✓        | ✓     | ✓   | ✓       | ✓   | ✓   | 226  | 313   | suite-esque, all files, no blast radius | zvec-ai/zvec-grep       |
-| mgrep          | typescript | ✓       | ✓        |       | ✓   | ✓       | ✓   | ✓   |      | 4     | cloud, web search, web acct             | mixedbread-ai/mgrep     |
-| lemoncrow      | python/ts  | ✓       | ✓        | ✓     | ✓   | ✓       | ✓   | ✓   |      | 678   | hosted, agent suite, benches            | lemoncrow-lab/lemoncrow |
-| codesearch     | rust       | ✓       | ✓        |       | ✓   | ✓       |     | ✓   | 201  | 250   | big models, multi-repo fan              | flupkede/codesearch     |
+| Name      | Lang | Pattern | Semantic | Graph | MCP | Plugin | WAN | D/L | RLOC | \*LOC | Notes                               | GitHub URL           |
+| --------- | ---- | ------- | -------- | ----- | --- | ------ | --- | --- | ---- | ----- | ----------------------------------- | -------------------- |
+| filament  | rust | ✓       | ✓        | ✓     |     |        |     |     | 40   |       | CLI + code only local scan          | darkshapes/filament  |
+| ripwire   | c++  | ✓       |          | ✓     | ✓   |        | ✓   |     |      | 50    | spiritual siblings                  | redhat-et/ripwire    |
+| codeseek  | rust | ✓       | ✓        | ✓     | ✓   | ✓      | ✓   | ✓   | 45   |       | claude code only                    | CodeBendKit/codeseek |
+| anvil     | ts   | ✓       | ✓        | ✓     | ✓   | ✓      | ✓   | ✓   |      | 41    | unmaintained, hardcoded LLM prompts | Mirrowel/Anvil/      |
+| ck        | rust | ✓       | ✓        |       | ✓   |        | ✓   | ✓   | 25   |       | vs code extension TUI/IDE           | BeaconBay/ck         |
+| demongrep | rust | ✓       | ✓        |       | ✓   | ✓      |     | ✓   | 12   |       | smaller scope, no graph             | yxanul/demongrep     |
+| osgrep    | ts   | ✓       | ✓        |       | ✓   | ✓      |     | ✓   |      | 12    | indie `mgrep`, not hybrid BM25/RRF  | Ryandonofrio3/osgrep |
+| mgrep     | ts   | ✓       | ✓        |       | ✓   | ✓      | ✓   | ✓   |      | 4     | cloud, web search, web acct req     | mixedbread-ai/mgrep  |
 
-#### Similar Purpose, Categorically Different
+#### Similar Purpose and Category but Different Scale
 
-| Name       | Language   | Pattern | Semantic | Graph | MCP | Plugins | WAN | D/L | RLOC | \*LOC | Notes                        | GitHub URL               |
-| ---------- | ---------- | ------- | -------- | ----- | --- | ------- | --- | --- | ---- | ----- | ---------------------------- | ------------------------ |
-| codesearch | c#         | ✓       |          |       |     |         |     |     |      | 4     | regex only                   | torunf/CodeSearch        |
-| anvil      | typescript | ✓       | ✓        | ✓     | ✓   | ✓       | ✓   | ✓   |      | 41    | inspo, hardcoded prompts     | Mirrowel/Anvil/          |
-| anvil      | typescript | ✓       | ✓        | ✓     | ✓   | ✓       | ✓   | ✓   |      | 285   | dashboard, llm suite         | esanmohammad/Anvil/      |
-| codegraph  | typescript | ✓       | ✓        | ✓     | ✓   | ✓       | ✓   |     | 148  | 400   | agent editor integration     | colbymchenry/codegraph   |
-| gitnexus   | typescript | ✓       |          | ✓     | ✓   | ✓       | ✓   |     |      | 663   | local web-ui?, agent suite   | abhigyanpatwari/GitNexus |
-| atomic     | rust       | ✓       | ✓        | ✓     | ✓   | ✓       | ✓   | ✓   | 783  | 783   | SCM ver ctrl, semantic graph | atomicdotdev/atomic      |
+| Name           | Lang   | Pat | Sem | Graph | MCP | Plug | WAN | D/L | RLOC | \*LOC | Notes                              | GitHub URL              |
+| -------------- | ------ | --- | --- | ----- | --- | ---- | --- | --- | ---- | ----- | ---------------------------------- | ----------------------- |
+| ast-grep       | rust   | ✓   |     |       | ✓   | ✓    |     |     | 49   | 104   | for rewriting operations           | ast-grep/ast-grep       |
+| graphify       | python | ✓   |     | ✓     | ✓   | ✓    | ✓   | ✓   |      | 352   | multimedia, hosted tiers           | Graphify-Labs/graphify  |
+| codesearch     | rust   | ✓   | ✓   |       | ✓   | ✓    |     | ✓   | 201  | 250   | multi-repo fan, bigger models      | flupkede/codesearch     |
+| zvec-grep (zg) | rust   | ✓   | ✓   | ✓     | ✓   | ✓    | ✓   | ✓   | 226  | 313   | suite, multimedia, no blast radius | zvec-ai/zvec-grep       |
+| lemoncrow      | py/ts  | ✓   | ✓   | ✓     | ✓   | ✓    | ✓   | ✓   |      | 678   | suite, benches, hosted tiers       | lemoncrow-lab/lemoncrow |
+
+#### Similar Purpose but Categorically Different
+
+| Name                | Lang  | Pat | Sem | Graph | MCP | Plug | WAN | D/L | RLOC | \*LOC    | Notes                        | GitHub URL                   |
+| ------------------- | ----- | --- | --- | ----- | --- | ---- | --- | --- | ---- | -------- | ---------------------------- | ---------------------------- |
+| codesearch          | c#    | ✓   |     |       |     |      |     |     |      | 4        | regex only                   | torunf/CodeSearch            |
+| anvil               | ts    | ✓   | ✓   | ✓     | ✓   | ✓    | ✓   | ✓   |      | 285      | dashboard, llm suite         | esanmohammad/Anvil/          |
+| codegraph           | ts    | ✓   | ✓   | ✓     | ✓   | ✓    | ✓   |     | 148  | 400      | agent editor integration     | colbymchenry/codegraph       |
+| gitnexus            | ts    | ✓   |     | ✓     | ✓   | ✓    | ✓   |     |      | 663      | local web-ui?, agent suite   | abhigyanpatwari/GitNexus     |
+| atomic              | rust  | ✓   | ✓   | ✓     | ✓   | ✓    | ✓   | ✓   | 783  |          | SCM ver ctrl, semantic graph | atomicdotdev/atomic          |
+| repowise            | py/ts | ✓   | ✓   | ✓     | ✓   | ✓    | ✓   | ✓   |      | 2267     | Agent-intelligence platform  | repowise-dev/repowise        |
+| codebase-memory-mcp | c/ts  | ✓   |     | ✓     | ✓   | ✓    | ✓   | ✓   |      | 754/5000 | LSP typing, infa trace       | DeusData/codebase-memory-mcp |

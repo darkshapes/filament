@@ -175,7 +175,7 @@ body = '''
 body = '''
 AST aware
 
-| Language | Extensions | dgrep | grahm |
+| Language | Extensions | vector | graph |
 | -------- | ---------- | ----- | ----- |
 | Rust | `.rs` | yes | yes |
 | JavaScript | `.js`, `.mjs`, `.cjs`, `.jsx` | yes | yes |
