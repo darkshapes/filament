@@ -83,7 +83,7 @@ Supported languages:
 <!-- BEGIN GENERATED: languages | Auto-generated snippet. Do not edit between markers. -->
 AST aware
 
-| Language | Extensions | dgrep | grahm |
+| Language | Extensions | vector | graph |
 | -------- | ---------- | ----- | ----- |
 | Rust | `.rs` | yes | yes |
 | JavaScript | `.js`, `.mjs`, `.cjs`, `.jsx` | yes | yes |
