@@ -4,7 +4,7 @@ version = "0.1.0"
 edition = "2021"
 rust-version = "1.80"
 authors = ["Dharm Patel <168700406+DDharm007@users.noreply.github.com>"]
-description = "Graph Repository Analyzer & Hierarchy Monitor (GRAHM reverse-engineering suite Stages 01-02)"
+description = "Graph Repository Analyzer & Hierarchy Monitor (GRAHM)"
 license = "MIT"
 readme = "README.md"
 repository = "https://github.com/exdysa/grahm"
@@ -14,21 +14,19 @@ name = "grahm"
 path = "src/lib.rs"
 
 [dependencies]
+fila-syntax = { path = "../fila-syntax", version = "0.1.0" }
+fila-hash = { path = "../fila-hash", version = "0.1.0" }     # shared with dgrep & fila-cli.
+
+chrono = { workspace = true }
+globset = "0.4"
+humansize = "2.1"
+petgraph = { version = "0.8.3", features = ["serde-1"] }
 serde = { workspace = true }
 serde_json = { workspace = true }
-toml = { workspace = true }
-walkdir = { workspace = true }
-globset = "0.4"
-
-fila-hash = { path = "../fila-hash", version = "0.1.0" } # shared with dgrep & fila-cli.
 thiserror = { workspace = true }
-
+toml = { workspace = true }
 tracing = { workspace = true }
-chrono = { workspace = true }
-humansize = "2.1"
-
-fila-syntax = { path = "../fila-syntax", version = "0.1.0" } # single tree-sitter integration point.
-petgraph = { version = "0.8.3", features = ["serde-1"] }
+walkdir = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }

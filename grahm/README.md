@@ -3,7 +3,7 @@ language:
   - en
 library_name: filament
 license_name: blessing
-description: Deterministic repository analysis library for filament
+description: Deterministic repository graph analysis library for filament
 ---
 
 # grahm
@@ -16,9 +16,9 @@ The software analyzes a production repository with BLAKE3 attestation of read-on
 
 ```mermaid
 flowchart LR
-    U["User Repository (Read-Only Source)"] -->| S1["Stage 01: Scanner & BLAKE3 Baseline"]
-    S1 -->|"Repository Report + Baseline Seal"| S2["Stage 02: Tree-sitter AST, Symbols & Architecture"]
-    S2 -->|"Architecture + Symbol + Dependency Reports"| Out["Audit Artifacts (JSON / Markdown / Terminal)"]
+    U["User Repository (Read-Only Source)"] -->|"`fila-cli`"| S1["Stage 01: Scanner & BLAKE3 Baseline"]
+    S1 -->|"repository report, baseline seal"| S2["Stage 02: Tree-sitter AST, Symbols & Architecture"]
+    S2 -->|"architecture/symbol/dependency reports"| Out["Aaudit Artifacts (JSON / Markdown / Terminal)"]
 ```
 
 | Stage        | Subsystem           | Verified Capabilities                                                                                                                                                                                                                                                                  |
@@ -49,4 +49,8 @@ cargo build
 grahm/
 ├── src/                        # Engine
 └── tests/                      # Integration suites & Unit tests
+```
+
+```
+
 ```

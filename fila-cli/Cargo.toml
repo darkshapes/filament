@@ -3,7 +3,7 @@ name = "fila-cli"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.80"
-description = "filament ultralight code analysis - CLI"
+description = "`filament` ultralight code analysis - CLI"
 license = "MIT"
 
 [lib]
@@ -17,25 +17,20 @@ path = "src/main.rs"
 [dependencies]
 grahm = { path = "../grahm" }
 dgrep = { path = "../dgrep" }
-
 fila-hash = { path = "../fila-hash", version = "0.1.0" } # shared schema constants.
 
 fastembed = "5.0"
 hf-hub = "0.5.0"
 
 anyhow = { workspace = true }
-
 clap = { workspace = true }
 chrono = { workspace = true }
 dirs = { workspace = true }
 globset = { workspace = true }
 serde = { workspace = true }
-# preserve_order keeps `schema_version` as the first key of every JSON document.
-serde_json = { workspace = true, features = ["preserve_order"] }
+serde_json = { workspace = true, features = ["preserve_order"] } # preserve_order keeps `schema_version` as the first key of every JSON document.
 toml = { workspace = true }
-# Comment-preserving TOML editing for `fila config init`'s idempotent merge;
-# must stay version-compatible with `toml`'s resolved tree.
-toml_edit = { workspace = true }
+toml_edit = { workspace = true }                                 # TOML editing for `fila config init`, link to toml version
 tokio = { workspace = true }
 tracing = { workspace = true }
 tracing-subscriber = { workspace = true, features = ["fmt"] }
@@ -45,10 +40,8 @@ tempfile = { workspace = true }
 portable-pty = { workspace = true }
 
 [features]
-# dgrep index/search tests need ONNX runtime and model weights. run only on demand.
-ml = []
+ml = [] # dgrep index/search tests need ONNX runtime and model weights. run only on demand.
 
-# Accelerator passthrough to carryover  `--features <acc>` build fingerprint
-coreml = ["dgrep/coreml"]
+coreml = ["dgrep/coreml"] # Accelerator passthrough to carryover  `--features <acc>` build fingerprint
 cuda = ["dgrep/cuda"]
 rocm = ["dgrep/rocm"]

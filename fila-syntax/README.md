@@ -8,4 +8,4 @@ description: Tree-sitter, grammars, AST parsing, tree helpers for filament
 
 # fila-syntax
 
-Syntax tree library crate for `filament`
+Syntax tree text processing & parsing library crate for `filament`. Language grammars, ast and tree helper components.

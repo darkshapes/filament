@@ -20,51 +20,73 @@ description: Kanban issue and todo list
 | Medium - Impaired, Workaround | High             | Moderate      | Low            |
 | Low - Inconvenient            | Moderate         | Low           | Low            |
 
-## High Priority
-
 > [!IMPORTANT]
 > The symbols + ~ and - are used to indicate whether changes are code addition, refactor, or removal.
 > Prefer - ➝ ~ ➝ + in descending desirability.
 
-> [!WARNING]
-> For each plan, if code assistant is used and sandboxed, many tests will fail due to EPERM access restrictions of sysv semaphores needed by LMDB. These tests should be skipped rather than automated, and author should be instructed to run the tests manually independent of the sandbox.
+## High Priority
 
-- +: set `heed` with NO_LOCK env variable.
-- +:`index show -p` `report show -p` uses search's `--path` argument, to be targeted at a specific index to show information about
-- +: search -p should use the target folder's database and model, and attempt to create one in the root folder there if none exists
-- +: line of code count in report, mermaid diagram of dependencies
-- +: search default lazy update, -u suppresses rather than triggers
-- +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
-- +: strengthen `--via` test fixtures: fixture_d_mixed lacks a seed with both an imports-reachable and a calls-only dependent (and fnA has no outgoing symbol-level imports edges), so via-filter tests only prove drops, not keeps-and-drops (.plans/trace-via-filter.md Stage 3)
-- +:`search` and `report` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain
-- +: cache the grahm bundle (JoinedIndex) with moka, keyed on repo path + scan fingerprint, to cut `trace` latency; today every trace re-runs the full Stage 01+02 pipeline
-- +: cache tree-sitter parser
+- ~: add `-l`, `--locate` to `fila model show` and make it print the cache location. then remove `fila model path`
+- +: add `--filter-glob` `--filter-path` to `fila report` (following `fila search` pattern), remove `-i, --ignore` from `fila report`
+- +: adapt file structure/external dependency from README.md into expanded fact verified from cargo and directory snippet for README.md
+- -: remove VFS sysinfo call on search
+- ~:`index show -p` `report show -p` uses search's `--path` argument, to be targeted at a specific index to show information, m search -p should use the target folder's database and model, and attempt to create one in the root folder there if none exists
+- ~: address ambiguity with what happens with -u and -p
 - ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap
-- ~~move inline `#[cfg(test)] mod tests` blocks out of the 28 `.rs` files over 200 lines into matching test modules (crate-internal cases need a `#[path]`-included file under the same dir, not the integration `tests/` dir); largest offenders: `dgrep/src/vectordb/store.rs` (1394), `dgrep/src/chunker/extractor.rs` (1372), `dgrep/src/index/mod.rs` (1061), `fila-cli/src/unify/mod.rs` (940), `fila-cli/src/config.rs` (903)~~
+- +: serde dump json schema
+- +: sequences : command patterns in SKILL.md
+- ~: trace direct calls from syntax trees, direct dependents and distances in trace, exclude containment edge (already done?)
+- ~: misses calls inside useEffect, .map(), and event handlers. const handler = handlers[event.type] handler(), local handlers only match related functions, treats TypeScript path aliases like @/lib/auth as external packages, keep namespace imports linked,
+- ~: processing inconsistency, related free functions and unrelated methods attribution, l:
+
+```function login() {
+  validatePassword()
+  }
+
+```
+
+function logout() {
+clearSession()
+}
+
+```
+- +: Follow object values only when they lead to inline callbacks
+- +: helpers, methods and generator tracing
+- +: separate callback-only calls
 
 ## Medium Priority
 
+- +: --filter-lang argument
+- +: strengthen multi-repo support
+- +: cross-repo call tracking
+- +: `fila model select` switch models
+- +: regression test for the uncommitted-opening EINVAL (`dgrep/src/vectordb/store.rs:open_sub_dbs`, heed#183): one `ReadStore` serving several reads, plus an assertion that a real index is never reported "not built". heed's own test is a crate-internal `#[test]` covering only its `Env` contract, so it cannot be reused and would not see our call site
+- +: strengthen `--via` test fixtures: fixture_d_mixed lacks a seed with both an imports-reachable and a calls-only dependent (and fnA has no outgoing symbol-level imports edges), so via-filter tests only prove drops, not keeps-and-drops (.plans/trace-via-filter.md Stage 3)
+- +:`search` and `report` share one stdin mechanics pattern, so any `fila` JSON document composes through any chain
+- +: grahm scanner honors `.filaignore` (not gitignore): swap raw `WalkDir` for the `ignore` crate walker with only the custom ignore file, matching dgrep's `FileWalker` so both pipelines scan the same file set; document the design intention in `docs/CONFIG.md`
+- +: cache tree-sitter parser
+- +: cache the grahm bundle (JoinedIndex) with moka, keyed on repo path + scan fingerprint, to cut `trace` latency; today every trace re-runs the full Stage 01+02 pipeline
 - +: store project-relative storage_key for portable DBs. instead of canonicalizing paths at walk time
 - +: find_identifier helper (resolves Foo::bar, destructors), C++ template_declaration unwrapping, record_declaration support in Java/C#, interface/type-alias splitting in Go.
 - +: module-path qualification for python/ts/js/go/java symbol extractors (rust done: file stem seeds the scope); needed before qualified call sites resolve in those languages
-- ~: regression test for the uncommitted-opening EINVAL (`dgrep/src/vectordb/store.rs:open_sub_dbs`, heed#183): one `ReadStore` serving several reads, plus an assertion that a real index is never reported "not built". heed's own test is a crate-internal `#[test]` covering only its `Env` contract, so it cannot be reused and would not see our call site
 
 ## Low Priority
 
 - +: tree sitter expansions:`grahm` go, java, c#, php, ruby,swift, kotlin, jupyter, JSON, YAML, md, Dart, Protobuf, `dgrep` jupyter, JSON, YAML, md, Dart, Protobuf (Language::Jupyter)
 - +: database self maintenance, vector re-indexing, drop orphan chunks
-- ~: regression test for the uncommitted-opening EINVAL (`dgrep/src/vectordb/store.rs:open_sub_dbs`, heed#183): one `ReadStore` serving several reads, plus an assertion that a real index is never reported "not built". heed's own test is a crate-internal `#[test]` covering only its `Env` contract, so it cannot be reused and would not see our call site
 - ~: line-range → graph-node resolution has edge cases (multi-file symbols, generated code, macro expansion)
-- ~: explore parallelize/concurrency/async embedding for `dgrep` and `grahm`, `rayon`, thread pool, batching `DGREP_BATCH_SIZE,
 - +: recursive bench/eval improvement loop
 - +: color search results, html server highlighting?
 - +: review anvil methodology for optimization ideas
+- +: interactive graph
+- +: line of code count in report, mermaid diagram of dependencies
 
 ## Completed
 
-- ~+: `index show` prints database model used: `StatsProducts.model` from the index metadata's resolved `ModelType::short_name`; text `Model:` line + `model` JSON key in the standalone index document and the report's index section; `DOCUMENT_SCHEMA_VERSION` 5 → 6; `stats_document_pins_key_sets` contract test; docs regen (.plans/index-show-model.md)
-- ~+: `search --filter-glob`: repeatable glob allowlist (`globset`) applied after `--filter-path` and before the `max_results` take; bad pattern errors before any model work; unit tests (tests/internal/dgrep_tests.rs) + CLI guard test; docs regen (.plans/search-filter-glob.md)~~
-- ~+: identify tree-sitter language support in both dgrep and grahm: `docs-gen/ref/languages.md` corrected, machine-derived `languages` fact from `LanguageId` (+ dgrep line-based extras) injected into README.md and SKILL.md via markers (.plans/languages-docs.md)
+- ~~move inline `#[cfg(test)] mod tests` blocks out of the 28 `.rs` files over 200 lines into matching test modules (crate-internal cases need a `#[path]`-included file under the same dir, not the integration `tests/` dir); largest offenders: `dgrep/src/vectordb/store.rs` (1394), `dgrep/src/chunker/extractor.rs` (1372), `dgrep/src/index/mod.rs` (1061), `fila-cli/src/unify/mod.rs` (940), `fila-cli/src/config.rs` (903)~~
+- ~~+: `index show` prints database model used: `StatsProducts.model` from the index metadata's resolved `ModelType::short_name`; text `Model:` line + `model` JSON key in the standalone index document and the report's index section; `DOCUMENT_SCHEMA_VERSION` 5 → 6; `stats_document_pins_key_sets` contract test; docs regen (.plans/index-show-model.md)~~
+- ~~+: `search --filter-glob`: repeatable glob allowlist (`globset`) applied after `--filter-path` and before the `max_results` take; bad pattern errors before any model work; unit tests (tests/internal/dgrep_tests.rs) + CLI guard test; docs regen (.plans/search-filter-glob.md)~~
+- ~~+: identify tree-sitter language support in both dgrep and grahm: `docs-gen/ref/languages.md` corrected, machine-derived `languages` fact from `LanguageId` (+ dgrep line-based extras) injected into README.md and SKILL.md via markers (.plans/languages-docs.md)~~
 - ~~`search --graph-only`: exact symbol-name lookup + blast traversal, no embedding/vector search; reuses JoinedIndex/get_by_name/blast_radius_with_kinds; traversal core extracted as TraceQuery::trace_seeds, no second copy; guards reject missing --blast/--narrow/blank query; contract + integration tests on fixture_d_mixed; docs regenerated (.plans/search-graph-only.md)~~
 - ~~`fila report` carries the effective configuration: a trailing `config` section in the report JSON and a `Configuration` block in the text report, mirroring the existing `Index Statistics` section; one builder (`config_body_json`) feeds both `config show` and the report, `config_file` is null with `default` sources when no `fila.toml` exists; `DOCUMENT_SCHEMA_VERSION` 4 → 5; contract tests pin the section key set and its lockstep with `config show` (.plans/report-config-section.md)~~
 - ~~fold `trace` into `search` (`--blast --depth --via --seed-entry`), drop `-x` expand and `--attached`; 1,028 LOC removed, 412 added; seam closed at the type level (`TraceQuery::trace`, `attached.rs`, `SymbolRef`, `Neighbor`, `ExpandedHit`, `HitContext`, `FileRef`, `siblings_by_parent` all gone); `DOCUMENT_SCHEMA_VERSION` 3 → 4; `--via`/`--depth` validated before the index opens; E2E confirmed by author on `search "embed" --blast` (.plans/fold-trace-into-search.md)~~
@@ -129,6 +151,9 @@ description: Kanban issue and todo list
 
 ??
 
+- watch client separate process ?
+- explore parallelize/concurrency/async embedding for `dgrep` and `grahm`, `rayon`, thread pool, batching `DGREP_BATCH_SIZE,
+- search default lazy update, -u suppresses rather than triggers
 - modularize out provider architecture? (drop model integration, outsource to llama or uni-xervo)? include model with package?
 - is there ever a circumstance where we -dont- want the db update to run?
 - outputs 0-based start / exclusive end, the old 0-based leak made find_impact queries unresolvable. Subtle but correct: in the fallback and gap paths A does start + 1 but leaves end unshifted, since a 0-based exclusive bound equals a 1-based inclusive line number. Consumers were updated in lockstep (A mcp/get_chunk.rs:362 subtracts 1 before slicing).
@@ -153,6 +178,8 @@ description: Kanban issue and todo list
 - fragment sub-slicing: `ref:install` carry `<!-- ref:install:prereq -->` section markers compose subsets (install:prereq + install:model) vs separate summaries? may be over-engineering until the crate-README integration proves 2+ outputs need different subsets
 - grahm reports are repo-level (summary), dgrep results are chunk-level, artifact must not blur which layer each
   field came from. `fila report` keeps the layers separate within one document. mind the drift
+
+```
 
 ```
 

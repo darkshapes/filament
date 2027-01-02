@@ -3,7 +3,7 @@ name = "fila-syntax"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.80"
-description = "Single tree-sitter integration point for the filament workspace"
+description = "Syntax tree text processing & parsing library crate for `filament`. Language grammars, ast and helpers."
 license = "MIT"
 
 [lib]
@@ -11,6 +11,10 @@ name = "fila_syntax"
 path = "src/lib.rs"
 
 [dependencies]
+serde = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
 tree-sitter = { workspace = true }
 tree-sitter-rust = { workspace = true }
 tree-sitter-javascript = { workspace = true }
@@ -24,10 +28,6 @@ tree-sitter-c-sharp = { workspace = true }
 tree-sitter-ruby = { workspace = true }
 tree-sitter-php = { workspace = true }
 tree-sitter-bash = { workspace = true }
-
-serde = { workspace = true }
-thiserror = { workspace = true }
-tracing = { workspace = true }
 
 [dev-dependencies]
 tempfile = { workspace = true }
