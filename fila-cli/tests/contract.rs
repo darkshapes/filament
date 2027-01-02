@@ -828,6 +828,14 @@ fn model_download_document_pins_key_sets() {
     assert_eq!(doc["bytes"], serde_json::json!(42));
 }
 
+#[test]
+fn model_locate_document_pins_key_sets() {
+    let _iso = hermetic::isolate();
+    let doc = render::model_locate_json_value(std::path::Path::new("/cache"));
+    assert_doc_keys(&doc, &["cache_dir"]);
+    assert_eq!(doc["cache_dir"], serde_json::json!("/cache"));
+}
+
 // ---------------------------------------------------------------------------
 // config show (fila.toml)
 // ---------------------------------------------------------------------------

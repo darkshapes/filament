@@ -61,7 +61,7 @@ pub struct SearchArgs {
     /// Natural-language query (e.g. "where do we handle authentication?")
     pub query: String,
 
-    /// Maximum total results (default: `search.max_results` from fila.toml, else 25)
+    /// Maximum total results (default: `search.max_results` from config, else `25``)
     #[arg(short = 'm', long)]
     pub max_results: Option<usize>,
 
@@ -85,24 +85,23 @@ pub struct SearchArgs {
     #[arg(short = 'j', long)]
     pub json_metadata: bool,
 
-    /// Bound the emitted JSON document to N bytes (truncate content first,
-    /// then drop trailing results; JSON format only)
+    /// Bound the emitted JSON document to N bytes (truncate content first, then drop trailing results; JSON format only)
     #[arg(short = 'b', long, value_name = "N")]
     pub max_bytes: Option<usize>,
 
-    /// Use vector-only search (disable hybrid FTS; default: `search.vector_only`)
-    #[arg(short = 'o', long)]
+    /// Use vector-only search, disabling hybrid FTS. (default: `search.vector_only` from config, else `false``)
+    #[arg(long)]
     pub vector_only: bool,
 
-    /// RRF k parameter for score fusion (default: `search.rrf_k` from fila.toml, else 20)
+    /// RRF k parameter for score fusion (default: `search.rrf_k` from config, else `20``)
     #[arg(long)]
     pub rrf_k: Option<f32>,
 
-    /// Enable neural reranking (default: `search.rerank` from fila.toml)
+    /// Enable neural reranking (default: `search.rerank` from config, else `false`)
     #[arg(short = 'r', long)]
     pub rerank: bool,
 
-    /// Number of top results to rerank (default: `search.rerank_top` from fila.toml, else 50)
+    /// Number of top results to rerank (default: `search.rerank_top` from config, else `50``)
     #[arg(short = 't', long)]
     pub rerank_top: Option<usize>,
 
@@ -110,30 +109,19 @@ pub struct SearchArgs {
     #[arg(long)]
     pub filter_path: Option<String>,
 
-    /// Keep only results whose file path matches this glob (repeatable, OR'd;
-    /// e.g. "src/**/*.rs")
+    /// Keep only results whose file path matches this glob (repeatable, OR'd;  e.g. "src/**/*.rs")
     #[arg(short = 'g', long = "filter-glob", value_name = "PATTERN")]
     pub filter_glob: Vec<String>,
 
-    /// Narrow results to files named by a candidate document: `ARCHITECTURE.json`
-    /// from `fila report -o DIR -f json`, a bare `{"paths": [...]}`, or `-` for stdin
+    /// Narrow results to files named by a candidate document.
     #[arg(short = 'n', long, value_name = "FILE|-")]
     pub narrow: Option<String>,
 
-    /// Analyze the blast radius of each hit's symbol via the grahm graph.
-    ///
-    /// The traversal runs on the hits already in hand: no second search, no
-    /// separate command.
+    /// Analyze the blast radius of each hit's symbol via the graph.
     #[arg(long)]
     pub blast: bool,
 
-    /// Look up an exact symbol name and traverse the graph; skip semantic search
-    ///
-    /// The query is a bare symbol name (e.g. `AuthService`), matched exactly
-    /// against the symbol index; qualified names like `auth::login` never match.
-    /// No embedding, vector, or full-text retrieval runs and no dgrep index or
-    /// model is needed. Zero matches is an empty document, not an error.
-    /// Requires `--blast`.
+    /// Look up an exact symbol name and traverse the graph; skip semantic search. Requires `--blast``
     #[arg(long, requires = "blast")]
     pub graph_only: bool,
 
@@ -163,11 +151,11 @@ pub struct SearchArgs {
     pub seed_entry: bool,
 
     /// Embedding model override (must match the index's model; default:
-    /// `index.model` from fila.toml, else the index's own model)
+    /// `index.model` from config, else the index's own model)
     #[arg(short = 'e', long)]
     pub embedder: Option<String>,
 
-    /// Repository to search (defaults to the current directory)
+    /// Repository to search (default: current directory)
     #[arg(short = 'p', long)]
     pub path: Option<PathBuf>,
 
@@ -179,7 +167,7 @@ pub struct SearchArgs {
     #[arg(short, long, value_enum, default_value = "text")]
     pub format: OutputFormat,
 
-    /// Force re-index of changed files before searching
+    /// Update changed files in an existing index before searching
     #[arg(short = 'u', long)]
     pub update: bool,
 
@@ -199,8 +187,7 @@ pub struct IndexArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum IndexAction {
-    /// Index a repository: incremental by default; with an existing index,
-    /// --force confirms a wipe and full re-index
+    /// Index a repository. Incremental by default, use `--force`` to overwrite an existing index.
     Init(IndexInitArgs),
 
     /// Print index statistics for a repository
@@ -209,10 +196,10 @@ pub enum IndexAction {
 
 #[derive(Args, Debug)]
 pub struct IndexInitArgs {
-    /// Repository to index (defaults to the current directory)
+    /// Repository to index (default: current directory)
     pub path: Option<PathBuf>,
 
-    /// Wipe an existing index (after confirmation) and re-index from scratch
+    /// Wipe an existing index and rebuilds from scratch.
     #[arg(long)]
     pub force: bool,
 
@@ -240,7 +227,7 @@ pub struct IndexInitArgs {
 
 #[derive(Args, Debug)]
 pub struct IndexShowArgs {
-    /// Repository to show statistics for (defaults to the current directory)
+    /// Repository to show statistics for (default: current directory)
     pub path: Option<PathBuf>,
 
     /// Path to a specific fila.toml configuration
@@ -264,9 +251,9 @@ impl IndexArgs {
 
 #[derive(Args, Debug)]
 pub struct ReportArgs {
-    /// Directory to write full grahm report artifacts into (creates it if missing)
+    /// Directory to write full report artifacts into (creates it if missing)
     #[arg(short, long)]
-    pub output: Option<PathBuf>,
+    pub dir: Option<PathBuf>,
 
     /// Additional directories/files/glob patterns to ignore
     #[arg(short = 'i', long)]
@@ -285,8 +272,8 @@ pub struct ReportArgs {
     pub no_index: bool,
 
     // --- common flags ---
-    /// Repository to report on (defaults to the current directory)
-    pub repository: Option<PathBuf>,
+    /// Repository to report on (default: current directory)
+    pub path: Option<PathBuf>,
 
     /// Path to a specific fila.toml configuration
     #[arg(long)]
@@ -311,7 +298,7 @@ pub struct ConfigArgs {
 
 #[derive(Subcommand, Debug)]
 pub enum ConfigAction {
-    /// Write or complete a `fila.toml` in the repository
+    /// Write to a `fila.toml` in the repository. Fills missing keys by default.  Use `--force` to overwrite.
     Init(ConfigInitArgs),
 
     /// Print the effective configuration with per-key sources
@@ -320,19 +307,18 @@ pub enum ConfigAction {
 
 #[derive(Args, Debug)]
 pub struct ConfigInitArgs {
-    /// Repository to initialize (defaults to the current directory)
+    /// Repository to initialize. (default: current directory)
     pub path: Option<PathBuf>,
 
-    /// Fully regenerate an existing `fila.toml` from defaults (without this,
-    /// init only completes missing keys and keeps existing values)
+    /// Wipes an existing `fila.toml` config and rewrites from defaults.
     #[arg(long)]
     pub force: bool,
 }
 
 #[derive(Args, Debug)]
 pub struct ConfigShowArgs {
-    /// Repository to show configuration for (defaults to the current directory)
-    #[arg(long)]
+    /// Repository to show configuration for (default: current directory)
+    #[arg(short = 'p', long)]
     pub path: Option<PathBuf>,
 
     /// Output document format
@@ -366,17 +352,18 @@ pub enum ModelAction {
         force: bool,
     },
 
-    /// Table of every model with its cache status
-    Show,
+    /// Table of every model with its cache status; -l prints just the cache directory
+    Show {
+        /// Print the model cache directory only (for scripts and CI)
+        #[arg(short = 'l', long)]
+        locate: bool,
+    },
 
     /// Download a model into the filament cache (default: the default embedding model)
     Download {
-        /// Model short name (see `fila model show`); defaults to the default model
+        /// Model short name (see `fila model show`). Leave blank to send default model.
         name: Option<String>,
     },
-
-    /// Print the model cache directory (for scripts and CI)
-    Path,
 }
 
 impl ConfigArgs {

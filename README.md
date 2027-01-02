@@ -78,7 +78,7 @@ External dependencies:
 - `arroy` approximate nearest neighbor search
 - `LMDB` for ACID transactions and persistence
 
-Supported languages:
+## Supported languages:
 
 <!-- BEGIN GENERATED: languages | Auto-generated snippet. Do not edit between markers. -->
 AST aware

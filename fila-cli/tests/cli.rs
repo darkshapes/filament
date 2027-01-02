@@ -86,6 +86,75 @@ fn model_list_is_removed() {
 }
 
 #[test]
+fn model_path_is_removed() {
+    let out = fila(&["model", "path"]);
+    assert_ne!(
+        out.status.code(),
+        Some(0),
+        "`fila model path` must be a hard error (replaced by `model show -l`)"
+    );
+    let text = format!("{}{}", stderr_of(&out), stdout_of(&out));
+    assert!(
+        text.contains("invalid") || text.contains("unrecognized"),
+        "unexpected error: {text}"
+    );
+}
+
+/// Spawn fila with a hermetic model cache; HF_HOME removed so
+/// `effective_cache_dir` falls through to FILAMENT_MODEL_CACHE.
+fn fila_with_model_cache(args: &[&str], cache: &std::path::Path) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_fila"))
+        .args(args)
+        .env("FILAMENT_MODEL_CACHE", cache)
+        .env_remove("HF_HOME")
+        .output()
+        .expect("failed to spawn fila")
+}
+
+#[test]
+fn model_show_locate_prints_cache_dir() {
+    let tmp = tempfile::tempdir().unwrap();
+    let cache = tmp.path().join("models");
+    let expected = cache.display().to_string();
+
+    let out = fila_with_model_cache(&["model", "show", "-l"], &cache);
+    assert!(
+        out.status.success(),
+        "text locate must succeed: {}",
+        stderr_of(&out)
+    );
+    let text = stdout_of(&out);
+    let mut lines = text.trim().lines();
+    assert_eq!(lines.next(), Some(expected.as_str()));
+    assert!(
+        lines.next().is_none(),
+        "text locate must be exactly one line: {text:?}"
+    );
+
+    let out = fila_with_model_cache(&["model", "show", "-l", "-f", "json"], &cache);
+    assert!(
+        out.status.success(),
+        "json locate must succeed: {}",
+        stderr_of(&out)
+    );
+    let doc: serde_json::Value =
+        serde_json::from_str(&stdout_of(&out)).expect("json locate must parse");
+    assert_eq!(
+        doc["cache_dir"],
+        serde_json::json!(expected),
+        "json locate must pin cache_dir: {doc}"
+    );
+    let keys: Vec<&str> = doc
+        .as_object()
+        .expect("json locate must be an object")
+        .keys()
+        .map(String::as_str)
+        .filter(|k| *k != "schema_version")
+        .collect();
+    assert_eq!(keys, ["cache_dir"], "json locate key set must be pinned");
+}
+
+#[test]
 fn index_init_refuses_existing_index_without_force() {
     let repo = repo_with_planted_db();
     let out = fila(&["index", "init", repo.path().to_str().unwrap()]);

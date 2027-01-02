@@ -456,7 +456,17 @@ fn run_model(args: &ModelArgs, paths: &Paths) -> Result<()> {
                 OutputFormat::Text => render::model_download_text(model_name, &cache_dir, bytes),
             }
         }
-        ModelAction::Show => {
+        ModelAction::Show { locate } => {
+            if *locate {
+                let cache_dir = model::effective_cache_dir(paths);
+                return match format {
+                    OutputFormat::Json => render::model_locate_json(&cache_dir),
+                    OutputFormat::Text => {
+                        println!("{}", cache_dir.display());
+                        Ok(())
+                    }
+                };
+            }
             let entries = model::list(paths)?;
             // Set by `set_offline_flag` for hub
             match format {
@@ -478,10 +488,6 @@ fn run_model(args: &ModelArgs, paths: &Paths) -> Result<()> {
                 OutputFormat::Json => render::model_download_json(model_name, &cache_dir, bytes),
                 OutputFormat::Text => render::model_download_text(model_name, &cache_dir, bytes),
             }
-        }
-        ModelAction::Path => {
-            println!("{}", model::effective_cache_dir(paths).display());
-            Ok(())
         }
     }
 }
@@ -510,10 +516,7 @@ async fn index_stats(repo: &Path, paths: &Paths) -> Option<StatsProducts> {
 
 async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
     let req = ScanRequest {
-        repository: args
-            .repository
-            .clone()
-            .unwrap_or_else(|| PathBuf::from(".")),
+        repository: args.path.clone().unwrap_or_else(|| PathBuf::from(".")),
         config: args.config.clone(),
         exclude: args.ignore.clone(),
         no_hash: args.no_hash,
@@ -536,7 +539,7 @@ async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
 
     match args.format {
         OutputFormat::Json => {
-            if let Some(dir) = &args.output {
+            if let Some(dir) = &args.dir {
                 std::fs::create_dir_all(dir)?;
                 grahm::dump(&products, grahm::ReportTarget::Directory(dir)).await?;
             }
@@ -549,7 +552,7 @@ async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
             )
         }
         OutputFormat::Text => {
-            if let Some(dir) = &args.output {
+            if let Some(dir) = &args.dir {
                 std::fs::create_dir_all(dir)?;
                 grahm::dump(&products, grahm::ReportTarget::Directory(dir)).await?;
             } else {

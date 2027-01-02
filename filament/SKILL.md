@@ -387,30 +387,30 @@ Search an indexed codebase using natural language. Vector → BM25 → RRF Fusio
 | Option | Description | Default |
 | ------ | ----------- | ------- |
 | query | Natural-language query (e.g. "where do we handle authentication?") | - |
-| `-m`, `--max-results` | Maximum total results (default: `search.max_results` from fila.toml, else 25) | - |
+| `-m`, `--max-results` | Maximum total results (default: `search.max_results` from config, else `25``) | - |
 | `--per-file` | Maximum matches shown per file (text format) | `1` |
 | `-c`, `--content` | Show full chunk content instead of snippets (text format) | - |
 | `--scores` | Include timing breakdown | - |
 | `-l`, `--locate` | Show file paths only, like grep -l (text format) | - |
 | `-j`, `--json-metadata` | Emit only result metadata: path, line range, kind, score (JSON format) | - |
 | `-b`, `--max-bytes` | Bound the emitted JSON document to N bytes (truncate content first, then drop trailing results; JSON format only) | - |
-| `-o`, `--vector-only` | Use vector-only search (disable hybrid FTS; default: `search.vector_only`) | - |
-| `--rrf-k` | RRF k parameter for score fusion (default: `search.rrf_k` from fila.toml, else 20) | - |
-| `-r`, `--rerank` | Enable neural reranking (default: `search.rerank` from fila.toml) | - |
-| `-t`, `--rerank-top` | Number of top results to rerank (default: `search.rerank_top` from fila.toml, else 50) | - |
+| `--vector-only` | Use vector-only search, disabling hybrid FTS. (default: `search.vector_only` from config, else `false``) | - |
+| `--rrf-k` | RRF k parameter for score fusion (default: `search.rrf_k` from config, else `20``) | - |
+| `-r`, `--rerank` | Enable neural reranking (default: `search.rerank` from config, else `false`) | - |
+| `-t`, `--rerank-top` | Number of top results to rerank (default: `search.rerank_top` from config, else `50``) | - |
 | `--filter-path` | Filter results to files under this path (e.g. "src/") | - |
-| `-g`, `--filter-glob` | Keep only results whose file path matches this glob (repeatable, OR'd; e.g. "src/**/*.rs") | - |
-| `-n`, `--narrow` | Narrow results to files named by a candidate document: `ARCHITECTURE.json` from `fila report -o DIR -f json`, a bare `{"paths": [...]}`, or `-` for stdin | - |
-| `--blast` | Analyze the blast radius of each hit's symbol via the grahm graph | - |
-| `--graph-only` | Look up an exact symbol name and traverse the graph; skip semantic search | - |
+| `-g`, `--filter-glob` | Keep only results whose file path matches this glob (repeatable, OR'd;  e.g. "src/**/*.rs") | - |
+| `-n`, `--narrow` | Narrow results to files named by a candidate document | - |
+| `--blast` | Analyze the blast radius of each hit's symbol via the graph | - |
+| `--graph-only` | Look up an exact symbol name and traverse the graph; skip semantic search. Requires `--blast`` | - |
 | `--via` | Comma-separated edge kinds the blast traversal may follow (requires `--blast`) | - |
 | `-d`, `--depth` | Maximum traversal depth (`-1` walks every depth; requires `--blast`) | `1` |
 | `-s`, `--seed-entry` | Also seed from detected entry points (requires `--blast`) | - |
-| `-e`, `--embedder` | Embedding model override (must match the index's model; default: `index.model` from fila.toml, else the index's own model) | - |
-| `-p`, `--path` | Repository to search (defaults to the current directory) | - |
+| `-e`, `--embedder` | Embedding model override (must match the index's model; default: `index.model` from config, else the index's own model) | - |
+| `-p`, `--path` | Repository to search (default: current directory) | - |
 | `--config` | Path to a specific fila.toml configuration | - |
 | `-f`, `--format` | Output document format | `text` |
-| `-u`, `--update` | Force re-index of changed files before searching | - |
+| `-u`, `--update` | Update changed files in an existing index before searching | - |
 | `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |
 | `-q`, `--quiet` | Suppress non-essential output (always on if `--format json`) | - |
 
@@ -425,12 +425,12 @@ Build, inspect, or reset the semantic index for a repository
 
 #### `fila index init`
 
-Index a repository: incremental by default; with an existing index, --force confirms a wipe and full re-index
+Index a repository. Incremental by default, use `--force`` to overwrite an existing index
 
 | Option | Description | Default |
 | ------ | ----------- | ------- |
-| path | Repository to index (defaults to the current directory) | - |
-| `--force` | Wipe an existing index (after confirmation) and re-index from scratch | - |
+| path | Repository to index (default: current directory) | - |
+| `--force` | Wipe an existing index and rebuilds from scratch | - |
 | `--dry-run` | Report what would be indexed without writing anything | - |
 | `--global` | Index into the shared global store instead of <repo>/.fila.db | - |
 | `-e`, `--embedder` | Embedding model to use | - |
@@ -443,7 +443,7 @@ Print index statistics for a repository
 
 | Option | Description | Default |
 | ------ | ----------- | ------- |
-| path | Repository to show statistics for (defaults to the current directory) | - |
+| path | Repository to show statistics for (default: current directory) | - |
 | `--config` | Path to a specific fila.toml configuration | - |
 | `-f`, `--format` | Output document format | `text` |
 
@@ -453,12 +453,12 @@ Repository report: structure, architecture graph, and index statistics
 
 | Option | Description | Default |
 | ------ | ----------- | ------- |
-| `-o`, `--output` | Directory to write full grahm report artifacts into (creates it if missing) | - |
+| `-d`, `--dir` | Directory to write full report artifacts into (creates it if missing) | - |
 | `-i`, `--ignore` | Additional directories/files/glob patterns to ignore | - |
 | `--no-hash` | Skip BLAKE3 file fingerprinting | - |
 | `--follow-symlinks` | Follow symlinks during the scan (off by default for security) | - |
 | `--no-index` | Skip the dgrep index statistics section | - |
-| repository | Repository to report on (defaults to the current directory) | - |
+| path | Repository to report on (default: current directory) | - |
 | `--config` | Path to a specific fila.toml configuration | - |
 | `-f`, `--format` | Output document format | `text` |
 | `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |
@@ -475,12 +475,12 @@ Manage filament configuration (see `docs/FILA-TOML.md`)
 
 #### `fila config init`
 
-Write or complete a `fila.toml` in the repository
+Write to a `fila.toml` in the repository. Fills missing keys by default.  Use `--force` to overwrite
 
 | Option | Description | Default |
 | ------ | ----------- | ------- |
-| path | Repository to initialize (defaults to the current directory) | - |
-| `--force` | Fully regenerate an existing `fila.toml` from defaults (without this, init only completes missing keys and keeps existing values) | - |
+| path | Repository to initialize. (default: current directory) | - |
+| `--force` | Wipes an existing `fila.toml` config and rewrites from defaults | - |
 
 #### `fila config show`
 
@@ -488,7 +488,7 @@ Print the effective configuration with per-key sources
 
 | Option | Description | Default |
 | ------ | ----------- | ------- |
-| `--path` | Repository to show configuration for (defaults to the current directory) | - |
+| `-p`, `--path` | Repository to show configuration for (default: current directory) | - |
 | `-f`, `--format` | Output document format | `text` |
 | `-v`, `--verbose` | Verbose diagnostic logging on stderr | - |
 | `-q`, `--quiet` | Suppress non-essential output (always on if `--format json`) | - |
@@ -513,7 +513,11 @@ Download the default embedding model into the filament cache
 
 #### `fila model show`
 
-Table of every model with its cache status
+Table of every model with its cache status; -l prints just the cache directory
+
+| Option | Description | Default |
+| ------ | ----------- | ------- |
+| `-l`, `--locate` | Print the model cache directory only (for scripts and CI) | - |
 
 #### `fila model download`
 
@@ -521,9 +525,5 @@ Download a model into the filament cache (default: the default embedding model)
 
 | Option | Description | Default |
 | ------ | ----------- | ------- |
-| name | Model short name (see `fila model show`); defaults to the default model | - |
-
-#### `fila model path`
-
-Print the model cache directory (for scripts and CI)
+| name | Model short name (see `fila model show`). Leave blank to send default model | - |
 <!-- END GENERATED: cli-flags | Auto-generated snippet. Do not edit between markers. -->
