@@ -405,6 +405,16 @@ pub fn model_list_json(
     write_json(&model_list_json_value(cache_dir, offline, entries))
 }
 
+/// Build the model-locate JSON document (pure; no stdout).
+pub fn model_locate_json_value(cache_dir: &std::path::Path) -> Value {
+    versioned([("cache_dir", Value::from(cache_dir.display().to_string()))])
+}
+
+/// Render the model cache location as one JSON document on stdout.
+pub fn model_locate_json(cache_dir: &std::path::Path) -> Result<()> {
+    write_json(&model_locate_json_value(cache_dir))
+}
+
 /// Render the model list for a human reader.
 pub fn model_list_text(cache_dir: &std::path::Path, entries: &[ModelEntry]) -> Result<()> {
     let mut out = String::new();

@@ -26,7 +26,6 @@ description: Kanban issue and todo list
 
 ## High Priority
 
-- ~: add `-l`, `--locate` to `fila model show` and make it print the cache location. then remove `fila model path`
 - +: add `--filter-glob` `--filter-path` to `fila report` (following `fila search` pattern), remove `-i, --ignore` from `fila report`
 - +: adapt file structure/external dependency from README.md into expanded fact verified from cargo and directory snippet for README.md
 - -: remove VFS sysinfo call on search
@@ -83,6 +82,7 @@ clearSession()
 
 ## Completed
 
+- ~~+: `fila model show -l/--locate` prints the cache location (text: bare path; json: `{"cache_dir": …}` via `model_locate_json`), short-circuits before `model::list`; `fila model path` removed with a removal-guard test; locate text/json + key-set contract tests; docs regen (.plans/model-show-locate.md)~~
 - ~~move inline `#[cfg(test)] mod tests` blocks out of the 28 `.rs` files over 200 lines into matching test modules (crate-internal cases need a `#[path]`-included file under the same dir, not the integration `tests/` dir); largest offenders: `dgrep/src/vectordb/store.rs` (1394), `dgrep/src/chunker/extractor.rs` (1372), `dgrep/src/index/mod.rs` (1061), `fila-cli/src/unify/mod.rs` (940), `fila-cli/src/config.rs` (903)~~
 - ~~+: `index show` prints database model used: `StatsProducts.model` from the index metadata's resolved `ModelType::short_name`; text `Model:` line + `model` JSON key in the standalone index document and the report's index section; `DOCUMENT_SCHEMA_VERSION` 5 → 6; `stats_document_pins_key_sets` contract test; docs regen (.plans/index-show-model.md)~~
 - ~~+: `search --filter-glob`: repeatable glob allowlist (`globset`) applied after `--filter-path` and before the `max_results` take; bad pattern errors before any model work; unit tests (tests/internal/dgrep_tests.rs) + CLI guard test; docs regen (.plans/search-filter-glob.md)~~

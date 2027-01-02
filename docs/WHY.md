@@ -18,19 +18,20 @@ All solutions are a trade-off.
 
 ### Design Approach
 
-`filament` is a read-only code analysis tool, a hybrid of ast parsing, vector search, m25, rerank fusion, graphing, and machine learning. The project is named after [_galaxy filaments_](https://en.wikipedia.org/wiki/Galaxy_filament), the thread shapes of superclustered galaxies spanning the known universe.
+`filament` is a read-only code analysis tool, a hybrid of ast parsing, vector search, m25, rerank fusion, graphing, and machine learning.
+
+The project is named after [_galaxy filaments_](https://en.wikipedia.org/wiki/Galaxy_filament), the thread shapes of superclustered galaxies spanning the known universe.
 
 The "Plasma" logo represents the [_filament_](https://en.wikipedia.org/wiki/Incandescent_light_bulb) concept of a thin heated element central to lightbulbs,
-the phenomeon known as a [_solar filament_](https://en.wikipedia.org/wiki/Solar_prominence), the [_thermoplastics_](https://en.wikipedia.org/wiki/3D_printing_filament) used for 3d printing,
-and other similar representations of filament. The form also suggests the computational ideas of recursion, repetition, and heirarchial structures.
+the phenomeon known as a [_solar filament_](https://en.wikipedia.org/wiki/Solar_prominence), the [_thermoplastics_](https://en.wikipedia.org/wiki/3D_printing_filament) used for 3d printing, and other similar representations of a 'filament'. The form also suggests the computational ideas of recursion, repetition, and heirarchial structures.
 
-As such, core philosophy is externalized. Explicitly:
+In these ways, core design philosophy become extrinsic. Explicitly:
 
 ```text
 - thinness      : minimalism, focused objectives, trim unnecessary features
 - resilience    : work extremely fast and repeatably (heat as the source/by-product of activity)
 - immensity     : chart and search extraordinarily large code bases, or multiple repositories
-- eternality    : few dependencies, offline operation, no provider or harness plugin allegiances
+- eternality    : few dependencies, offline operation, no provider or harness plugin allegiances, UNIX design patterns
 ```
 
 ### Prior Art Comparison

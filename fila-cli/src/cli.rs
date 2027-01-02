@@ -352,17 +352,18 @@ pub enum ModelAction {
         force: bool,
     },
 
-    /// Table of every model with its cache status
-    Show,
+    /// Table of every model with its cache status; -l prints just the cache directory
+    Show {
+        /// Print the model cache directory only (for scripts and CI)
+        #[arg(short = 'l', long)]
+        locate: bool,
+    },
 
     /// Download a model into the filament cache (default: the default embedding model)
     Download {
         /// Model short name (see `fila model show`). Leave blank to send default model.
         name: Option<String>,
     },
-
-    /// Print the model cache directory (for scripts and CI)
-    Path,
 }
 
 impl ConfigArgs {
