@@ -117,7 +117,7 @@ pub struct SearchArgs {
     #[arg(short = 'n', long, value_name = "FILE|-")]
     pub narrow: Option<String>,
 
-    /// Analyze the blast radius of each hit's symbol via the graph.
+    /// Analyze the blast radius of each hit's symbol using the graph.
     #[arg(long)]
     pub blast: bool,
 
@@ -252,12 +252,16 @@ impl IndexArgs {
 #[derive(Args, Debug)]
 pub struct ReportArgs {
     /// Directory to write full report artifacts into (creates it if missing)
-    #[arg(short, long)]
+    #[arg(long)]
     pub dir: Option<PathBuf>,
 
-    /// Additional directories/files/glob patterns to ignore
-    #[arg(short = 'i', long)]
-    pub ignore: Vec<String>,
+    /// Filter results to files under this path (e.g. "src/")
+    #[arg(long)]
+    pub filter_path: Option<String>,
+
+    /// Keep only results whose file path matches this glob (repeatable, OR'd;  e.g. "src/**/*.rs")
+    #[arg(short = 'g', long = "filter-glob", value_name = "PATTERN")]
+    pub filter_glob: Vec<String>,
 
     /// Skip BLAKE3 file fingerprinting
     #[arg(long)]

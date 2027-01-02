@@ -28,7 +28,7 @@ Search an indexed codebase using natural language. Vector → BM25 → RRF Fusio
 | `--filter-path` | Filter results to files under this path (e.g. "src/") | - |
 | `-g`, `--filter-glob` | Keep only results whose file path matches this glob (repeatable, OR'd;  e.g. "src/**/*.rs") | - |
 | `-n`, `--narrow` | Narrow results to files named by a candidate document | - |
-| `--blast` | Analyze the blast radius of each hit's symbol via the graph | - |
+| `--blast` | Analyze the blast radius of each hit's symbol using the graph | - |
 | `--graph-only` | Look up an exact symbol name and traverse the graph; skip semantic search. Requires `--blast`` | - |
 | `--via` | Comma-separated edge kinds the blast traversal may follow (requires `--blast`) | - |
 | `-d`, `--depth` | Maximum traversal depth (`-1` walks every depth; requires `--blast`) | `1` |
@@ -80,8 +80,9 @@ Repository report: structure, architecture graph, and index statistics
 
 | Option | Description | Default |
 | ------ | ----------- | ------- |
-| `-d`, `--dir` | Directory to write full report artifacts into (creates it if missing) | - |
-| `-i`, `--ignore` | Additional directories/files/glob patterns to ignore | - |
+| `--dir` | Directory to write full report artifacts into (creates it if missing) | - |
+| `--filter-path` | Filter results to files under this path (e.g. "src/") | - |
+| `-g`, `--filter-glob` | Keep only results whose file path matches this glob (repeatable, OR'd;  e.g. "src/**/*.rs") | - |
 | `--no-hash` | Skip BLAKE3 file fingerprinting | - |
 | `--follow-symlinks` | Follow symlinks during the scan (off by default for security) | - |
 | `--no-index` | Skip the dgrep index statistics section | - |

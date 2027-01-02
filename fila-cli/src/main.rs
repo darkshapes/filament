@@ -518,7 +518,8 @@ async fn run_report(args: &ReportArgs, paths: &Paths) -> Result<()> {
     let req = ScanRequest {
         repository: args.path.clone().unwrap_or_else(|| PathBuf::from(".")),
         config: args.config.clone(),
-        exclude: args.ignore.clone(),
+        filter_path: args.filter_path.clone(),
+        filter_glob: args.filter_glob.clone(),
         no_hash: args.no_hash,
         follow_symlinks: args.follow_symlinks,
         arch: true,

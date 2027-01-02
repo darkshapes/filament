@@ -36,7 +36,7 @@ A mismatched version loads with a warning pointing at
 | `exclusions.files`       | string[] | `.DS_Store`, `Thumbs.db`                                                                                                             | File names to skip                                          |
 | `exclusions.extensions`  | string[] | `tmp`, `swp`, `bak`                                                                                                                  | File extensions to skip                                     |
 
-`fila report --ignore <pattern>` appends to the exclusion lists for one run.
+`fila report --filter-path PFX --filter-glob PATTERN` narrows the report to matching files for one run (OR'd globs, AND'd with the prefix).
 
 ### `[index]` — embedding settings (dgrep)
 

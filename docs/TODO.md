@@ -13,26 +13,25 @@ description: Kanban issue and todo list
 
 ## Issue Priority
 
-| --                            | _Impact_         | --            |                |
-| ----------------------------- | ---------------- | ------------- | -------------- |
-| _Urgency_                     | High - Universal | Medium - Many | Low - 1 Person |
-| High - Blocking               | Critical         | High          | Moderate       |
-| Medium - Impaired, Workaround | High             | Moderate      | Low            |
-| Low - Inconvenient            | Moderate         | Low           | Low            |
+| [*Urgency*]ﾠﾠﾠﾠﾠﾠﾠﾠﾠﾠﾠﾠ[*Impact*] | High - Universal | Medium - Many | Low - 1 Person |
+| --------------------------------- | ---------------- | ------------- | -------------- |
+| High - Blocking                   | Critical         | High          | Moderate       |
+| Med - Workaround                  | High             | Moderate      | Low            |
+| Low - Inconvenient                | Moderate         | Low           | Low            |
 
 > [!IMPORTANT]
-> The symbols + ~ and - are used to indicate whether changes are code addition, refactor, or removal.
-> Prefer - ➝ ~ ➝ + in descending desirability.
+> The symbols + ~ and - indate code addition `+`, refactor `~`, or removal `-` changes.
+> Prefer - ➝ ~ ➝ + changes in descending desirability.
 
 ## High Priority
 
-- +: add `--filter-glob` `--filter-path` to `fila report` (following `fila search` pattern), remove `-i, --ignore` from `fila report`
+- +: add `--filter-test` to `fila report` and `fila search`
+- ~:`index show -p` `report show -p` uses search's `--path` argument, to be targeted at a specific index to show information, m search -p should use the target folder's database and model, and attempt to create one in the root folder there if none exists
 - +: adapt file structure/external dependency from README.md into expanded fact verified from cargo and directory snippet for README.md
 - -: remove VFS sysinfo call on search
-- ~:`index show -p` `report show -p` uses search's `--path` argument, to be targeted at a specific index to show information, m search -p should use the target folder's database and model, and attempt to create one in the root folder there if none exists
 - ~: address ambiguity with what happens with -u and -p
-- ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap
 - +: serde dump json schema
+- ~: prepare_text clean_docstring diverges: unwraps whole-string """…"""; no test asserts non-unwrap
 - +: sequences : command patterns in SKILL.md
 - ~: trace direct calls from syntax trees, direct dependents and distances in trace, exclude containment edge (already done?)
 - ~: misses calls inside useEffect, .map(), and event handlers. const handler = handlers[event.type] handler(), local handlers only match related functions, treats TypeScript path aliases like @/lib/auth as external packages, keep namespace imports linked,
@@ -82,6 +81,7 @@ clearSession()
 
 ## Completed
 
+- ~~+: `fila report` gains `--filter-path`/`--filter-glob` (search argument pattern: prefix + OR'd globset, AND'd, compiled before scan); filters narrow the grahm report — files, directories, statistics, languages, and the derived architecture (`grahm_filter::filter_report`); `-i, --ignore` and `ScanRequest::exclude` removed; unit + guard + E2E tests; docs regen (.plans/report-filter-flags.md)~~
 - ~~+: `fila model show -l/--locate` prints the cache location (text: bare path; json: `{"cache_dir": …}` via `model_locate_json`), short-circuits before `model::list`; `fila model path` removed with a removal-guard test; locate text/json + key-set contract tests; docs regen (.plans/model-show-locate.md)~~
 - ~~move inline `#[cfg(test)] mod tests` blocks out of the 28 `.rs` files over 200 lines into matching test modules (crate-internal cases need a `#[path]`-included file under the same dir, not the integration `tests/` dir); largest offenders: `dgrep/src/vectordb/store.rs` (1394), `dgrep/src/chunker/extractor.rs` (1372), `dgrep/src/index/mod.rs` (1061), `fila-cli/src/unify/mod.rs` (940), `fila-cli/src/config.rs` (903)~~
 - ~~+: `index show` prints database model used: `StatsProducts.model` from the index metadata's resolved `ModelType::short_name`; text `Model:` line + `model` JSON key in the standalone index document and the report's index section; `DOCUMENT_SCHEMA_VERSION` 5 → 6; `stats_document_pins_key_sets` contract test; docs regen (.plans/index-show-model.md)~~

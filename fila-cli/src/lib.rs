@@ -15,6 +15,7 @@ pub mod cli;
 pub mod config;
 pub mod dgrep;
 pub mod grahm;
+pub mod grahm_filter;
 pub mod model;
 pub mod render;
 pub mod resolution;

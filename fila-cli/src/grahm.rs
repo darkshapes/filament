@@ -25,8 +25,10 @@ pub struct ScanRequest {
     pub repository: PathBuf,
     /// Explicit `fila.toml` path; discovered from the repo when `None`.
     pub config: Option<PathBuf>,
-    /// Extra directory/file names or glob patterns to exclude.
-    pub exclude: Vec<String>,
+    /// Keep only files under this path prefix (after `./` trim).
+    pub filter_path: Option<String>,
+    /// Keep only files matching these glob patterns (OR'd).
+    pub filter_glob: Vec<String>,
     /// Skip BLAKE3 file fingerprinting.
     pub no_hash: bool,
     /// Follow symlinks during the scan (off by default for security).
@@ -41,7 +43,8 @@ impl ScanRequest {
         Self {
             repository: repository.into(),
             config: None,
-            exclude: Vec::new(),
+            filter_path: None,
+            filter_glob: Vec::new(),
             no_hash: false,
             follow_symlinks: false,
             arch: false,
@@ -56,8 +59,9 @@ pub struct AnalysisProducts {
     /// The `fila.toml` as loaded, plus its path when a file was found.
     ///
     /// This is the file/default value; scan flags (`--no-hash`,
-    /// `--follow-symlinks`, `--ignore`) mutate [`AnalysisProducts::config`]
-    /// only, so this field does not reflect those per-run overrides.
+    /// `--follow-symlinks`) mutate [`AnalysisProducts::config`] only, and the
+    /// result filters (`--filter-path`, `--filter-glob`) only shape
+    /// [`AnalysisProducts::report`], so this field reflects neither.
     pub fila_config: Option<(FilaConfig, Option<PathBuf>)>,
     /// Canonical repository root the products describe.
     pub repository: PathBuf,
@@ -135,13 +139,12 @@ pub async fn analyze(req: &ScanRequest) -> Result<AnalysisProducts> {
     if req.follow_symlinks {
         config.scanner.follow_symlinks = true;
     }
-    for exclude in &req.exclude {
-        if !config.scanner.exclusions.directories.contains(exclude) {
-            config.scanner.exclusions.directories.push(exclude.clone());
-        }
-    }
 
-    let report = run_repository_analysis(&repository, config.clone())?;
+    // Compile globs before any analysis work: a bad pattern must not cost a scan.
+    let glob_set = crate::dgrep::build_glob_set(&req.filter_glob)?;
+
+    let mut report = run_repository_analysis(&repository, config.clone())?;
+    crate::grahm_filter::filter_report(&mut report, req.filter_path.as_deref(), glob_set.as_ref())?;
     let architecture = if req.arch {
         let bundle = ArchitectureEngine::new().analyze(&repository, &report)?;
         Some(bundle)

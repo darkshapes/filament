@@ -306,6 +306,71 @@ fn search_filter_glob_invalid_pattern_errors() {
     assert!(err.contains("src/[a"), "error must echo the pattern: {err}");
 }
 
+#[test]
+fn report_filter_glob_invalid_pattern_errors() {
+    let repo = tempfile::tempdir().unwrap();
+    let out = fila(&[
+        "report",
+        "--filter-glob",
+        "src/[a",
+        repo.path().to_str().unwrap(),
+    ]);
+    assert_ne!(out.status.code(), Some(0));
+    let err = stderr_of(&out);
+    assert!(
+        err.contains("--filter-glob"),
+        "error must name the flag: {err}"
+    );
+    assert!(err.contains("src/[a"), "error must echo the pattern: {err}");
+}
+
+#[test]
+fn report_ignore_flag_is_removed() {
+    let out = fila(&["report", "-i", "x"]);
+    assert_ne!(out.status.code(), Some(0));
+    let text = format!("{}{}", stderr_of(&out), stdout_of(&out));
+    assert!(
+        text.contains("unexpected argument") || text.contains("unrecognized"),
+        "unexpected error: {text}"
+    );
+}
+
+// ---------------------------------------------------------------------------
+// `report` filters: end-to-end on a temp repo (no index/model needed)
+// ---------------------------------------------------------------------------
+
+#[test]
+fn report_filters_narrow_summary_counts() {
+    let repo = tempfile::tempdir().unwrap();
+    std::fs::create_dir(repo.path().join("keep")).unwrap();
+    std::fs::create_dir(repo.path().join("other")).unwrap();
+    std::fs::write(repo.path().join("keep/a.txt"), "aa").unwrap();
+    std::fs::write(repo.path().join("other/b.txt"), "bbb").unwrap();
+    std::fs::write(repo.path().join("other/c.md"), "cccc").unwrap();
+
+    let out = fila(&[
+        "report",
+        "--filter-path",
+        "keep",
+        "--filter-glob",
+        "**/*.txt",
+        "-f",
+        "json",
+        "-q",
+        repo.path().to_str().unwrap(),
+    ]);
+    assert!(
+        out.status.success(),
+        "filtered report must succeed: {}",
+        stderr_of(&out)
+    );
+    let doc: serde_json::Value =
+        serde_json::from_str(&stdout_of(&out)).expect("json report must parse");
+    let summary = &doc["summary"];
+    assert_eq!(summary["total_files"], 1, "only keep/a.txt survives: {doc}");
+    assert_eq!(summary["total_bytes"], 2, "only keep/a.txt bytes: {doc}");
+}
+
 // NOTE: an empty `.fila.db` directory is a *valid* LMDB environment (heed
 // initializes it on open), so `index show` on a planted bare dir succeeds with
 // zero chunks rather than failing. The "exists but could not be opened" branch
